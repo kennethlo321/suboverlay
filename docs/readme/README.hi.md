@@ -150,10 +150,16 @@ SubOverlay पूरी तरह मुफ़्त, ओपन-सोर्स,
 
 ## इसी डेवलपर के अन्य प्रोजेक्ट
 
-<a href="https://github.com/kennethlo321/glass-pro-launcher"><img src="../icons/glass-pro-launcher.png" alt="Glass Pro Launcher" width="120"></a> &nbsp; <a href="https://github.com/kennethlo321/bv-pro"><img src="../icons/bv-pro.png" alt="BV Pro" width="120"></a>
-
-- **[Glass Pro Launcher](https://github.com/kennethlo321/glass-pro-launcher.git)** — Apple TV स्टाइल फ़्रॉस्टेड-ग्लास Android TV / Fire TV लॉन्चर, विज्ञापन-रहित, बिना कंप्यूटर।
-- **[BV Pro](https://github.com/kennethlo321/bv-pro)** — उसी ग्लास डिज़ाइन में Android TV के लिए Bilibili क्लाइंट।
+<table>
+<tr>
+<td width="112"><a href="https://github.com/kennethlo321/glass-pro-launcher"><img src="../icons/glass-pro-launcher.png" alt="Glass Pro Launcher" width="88"></a></td>
+<td><a href="https://github.com/kennethlo321/glass-pro-launcher"><b>Glass Pro Launcher</b></a><br>Apple TV स्टाइल फ़्रॉस्टेड-ग्लास Android TV / Fire TV लॉन्चर, विज्ञापन-रहित, बिना कंप्यूटर।</td>
+</tr>
+<tr>
+<td width="112"><a href="https://github.com/kennethlo321/bv-pro"><img src="../icons/bv-pro.png" alt="BV Pro" width="88"></a></td>
+<td><a href="https://github.com/kennethlo321/bv-pro"><b>BV Pro</b></a><br>उसी ग्लास डिज़ाइन में Android TV के लिए Bilibili क्लाइंट।</td>
+</tr>
+</table>
 
 ## आभार और लाइसेंस
 

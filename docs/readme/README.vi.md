@@ -96,9 +96,16 @@ adb -s 192.168.1.50:5555 shell appops set com.suboverlay REQUEST_INSTALL_PACKAGE
 
 ## Ứng dụng khác cùng tác giả
 
-<a href="https://github.com/kennethlo321/glass-pro-launcher"><img src="../icons/glass-pro-launcher.png" alt="Glass Pro Launcher" width="120"></a> &nbsp; <a href="https://github.com/kennethlo321/bv-pro"><img src="../icons/bv-pro.png" alt="BV Pro" width="120"></a>
-
-- **[Glass Pro Launcher](https://github.com/kennethlo321/glass-pro-launcher.git)** · **[BV Pro](https://github.com/kennethlo321/bv-pro)**
+<table>
+<tr>
+<td width="112"><a href="https://github.com/kennethlo321/glass-pro-launcher"><img src="../icons/glass-pro-launcher.png" alt="Glass Pro Launcher" width="88"></a></td>
+<td><a href="https://github.com/kennethlo321/glass-pro-launcher"><b>Glass Pro Launcher</b></a><br>Cảm giác Apple TV trên Android TV / Fire TV của bạn.</td>
+</tr>
+<tr>
+<td width="112"><a href="https://github.com/kennethlo321/bv-pro"><img src="../icons/bv-pro.png" alt="BV Pro" width="88"></a></td>
+<td><a href="https://github.com/kennethlo321/bv-pro"><b>BV Pro</b></a> là ứng dụng xem bilibili cho Android TV của cùng tác giả, cùng phong cách kính, phát ổn định hơn và kiểm tra cập nhật hằng ngày.</td>
+</tr>
+</table>
 
 ## Ghi công & Giấy phép
 

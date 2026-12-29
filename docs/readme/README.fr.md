@@ -96,9 +96,16 @@ adb -s 192.168.1.50:5555 shell appops set com.suboverlay REQUEST_INSTALL_PACKAGE
 
 ## Autres applications du même auteur
 
-<a href="https://github.com/kennethlo321/glass-pro-launcher"><img src="../icons/glass-pro-launcher.png" alt="Glass Pro Launcher" width="120"></a> &nbsp; <a href="https://github.com/kennethlo321/bv-pro"><img src="../icons/bv-pro.png" alt="BV Pro" width="120"></a>
-
-- **[Glass Pro Launcher](https://github.com/kennethlo321/glass-pro-launcher.git)** · **[BV Pro](https://github.com/kennethlo321/bv-pro)**
+<table>
+<tr>
+<td width="112"><a href="https://github.com/kennethlo321/glass-pro-launcher"><img src="../icons/glass-pro-launcher.png" alt="Glass Pro Launcher" width="88"></a></td>
+<td><a href="https://github.com/kennethlo321/glass-pro-launcher"><b>Glass Pro Launcher</b></a><br>L'esprit Apple TV, sur votre Android TV / Fire TV.</td>
+</tr>
+<tr>
+<td width="112"><a href="https://github.com/kennethlo321/bv-pro"><img src="../icons/bv-pro.png" alt="BV Pro" width="88"></a></td>
+<td><a href="https://github.com/kennethlo321/bv-pro"><b>BV Pro</b></a> est un client bilibili pour Android TV du même auteur, avec la même interface en verre, une lecture plus stable et une vérification quotidienne des mises à jour.</td>
+</tr>
+</table>
 
 ## Crédits et licences
 

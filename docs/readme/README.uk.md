@@ -150,10 +150,16 @@ SubOverlay повністю безкоштовний, відкритий, без
 
 ## Інші проєкти автора
 
-<a href="https://github.com/kennethlo321/glass-pro-launcher"><img src="../icons/glass-pro-launcher.png" alt="Glass Pro Launcher" width="120"></a> &nbsp; <a href="https://github.com/kennethlo321/bv-pro"><img src="../icons/bv-pro.png" alt="BV Pro" width="120"></a>
-
-- **[Glass Pro Launcher](https://github.com/kennethlo321/glass-pro-launcher.git)** — лаунчер для Android TV / Fire TV у стилі матового скла Apple TV, без реклами та ПК.
-- **[BV Pro](https://github.com/kennethlo321/bv-pro)** — клієнт Bilibili для Android TV у тому ж скляному стилі.
+<table>
+<tr>
+<td width="112"><a href="https://github.com/kennethlo321/glass-pro-launcher"><img src="../icons/glass-pro-launcher.png" alt="Glass Pro Launcher" width="88"></a></td>
+<td><a href="https://github.com/kennethlo321/glass-pro-launcher"><b>Glass Pro Launcher</b></a><br>Лаунчер для Android TV / Fire TV у стилі матового скла Apple TV, без реклами та ПК.</td>
+</tr>
+<tr>
+<td width="112"><a href="https://github.com/kennethlo321/bv-pro"><img src="../icons/bv-pro.png" alt="BV Pro" width="88"></a></td>
+<td><a href="https://github.com/kennethlo321/bv-pro"><b>BV Pro</b></a><br>Клієнт Bilibili для Android TV у тому ж скляному стилі.</td>
+</tr>
+</table>
 
 ## Подяки та ліцензія
 

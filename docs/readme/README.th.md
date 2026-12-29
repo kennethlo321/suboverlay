@@ -150,10 +150,16 @@ SubOverlay ใช้งานฟรี โอเพนซอร์ส ไม่�
 
 ## ผลงานอื่นจากผู้พัฒนาเดียวกัน
 
-<a href="https://github.com/kennethlo321/glass-pro-launcher"><img src="../icons/glass-pro-launcher.png" alt="Glass Pro Launcher" width="120"></a> &nbsp; <a href="https://github.com/kennethlo321/bv-pro"><img src="../icons/bv-pro.png" alt="BV Pro" width="120"></a>
-
-- **[Glass Pro Launcher](https://github.com/kennethlo321/glass-pro-launcher.git)** — ลอนเชอร์สไตล์กระจกฝ้าแบบ Apple TV สำหรับ Android TV / Fire TV ไม่มีโฆษณา ไม่ต้องใช้คอมพิวเตอร์
-- **[BV Pro](https://github.com/kennethlo321/bv-pro)** — แอป Bilibili สำหรับ Android TV ในดีไซน์กระจกเดียวกัน
+<table>
+<tr>
+<td width="112"><a href="https://github.com/kennethlo321/glass-pro-launcher"><img src="../icons/glass-pro-launcher.png" alt="Glass Pro Launcher" width="88"></a></td>
+<td><a href="https://github.com/kennethlo321/glass-pro-launcher"><b>Glass Pro Launcher</b></a><br>ลอนเชอร์สไตล์กระจกฝ้าแบบ Apple TV สำหรับ Android TV / Fire TV ไม่มีโฆษณา ไม่ต้องใช้คอมพิวเตอร์</td>
+</tr>
+<tr>
+<td width="112"><a href="https://github.com/kennethlo321/bv-pro"><img src="../icons/bv-pro.png" alt="BV Pro" width="88"></a></td>
+<td><a href="https://github.com/kennethlo321/bv-pro"><b>BV Pro</b></a><br>แอป Bilibili สำหรับ Android TV ในดีไซน์กระจกเดียวกัน</td>
+</tr>
+</table>
 
 ## กิตติกรรมประกาศและสัญญาอนุญาต
 

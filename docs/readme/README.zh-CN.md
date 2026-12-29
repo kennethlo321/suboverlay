@@ -150,10 +150,16 @@ SubOverlay 完全免费、开源、没有广告也没有追踪。如果它让你
 
 ## 同作者其他作品
 
-<a href="https://github.com/kennethlo321/glass-pro-launcher"><img src="../icons/glass-pro-launcher.png" alt="Glass Pro Launcher" width="120"></a> &nbsp; <a href="https://github.com/kennethlo321/bv-pro"><img src="../icons/bv-pro.png" alt="BV Pro" width="120"></a>
-
-- **[Glass Pro Launcher](https://github.com/kennethlo321/glass-pro-launcher.git)** — Apple TV 风格毛玻璃 Android TV / Fire TV 桌面，零广告、全程免电脑。
-- **[BV Pro](https://github.com/kennethlo321/bv-pro)** — 同款玻璃风格的 Android TV Bilibili 客户端。
+<table>
+<tr>
+<td width="112"><a href="https://github.com/kennethlo321/glass-pro-launcher"><img src="../icons/glass-pro-launcher.png" alt="Glass Pro Launcher" width="88"></a></td>
+<td><a href="https://github.com/kennethlo321/glass-pro-launcher"><b>Glass Pro Launcher</b></a><br>Apple TV 风格毛玻璃 Android TV / Fire TV 桌面，零广告、全程免电脑。</td>
+</tr>
+<tr>
+<td width="112"><a href="https://github.com/kennethlo321/bv-pro"><img src="../icons/bv-pro.png" alt="BV Pro" width="88"></a></td>
+<td><a href="https://github.com/kennethlo321/bv-pro"><b>BV Pro</b></a><br>同款玻璃风格的 Android TV Bilibili 客户端。</td>
+</tr>
+</table>
 
 ## 致谢与许可
 
