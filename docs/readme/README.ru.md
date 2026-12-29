@@ -150,6 +150,8 @@ SubOverlay полностью бесплатен, открыт, без рекл�
 
 ## Другие проекты автора
 
+<a href="https://github.com/kennethlo321/glass-pro-launcher"><img src="../icons/glass-pro-launcher.png" alt="Glass Pro Launcher" width="120"></a> &nbsp; <a href="https://github.com/kennethlo321/bv-pro"><img src="../icons/bv-pro.png" alt="BV Pro" width="120"></a>
+
 - **[Glass Pro Launcher](https://github.com/kennethlo321/glass-pro-launcher.git)** — лаунчер для Android TV / Fire TV в стиле матового стекла Apple TV, без рекламы и ПК.
 - **[BV Pro](https://github.com/kennethlo321/bv-pro)** — клиент Bilibili для Android TV в том же стеклянном стиле.
 

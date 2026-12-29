@@ -150,6 +150,8 @@ SubOverlay tamamen ücretsiz, açık kaynak, reklamsız ve izlemesizdir. Oturma 
 
 ## Aynı Geliştiriciden Diğer Projeler
 
+<a href="https://github.com/kennethlo321/glass-pro-launcher"><img src="../icons/glass-pro-launcher.png" alt="Glass Pro Launcher" width="120"></a> &nbsp; <a href="https://github.com/kennethlo321/bv-pro"><img src="../icons/bv-pro.png" alt="BV Pro" width="120"></a>
+
 - **[Glass Pro Launcher](https://github.com/kennethlo321/glass-pro-launcher.git)** — Apple TV tarzı buzlu cam Android TV / Fire TV başlatıcısı; reklamsız, bilgisayarsız kurulum.
 - **[BV Pro](https://github.com/kennethlo321/bv-pro)** — Aynı cam tasarıma sahip Android TV Bilibili istemcisi.
 

@@ -140,6 +140,8 @@ SubOverlay는 무료 오픈소스이며 광고와 추적이 없습니다. 도움
 
 ## 같은 개발자의 다른 앱
 
+<a href="https://github.com/kennethlo321/glass-pro-launcher"><img src="../icons/glass-pro-launcher.png" alt="Glass Pro Launcher" width="120"></a> &nbsp; <a href="https://github.com/kennethlo321/bv-pro"><img src="../icons/bv-pro.png" alt="BV Pro" width="120"></a>
+
 - **[Glass Pro Launcher](https://github.com/kennethlo321/glass-pro-launcher.git)** — Apple TV 스타일 유리 홈 화면 런처(Android TV / Fire TV).
 - **[BV Pro](https://github.com/kennethlo321/bv-pro)** — 같은 유리 디자인의 Android TV Bilibili 클라이언트.
 

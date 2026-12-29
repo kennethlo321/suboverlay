@@ -150,6 +150,8 @@ SubOverlay is free, open-source, with no ads and no tracking. If it improves you
 
 ## Also by the same author
 
+<a href="https://github.com/kennethlo321/glass-pro-launcher"><img src="docs/icons/glass-pro-launcher.png" alt="Glass Pro Launcher" width="120"></a> &nbsp; <a href="https://github.com/kennethlo321/bv-pro"><img src="docs/icons/bv-pro.png" alt="BV Pro" width="120"></a>
+
 - **[Glass Pro Launcher](https://github.com/kennethlo321/glass-pro-launcher.git)** — Apple TV-style frosted glass home screen for Android TV & Fire TV, with no ads and no computer needed.
 - **[BV Pro](https://github.com/kennethlo321/bv-pro)** — Bilibili client for Android TV in the same clean glass style.
 
