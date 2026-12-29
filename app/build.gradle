@@ -1,0 +1,58 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.suboverlay'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.suboverlay'
+        minSdk 28
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    buildFeatures { buildConfig true }
+    signingConfigs {
+        release {
+            def ksPropsFile = rootProject.file('keystore.properties')
+            if (ksPropsFile.exists()) {
+                def ksProps = new Properties()
+                ksPropsFile.withInputStream { ksProps.load(it) }
+                storeFile rootProject.file(ksProps['storeFile'])
+                storePassword ksProps['storePassword']
+                keyAlias ksProps['keyAlias']
+                keyPassword ksProps['keyPassword']
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            def geminiUrl = project.findProperty('geminiUrl') ?: 'https://generativelanguage.googleapis.com'
+            buildConfigField 'String', 'GEMINI', "\"${geminiUrl}\""
+        }
+        // For the real TV: not debuggable, so app prefs cannot be read over ADB
+        release {
+            signingConfig rootProject.file('keystore.properties').exists()
+                    ? signingConfigs.release
+                    : signingConfigs.debug
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            buildConfigField 'String', 'GEMINI', '"https://generativelanguage.googleapis.com"'
+        }
+    }
+    packaging {
+        dex {
+            useLegacyPackaging = true
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint { abortOnError false; checkReleaseBuilds false }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'     // Android has its own: this one is for the tests on the computer, never in the APK
+}
