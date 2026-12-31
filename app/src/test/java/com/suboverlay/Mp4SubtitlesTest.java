@@ -142,6 +142,54 @@ public class Mp4SubtitlesTest {
         assertEquals("", Mp4Subtitles.resolveLanguage("???", "OK"));
     }
 
+    @Test
+    public void normalizeLanguageRecognizesAll26NewLanguagesAndGuardsConfusingCodes() {
+        String[][] cases = {
+                {"ar", "ara", "ara", "Arabic", "ar-EG"},
+                {"bg", "bul", "bul", "Bulgarian", "bg-BG"},
+                {"bn", "ben", "ben", "Bengali", "bn-BD"},
+                {"bs", "bos", "bos", "Bosnian", "bs-BA"},
+                {"ca", "cat", "cat", "Catalan", "ca-ES"},
+                {"da", "dan", "dan", "Danish", "da-DK"},
+                {"el", "ell", "gre", "Greek", "el-GR"},
+                {"et", "est", "est", "Estonian", "et-EE"},
+                {"fa", "fas", "per", "Persian", "Farsi"},
+                {"fi", "fin", "fin", "Finnish", "fi-FI"},
+                {"he", "heb", "iw", "Hebrew", "he-IL"},
+                {"hr", "hrv", "scr", "Croatian", "hr-HR"},
+                {"hu", "hun", "hun", "Hungarian", "hu-HU"},
+                {"kk", "kaz", "kaz", "Kazakh", "kk-KZ"},
+                {"lt", "lit", "lit", "Lithuanian", "lt-LT"},
+                {"lv", "lav", "lav", "Latvian", "lv-LV"},
+                {"mk", "mkd", "mac", "Macedonian", "mk-MK"},
+                {"ms", "msa", "may", "Malay", "ms-MY"},
+                {"nb", "nob", "nor", "Norwegian", "no", "nno", "Norwegian Bokmål"},
+                {"ro", "ron", "rum", "Romanian", "ro-RO"},
+                {"sk", "slk", "slo", "Slovak", "sk-SK"},
+                {"sl", "slv", "slv", "Slovenian", "sl-SI"},
+                {"sq", "sqi", "alb", "Albanian", "sq-AL"},
+                {"sr", "srp", "scc", "Serbian", "sr-Latn"},
+                {"sv", "swe", "swe", "Swedish", "sv-SE"},
+                {"ta", "tam", "tam", "Tamil", "ta-IN"},
+        };
+        for (String[] row : cases) {
+            String expected = row[0];
+            for (String input : row) {
+                assertEquals("Mp4Subtitles.normalizeLanguage failed for " + input,
+                        expected, Mp4Subtitles.normalizeLanguage(input));
+            }
+        }
+        // Confusing codes must not misclassify
+        assertEquals("et", Mp4Subtitles.normalizeLanguage("est"));
+        assertEquals("es", Mp4Subtitles.normalizeLanguage("es-ES"));
+        assertEquals("ro", Mp4Subtitles.normalizeLanguage("rum"));
+        assertEquals("ru", Mp4Subtitles.normalizeLanguage("rus"));
+        assertEquals("", Mp4Subtitles.normalizeLanguage("arm"));
+        assertEquals("", Mp4Subtitles.normalizeLanguage("hye"));
+        assertEquals("", Mp4Subtitles.normalizeLanguage("Armenian"));
+        assertEquals("", Mp4Subtitles.normalizeLanguage("Malayalam"));
+    }
+
     // --- 4. Integration: Priority, Container Labels, Toggle Gating & Cancel Safety ---
 
     @Test

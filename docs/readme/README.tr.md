@@ -15,7 +15,7 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · **Türkçe** · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`923 KB` · `Android 9+ (TV / Google TV / Telefon / Tablet)` · `Fire OS 7+` · `Root Gerekmez` · `PC Gerekmez` · `20 Dil`
+`944 KB` · `Android 9+ (TV / Google TV / Telefon / Tablet)` · `Fire OS 7+` · `Root Gerekmez` · `PC Gerekmez` · `46 Altyazı Dili`
 
 </div>
 
@@ -41,7 +41,7 @@ Varsayılan **Otomatik** modda SubOverlay altyazıları şu sırayla arar:
 - **6 resmi sunucu platformu:** Emby, Jellyfin, Kodi, Plex, Silo, Stremio.
 - **19 üçüncü taraf istemci:** Streamyfin, Plezy, Findroid, Wholphin, Fladder, Moonfin, DUNE, Litefin, AFinity, Navigator, OpalPlayer, VoidTV, JellyCine, Swiftly, Jellybeam, JellyPlay, Zerk-Play, Serenity, Maven's Kodi.
 - **16 diğer oynatıcı (oturum açmadan) + özel seçici:** Nuvio, Next Player, VLC, mpv, Just Player, mpvKt, Kazumi, AnymeX, Dartotsu, mpvEx, mpvRx, REX-Player, Shiru, Only Player, LocalViewer, mpvium — ayrıca cihazdaki herhangi bir oynatıcı için **+ Yüklü başka uygulama seç**.
-- 20 dilde **ana ve ikincil altyazı**, birlikte veya ayrı (üst ve alt), **6 ekran yüksekliği**, **%50 ile %200 arası boyut**, **12 renk** ve anlık **zamanlama ayarı**.
+- 46 dilde **ana ve ikincil altyazı**, birlikte veya ayrı (üst ve alt), **6 ekran yüksekliği**, **%50 ile %200 arası boyut**, **12 renk** ve anlık **zamanlama ayarı**.
 - **Kendi dosyalarınızdaki altyazılar:** **MKV, WebM, MP4, M4V, MOV** dosyalarının içindeki metin altyazılarını ve videonun yanındaki **SRT, ASS, SSA, VTT** dosyalarını cihazdan veya USB sürücüden okur. Oturum gerektirmeyen oynatıcılarla çalışır ve varsayılan olarak kapalıdır: **Platformlar › Diğer Oynatıcılar** bölümünden açın ve dosya erişimine izin verin.
 - **Telefon ve tabletlerde Resim İçinde Resim (PiP) altyazısı:** oynatıcı PiP penceresine küçültüldüğünde de yüzen altyazılar senkronize şekilde görünmeye devam eder.
 - **Sıfır kaynak israfı:** **Kayan Altyazılar** kapatıldığında tüm arka plan hizmetleri tamamen durur.
@@ -89,12 +89,15 @@ Yapay zeka yanıt vermezse SubOverlay, ayarladığınız başka bir yapay zekaya
 - **Şifreli yerel depolama:** tüm API anahtarları ve sunucu belirteçleri **AndroidKeyStore AES-256-GCM** ile cihazda şifrelenir ve hiçbir üçüncü tarafa gönderilmez.
 - **Çevrimiçi arama veri bildirimi:** çevrimiçi altyazı aranırken video adı (veya IMDb ID) yukarıdaki altyazı sitelerine gönderilir; **Diğer Oynatıcılar (Oturumsuz)** modu başlığı önce **Cinemeta**'ya (Stremio film/dizi veritabanı) gönderir ve yalnızca eşleşme bulunursa altyazı sitelerinde arama yapar. **Wikidata**, başlığı doğrulamak için IMDb ID'yi alabilir; hâlâ tanınamayan bir başlık da ayarladığınız yapay zekâ motoruna gönderilebilir. **Hesaplarınız, parolalarınız ve API KEY'leriniz bu sitelere asla gönderilmez.**
 - **Yalnızca yerel ağ QR sayfaları:** telefon sayfası yalnızca ev ağınızda rastgele tek kullanımlık bir adreste çalışır ve hemen kapanır.
-- **Ultra hafif (923 KB) ve sıfır harici kütüphane:** saf Java APK (923 KB), **Android 9+ (Android TV / Google TV / Telefon / Tablet)** ve **Fire OS 7+** desteği, açık kaynaklı, reklamsız, izleyicisiz.
+- **Ultra hafif (944 KB) ve sıfır harici kütüphane:** saf Java APK (944 KB), **Android 9+ (Android TV / Google TV / Telefon / Tablet)** ve **Fire OS 7+** desteği, açık kaynaklı, reklamsız, izleyicisiz.
 
 ### 🌏 20 Dil
 
 Hem uygulama arayüzü hem de telefon QR sayfaları 20 dilde tam yerelleştirilmiştir:
 English, 繁體中文, 简体中文, Bahasa Indonesia, Čeština, Deutsch, Español, Français, Italiano, Nederlands, Polski, Português (Brasil), Tiếng Việt, Türkçe, Русский, Українська, हिन्दी, ไทย, 日本語 ve 한국어.
+
+46 altyazı dili arasından seçim yapabilirsiniz. Yukarıdaki 20 dile ek olarak:
+العربية, Bahasa Melayu, Bosanski, Català, Dansk, Eesti, Hrvatski, Latviešu, Lietuvių, Magyar, Norsk bokmål, Română, Shqip, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Ελληνικά, Български, Қазақша, Македонски, עברית, فارسی, বাংলা, தமிழ்.
 
 <p align="center"><img src="../screenshots/01_language.png" alt="20-language onboarding picker" width="400"> <img src="../screenshots/02_welcome.png" alt="First-launch welcome guide" width="400"></p>
 

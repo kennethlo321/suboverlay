@@ -29,7 +29,10 @@ final class Mp4Subtitles {
 
     private static final Set<String> KNOWN_LANGS = new HashSet<>(Arrays.asList(
             "zh", "en", "ja", "ko", "fr", "es", "de", "pt", "ru", "it",
-            "th", "vi", "id", "ar", "hi", "tr", "pl", "nl", "cs", "uk"
+            "th", "vi", "id", "ar", "hi", "tr", "pl", "nl", "cs", "uk",
+            "bg", "bn", "bs", "ca", "da", "el", "et", "fa", "fi", "he",
+            "hr", "hu", "kk", "lt", "lv", "mk", "ms", "nb", "ro", "sk",
+            "sl", "sq", "sr", "sv", "ta"
     ));
 
     static final class Sample {
@@ -98,10 +101,11 @@ final class Mp4Subtitles {
         }
         String trimmed = raw.trim();
         if (SubtitleLang.needsDetection(trimmed)) return "";
-        // Reject non-ASCII or garbled characters
+        // Reject non-ASCII or garbled characters (allow space and å/Å for English names like "Norwegian Bokmål")
         for (int i = 0; i < trimmed.length(); i++) {
             char ch = trimmed.charAt(i);
-            if (!((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || ch == '-' || ch == '_')) {
+            if (!((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z')
+                    || ch == '-' || ch == '_' || ch == ' ' || ch == '\u00E5' || ch == '\u00C5')) {
                 return "";
             }
         }
@@ -134,21 +138,46 @@ final class Mp4Subtitles {
             case 2: return "de";
             case 3: return "it";
             case 4: return "nl";
+            case 5: return "sv";
             case 6: return "es";
+            case 7: return "da";
             case 8: return "pt";
+            case 9: return "nb";
+            case 10: return "he";
             case 11: return "ja";
+            case 12: return "ar";
+            case 13: return "fi";
+            case 14: return "el";
             case 17: return "tr";
+            case 18: return "hr";
             case 19: return "zh-TW";
             case 21: return "hi";
             case 22: return "th";
             case 23: return "ko";
+            case 24: return "lt";
             case 25: return "pl";
+            case 26: return "hu";
+            case 27: return "et";
+            case 28: return "lv";
+            case 31: return "fa";
             case 32: return "ru";
             case 33: return "zh-CN";
+            case 36: return "sq";
+            case 37: return "ro";
             case 38: return "cs";
+            case 39: return "sk";
+            case 40: return "sl";
+            case 42: return "sr";
+            case 43: return "mk";
+            case 44: return "bg";
             case 45: return "uk";
+            case 48: return "kk";
+            case 67: return "bn";
+            case 74: return "ta";
             case 80: return "vi";
             case 81: return "id";
+            case 83: return "ms";
+            case 130: return "ca";
             default: return "";
         }
     }

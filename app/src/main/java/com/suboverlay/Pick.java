@@ -24,31 +24,144 @@ final class Pick {
                 "English", "Japanese", "Korean", "Unknown");
     }
 
-    /** Normalizes 2-letter (ISO 639-1) and 3-letter (ISO 639-2/B/T) codes used by Emby/Jellyfin/Plex. */
+    /** Normalizes 2-letter (ISO 639-1), 3-letter (ISO 639-2/B/T) codes, region tags, and English names. */
     static String lang(String code) {
-        String c = code == null ? "" : code.trim().toLowerCase(Locale.ROOT);
+        if (code == null) return "";
+        String c = code.trim().toLowerCase(Locale.ROOT);
         if (c.isEmpty()) return "";
-        if (c.matches("(zh|chi|zho|cmn|yue|cht|chs).*")) return "zh";
-        if (c.startsWith("ko")) return "ko";
-        if (c.startsWith("ja") || c.startsWith("jpn")) return "ja";
-        if (c.startsWith("en")) return "en";
-        if (c.startsWith("fr") || c.startsWith("fre") || c.startsWith("fra")) return "fr";
-        if (c.startsWith("es") || c.startsWith("spa")) return "es";
-        if (c.startsWith("de") || c.startsWith("ger") || c.startsWith("deu")) return "de";
-        if (c.startsWith("pt") || c.startsWith("por") || c.startsWith("pob")) return "pt";
-        if (c.startsWith("ru") || c.startsWith("rus")) return "ru";
-        if (c.startsWith("it") || c.startsWith("ita")) return "it";
-        if (c.startsWith("th") || c.startsWith("tha")) return "th";
-        if (c.startsWith("vi") || c.startsWith("vie")) return "vi";
-        if (c.startsWith("id") || c.startsWith("ind")) return "id";
-        if (c.startsWith("ar") || c.startsWith("ara")) return "ar";
-        if (c.startsWith("hi") || c.startsWith("hin")) return "hi";
-        if (c.startsWith("tr") || c.startsWith("tur")) return "tr";
-        if (c.startsWith("pl") || c.startsWith("pol")) return "pl";
-        if (c.startsWith("nl") || c.startsWith("dut") || c.startsWith("nld")) return "nl";
-        if (c.startsWith("cs") || c.startsWith("ces") || c.startsWith("cze")) return "cs";
-        if (c.startsWith("uk") || c.startsWith("ukr")) return "uk";
+
+        String base = primarySubtag(c);
+        String byCode = normalizeExactCode(base);
+        if (byCode != null) return byCode;
+
+        if ("zhtw".equals(c) || "zhcn".equals(c) || "zhhk".equals(c)) return "zh";
+
+        String byName = normalizeEnglishName(c);
+        if (byName != null) return byName;
+
         return c;
+    }
+
+    private static String primarySubtag(String c) {
+        int dash = c.indexOf('-');
+        int under = c.indexOf('_');
+        int sep = (dash >= 0 && under >= 0) ? Math.min(dash, under) : Math.max(dash, under);
+        return sep >= 0 ? c.substring(0, sep).trim() : c;
+    }
+
+    private static String normalizeExactCode(String base) {
+        switch (base) {
+            case "zh": case "chi": case "zho": case "cmn": case "yue":
+            case "cht": case "chs": case "zht": case "zhs":
+                return "zh";
+            case "ko": case "kor": return "ko";
+            case "ja": case "jpn": case "jp": return "ja";
+            case "en": case "eng": return "en";
+            case "fr": case "fre": case "fra": return "fr";
+            case "es": case "spa": return "es";
+            case "de": case "ger": case "deu": return "de";
+            case "pt": case "por": case "pob": case "pb": return "pt";
+            case "ru": case "rus": return "ru";
+            case "it": case "ita": return "it";
+            case "th": case "tha": return "th";
+            case "vi": case "vie": return "vi";
+            case "id": case "ind": return "id";
+            case "hi": case "hin": return "hi";
+            case "tr": case "tur": return "tr";
+            case "pl": case "pol": return "pl";
+            case "nl": case "dut": case "nld": return "nl";
+            case "cs": case "ces": case "cze": return "cs";
+            case "uk": case "ukr": return "uk";
+            // 26 additional subtitle languages (exact primary subtag match)
+            case "ar": case "ara": return "ar";
+            case "bg": case "bul": return "bg";
+            case "bn": case "ben": return "bn";
+            case "bs": case "bos": return "bs";
+            case "ca": case "cat": return "ca";
+            case "da": case "dan": return "da";
+            case "el": case "ell": case "gre": return "el";
+            case "et": case "est": return "et";
+            case "fa": case "fas": case "per": return "fa";
+            case "fi": case "fin": return "fi";
+            case "he": case "heb": case "iw": return "he";
+            case "hr": case "hrv": case "scr": return "hr";
+            case "hu": case "hun": return "hu";
+            case "kk": case "kaz": return "kk";
+            case "lt": case "lit": return "lt";
+            case "lv": case "lav": return "lv";
+            case "mk": case "mkd": case "mac": return "mk";
+            case "ms": case "msa": case "may": return "ms";
+            case "nb": case "no": case "nor": case "nob": case "nno": case "nn": return "nb";
+            case "ro": case "ron": case "rum": return "ro";
+            case "sk": case "slk": case "slo": return "sk";
+            case "sl": case "slv": return "sl";
+            case "sq": case "sqi": case "alb": return "sq";
+            case "sr": case "srp": case "scc": return "sr";
+            case "sv": case "swe": return "sv";
+            case "ta": case "tam": return "ta";
+            default: return null;
+        }
+    }
+
+    private static String normalizeEnglishName(String c) {
+        if (c.contains("chinese") || c.contains("cantonese") || c.contains("mandarin")) return "zh";
+        if (hasWord(c, "english")) return "en";
+        if (hasWord(c, "japanese")) return "ja";
+        if (hasWord(c, "korean")) return "ko";
+        if (hasWord(c, "french")) return "fr";
+        if (hasWord(c, "german")) return "de";
+        if (hasWord(c, "spanish")) return "es";
+        if (hasWord(c, "portuguese") || hasWord(c, "brazilian") || hasWord(c, "brazil")) return "pt";
+        if (hasWord(c, "italian")) return "it";
+        if (hasWord(c, "russian")) return "ru";
+        if (hasWord(c, "arabic")) return "ar";
+        if (hasWord(c, "thai")) return "th";
+        if (hasWord(c, "vietnamese")) return "vi";
+        if (hasWord(c, "indonesian")) return "id";
+        if (hasWord(c, "turkish")) return "tr";
+        if (hasWord(c, "polish")) return "pl";
+        if (hasWord(c, "dutch")) return "nl";
+        if (hasWord(c, "hindi")) return "hi";
+        if (hasWord(c, "czech")) return "cs";
+        if (hasWord(c, "ukrainian")) return "uk";
+        if (hasWord(c, "bulgarian")) return "bg";
+        if (hasWord(c, "bengali") || hasWord(c, "bangla")) return "bn";
+        if (hasWord(c, "bosnian")) return "bs";
+        if (hasWord(c, "catalan") || hasWord(c, "valencian")) return "ca";
+        if (hasWord(c, "danish")) return "da";
+        if (hasWord(c, "greek")) return "el";
+        if (hasWord(c, "estonian")) return "et";
+        if (hasWord(c, "persian") || hasWord(c, "farsi")) return "fa";
+        if (hasWord(c, "finnish")) return "fi";
+        if (hasWord(c, "hebrew")) return "he";
+        if (hasWord(c, "croatian")) return "hr";
+        if (hasWord(c, "hungarian")) return "hu";
+        if (hasWord(c, "kazakh")) return "kk";
+        if (hasWord(c, "lithuanian")) return "lt";
+        if (hasWord(c, "latvian")) return "lv";
+        if (hasWord(c, "macedonian")) return "mk";
+        if (hasWord(c, "malay") || hasWord(c, "melayu")) return "ms";
+        if (hasWord(c, "norwegian") || hasWord(c, "bokmal") || hasWord(c, "bokmål") || hasWord(c, "nynorsk")) return "nb";
+        if (hasWord(c, "romanian") || hasWord(c, "moldavian") || hasWord(c, "moldovan")) return "ro";
+        if (hasWord(c, "slovak")) return "sk";
+        if (hasWord(c, "slovenian") || hasWord(c, "slovene")) return "sl";
+        if (hasWord(c, "albanian")) return "sq";
+        if (hasWord(c, "serbian")) return "sr";
+        if (hasWord(c, "swedish")) return "sv";
+        if (hasWord(c, "tamil")) return "ta";
+        return null;
+    }
+
+    private static boolean hasWord(String text, String word) {
+        int n = text.length(), m = word.length();
+        int idx = text.indexOf(word);
+        while (idx >= 0) {
+            boolean leftOk = idx == 0 || !Character.isLetter(text.charAt(idx - 1));
+            boolean rightOk = (idx + m == n) || !Character.isLetter(text.charAt(idx + m));
+            if (leftOk && rightOk) return true;
+            idx = text.indexOf(word, idx + 1);
+        }
+        return false;
     }
 
     /** Localized display name following the app's active language. */

@@ -7,6 +7,7 @@ import android.text.Layout;
 import android.graphics.Typeface;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.TextView;
 
 /** Light text with a dark edge and a soft shadow, readable over any picture. */
@@ -20,6 +21,7 @@ final class Outline extends TextView {
         setTextSize(TypedValue.COMPLEX_UNIT_PX, px);
         setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         setGravity(Gravity.CENTER);
+        setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
         setIncludeFontPadding(false);
         setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED);          // two even lines, not a long one and a single word
         int edge = Math.round(px / 8);

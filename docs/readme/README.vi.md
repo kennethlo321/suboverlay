@@ -15,7 +15,7 @@ Miễn phí, mã nguồn mở, không quảng cáo, không cần máy tính.
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · **Tiếng Việt** · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`923 KB` · `Android 9+ (TV / Google TV / Điện thoại / Máy tính bảng)` · `Fire OS 7+` · `Không Root` · `Không cần PC` · `20 Ngôn ngữ`
+`944 KB` · `Android 9+ (TV / Google TV / Điện thoại / Máy tính bảng)` · `Fire OS 7+` · `Không Root` · `Không cần PC` · `46 ngôn ngữ phụ đề`
 
 </div>
 
@@ -41,7 +41,7 @@ Bám sát đồng hồ phát thời gian thực trên **Android TV, Fire TV, đi
 - **6 nền tảng máy chủ chính thức:** Emby, Jellyfin, Kodi, Plex, Silo, Stremio.
 - **19 ứng dụng máy khách bên thứ ba:** Streamyfin, Plezy, Findroid, Wholphin, Fladder, Moonfin, DUNE, Litefin, AFinity, Navigator, OpalPlayer, VoidTV, JellyCine, Swiftly, Jellybeam, JellyPlay, Zerk-Play, Serenity, Maven's Kodi.
 - **16 trình phát khác (không cần đăng nhập) + chọn ứng dụng tự do:** Nuvio, Next Player, VLC, mpv, Just Player, mpvKt, Kazumi, AnymeX, Dartotsu, mpvEx, mpvRx, REX-Player, Shiru, Only Player, LocalViewer, mpvium — cộng thêm **+ Chọn ứng dụng đã cài khác** cho mọi trình phát trên máy.
-- **Phụ đề chính & phụ** với 20 ngôn ngữ, hiển thị gộp hoặc tách riêng (trên & dưới), **6 mức chiều cao**, **cỡ chữ từ 50% đến 200%**, **12 màu** và chỉnh **độ lệch thời gian** tức thì.
+- **Phụ đề chính & phụ** với 46 ngôn ngữ, hiển thị gộp hoặc tách riêng (trên & dưới), **6 mức chiều cao**, **cỡ chữ từ 50% đến 200%**, **12 màu** và chỉnh **độ lệch thời gian** tức thì.
 - **Phụ đề từ tệp của bạn:** đọc phụ đề văn bản bên trong tệp **MKV, WebM, MP4, M4V, MOV** và các tệp **SRT, ASS, SSA, VTT** nằm cạnh video, trên thiết bị hoặc ổ USB. Dùng được với các trình phát không đăng nhập và mặc định tắt: bật trong **Nền tảng › Trình phát khác** và cho phép truy cập tệp.
 - **Phụ đề Hình trong hình (PiP) trên điện thoại và máy tính bảng:** phụ đề nổi vẫn hiển thị đồng bộ khi trình phát thu nhỏ sang cửa sổ PiP.
 - **Không tốn tài nguyên thừa:** tắt **Phụ đề nổi** là toàn bộ dịch vụ nền dừng hoàn toàn.
@@ -89,12 +89,15 @@ Nếu AI không phản hồi, SubOverlay có thể chuyển sang AI khác mà b�
 - **Lưu trữ mã hóa trên thiết bị:** toàn bộ khóa API và mã đăng nhập máy chủ được mã hóa cục bộ bằng **AndroidKeyStore AES-256-GCM**, không gửi tới máy chủ bên thứ ba.
 - **Dữ liệu gửi khi tìm phụ đề trực tuyến:** khi tìm phụ đề trực tuyến, tên phim (hoặc IMDb ID) sẽ được gửi đến các trang phụ đề nêu trên; chế độ **Trình phát khác (không đăng nhập)** cũng gửi tên phim đến **Cinemeta** (cơ sở dữ liệu phim/series của Stremio) trước và chỉ tìm trên các trang phụ đề khi khớp. **Wikidata** có thể nhận IMDb ID để xác nhận tiêu đề, và tiêu đề vẫn chưa nhận diện được có thể được gửi tới công cụ AI mà bạn đã thiết lập. **Tài khoản, mật khẩu và API KEY của bạn không bao giờ được gửi tới các trang này.**
 - **Trang QR chỉ trong mạng nội bộ:** trang hỗ trợ điện thoại chỉ chạy trên mạng LAN tại đường dẫn ngẫu nhiên dùng một lần rồi đóng ngay.
-- **Siêu nhẹ (923 KB) & không thư viện bên thứ ba:** APK viết thuần Java (923 KB), hỗ trợ **Android 9+ (Android TV / Google TV / Điện thoại / Máy tính bảng)** & **Fire OS 7+**, mã nguồn mở, không quảng cáo, không theo dõi.
+- **Siêu nhẹ (944 KB) & không thư viện bên thứ ba:** APK viết thuần Java (944 KB), hỗ trợ **Android 9+ (Android TV / Google TV / Điện thoại / Máy tính bảng)** & **Fire OS 7+**, mã nguồn mở, không quảng cáo, không theo dõi.
 
 ### 🌏 20 Ngôn ngữ
 
 Cả giao diện ứng dụng và trang QR điện thoại đều hỗ trợ đầy đủ 20 ngôn ngữ:
 English, 繁體中文, 简体中文, Bahasa Indonesia, Čeština, Deutsch, Español, Français, Italiano, Nederlands, Polski, Português (Brasil), Tiếng Việt, Türkçe, Русский, Українська, हिन्दी, ไทย, 日本語 và 한국어.
+
+Bạn có thể chọn trong số 46 ngôn ngữ phụ đề, bao gồm 20 ngôn ngữ ở trên và các ngôn ngữ sau:
+العربية, Bahasa Melayu, Bosanski, Català, Dansk, Eesti, Hrvatski, Latviešu, Lietuvių, Magyar, Norsk bokmål, Română, Shqip, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Ελληνικά, Български, Қазақша, Македонски, עברית, فارسی, বাংলা, தமிழ்.
 
 <p align="center"><img src="../screenshots/01_language.png" alt="20-language onboarding picker" width="400"> <img src="../screenshots/02_welcome.png" alt="First-launch welcome guide" width="400"></p>
 

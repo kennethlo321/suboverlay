@@ -15,7 +15,7 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 
 [English](../../README.md) · **繁體中文** · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`923 KB` · `Android 9+ (TV / Google TV / 手機 / 平板)` · `Fire OS 7+` · `免 Root` · `全程免電腦` · `20 種語言`
+`944 KB` · `Android 9+ (TV / Google TV / 手機 / 平板)` · `Fire OS 7+` · `免 Root` · `全程免電腦` · `46 種字幕語言`
 
 </div>
 
@@ -41,7 +41,7 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 - **6 大官方媒體伺服器平台**：Emby、Jellyfin、Kodi、Plex、Silo、Stremio。
 - **19 款第三方伺服器客戶端**：Streamyfin、Plezy、Findroid、Wholphin、Fladder、Moonfin、DUNE、Litefin、AFinity、Navigator、OpalPlayer、VoidTV、JellyCine、Swiftly、Jellybeam、JellyPlay、Zerk-Play、Serenity、Maven's Kodi。
 - **16 款「其他播放器（免登入）」＋自訂應用程式**：Nuvio、Next Player、VLC、mpv、Just Player、mpvKt、Kazumi、AnymeX、Dartotsu、mpvEx、mpvRx、REX-Player、Shiru、Only Player、LocalViewer、mpvium，另可透過「**+ 選擇其他已安裝應用程式**」自行加入裝置上的任何播放器。
-- **主字幕與副字幕**支援 20 種語言，可上下合併顯示，亦可獨立分離於螢幕頂部與底部；提供 **6 段螢幕高度**、**50% 至 200% 的字幕大小**、**12 種顏色**與即時**字幕時間軸微調**。
+- **主字幕與副字幕**支援 46 種語言，可上下合併顯示，亦可獨立分離於螢幕頂部與底部；提供 **6 段螢幕高度**、**50% 至 200% 的字幕大小**、**12 種顏色**與即時**字幕時間軸微調**。
 - **讀取你自己檔案的字幕**：可讀取 **MKV、WebM、MP4、M4V、MOV** 影片內的文字字幕，以及影片旁邊的 **SRT、ASS、SSA、VTT** 字幕檔，支援裝置與 USB 儲存裝置。適用於免登入播放器，預設關閉：請在**播放平台 › 其他播放器**開啟，並允許存取檔案。
 - **手機與平板子母畫面（PiP）字幕**：在手機或平板以子母畫面縮小播放影片時，懸浮字幕仍會同步顯示，邊看片邊處理其他事項也不中斷。
 - **零資源浪費**：關閉「浮動字幕」開關後，所有背景服務會徹底停止，不佔用裝置記憶體與電量。
@@ -89,12 +89,15 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 - **本機硬體級加密**：所有 AI API KEY 與媒體平台登入權杖均透過 **AndroidKeyStore AES-256-GCM** 加密儲存於本機，絕不上傳任何第三方伺服器。
 - **線上搜尋資料傳輸說明**：搜尋線上字幕時，片名（或 IMDb ID）會傳送到上述字幕網站；**其他播放器（免登入）** 模式也會先將片名傳送到 **Cinemeta**（Stremio 電影與劇集資料庫），僅在比對成功時才繼續向字幕網站搜尋。**Wikidata** 可能會收到 IMDb ID 以核對片名；仍然無法辨認的片名則可能會傳送給你設定的 AI 引擎。**你的帳號、密碼與 API KEY 絕不會傳送給這些網站。**
 - **純區網掃碼頁**：手機輔助頁僅在顯示 QR Code 時短暫開啟於家中區域網路的隨機一次性路徑，完成即關閉。
-- **超輕量約 923 KB、零第三方依賴**：純 Java 編寫、安裝檔僅約 923 KB，支援 **Android 9+（Android TV / Google TV / 手機 / 平板）** 與 **Fire OS 7+**，開源、無廣告、無分析追蹤。
+- **超輕量約 944 KB、零第三方依賴**：純 Java 編寫、安裝檔僅約 944 KB，支援 **Android 9+（Android TV / Google TV / 手機 / 平板）** 與 **Fire OS 7+**，開源、無廣告、無分析追蹤。
 
 ### 🌏 完整 20 種語言
 
 應用程式介面與掃碼後的手機輔助頁均完整支援 20 種語言：
 English、繁體中文、简体中文、Bahasa Indonesia、Čeština、Deutsch、Español、Français、Italiano、Nederlands、Polski、Português (Brasil)、Tiếng Việt、Türkçe、Русский、Українська、हिन्दी、ไทย、日本語、한국어。
+
+字幕語言共有 46 種，除以上 20 種外，還有：
+العربية、Bahasa Melayu、Bosanski、Català、Dansk、Eesti、Hrvatski、Latviešu、Lietuvių、Magyar、Norsk bokmål、Română、Shqip、Slovenčina、Slovenščina、Srpski、Suomi、Svenska、Ελληνικά、Български、Қазақша、Македонски、עברית、فارسی、বাংলা、தமிழ்。
 
 <p align="center"><img src="../screenshots/01_language.png" alt="20-language onboarding picker" width="400"> <img src="../screenshots/02_welcome.png" alt="First-launch welcome guide" width="400"></p>
 

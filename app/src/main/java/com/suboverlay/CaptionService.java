@@ -1721,11 +1721,15 @@ public class CaptionService extends NotificationListenerService implements Share
     }
 
     /** On the worker thread. A subtitle that can't be had is left out, and the choice made again without it. */
-    private static String langFamily(String code) {
+    static String langFamily(String code) {
         if (code == null || code.isEmpty() || "off".equals(code) || "src".equals(code)) return code == null ? "" : code;
-        if (code.startsWith("zh")) return "zh";
-        if (code.startsWith("pt")) return "pt";
         return Pick.lang(code);
+    }
+
+    /** True when candidateFam satisfies wantedFam (includes Bosnian -> Croatian fallback only). */
+    static boolean langMatches(String wantedFam, String candidateFam) {
+        if (wantedFam == null || wantedFam.isEmpty() || candidateFam == null || candidateFam.isEmpty()) return false;
+        return wantedFam.equals(candidateFam) || ("bs".equals(wantedFam) && "hr".equals(candidateFam));
     }
 
     private static boolean isTradZh(String code) {
@@ -1739,7 +1743,7 @@ public class CaptionService extends NotificationListenerService implements Share
         return cues;
     }
 
-    private static Emby.Subtitle trackForLang(List<Emby.Subtitle> tracks, String langCode, Pick pick) {
+    static Emby.Subtitle trackForLang(List<Emby.Subtitle> tracks, String langCode, Pick pick) {
         String fam = langFamily(langCode);
         if ("zh".equals(fam)) return pick.chinese;
         if ("en".equals(fam)) return pick.english;
@@ -1752,7 +1756,19 @@ public class CaptionService extends NotificationListenerService implements Share
                 if (fallback == null) fallback = t;
             }
         }
-        return fallback;
+        if (fallback != null) return fallback;
+        if ("bs".equals(fam)) {
+            Emby.Subtitle hrForced = null;
+            for (Emby.Subtitle t : tracks) {
+                if (!t.text) continue;
+                if ("hr".equals(Pick.lang(t.language))) {
+                    if (!t.forced) return t;
+                    if (hrForced == null) hrForced = t;
+                }
+            }
+            return hrForced;
+        }
+        return null;
     }
 
     private void prepare(MediaClient client, Info info, int mine) throws Exception {
@@ -1818,7 +1834,7 @@ public class CaptionService extends NotificationListenerService implements Share
                     }
                     if (mine != load) return;
                     List<OnlineSubtitles.Result> matched = new ArrayList<>();
-                    for (OnlineSubtitles.Result r : found) if (mainFam.equals(r.lang)) matched.add(r);
+                    for (OnlineSubtitles.Result r : found) if (langMatches(mainFam, r.lang)) matched.add(r);
                     Log.i(TAG, "online search results=" + matched.size() + " ms=" + (SystemClock.elapsedRealtime() - sStart) + " status=ok");
                     if (!matched.isEmpty() && arrangeOnline(client, info, refTrack, matched, requireSync, false, mine)) return;
                 }
@@ -1895,7 +1911,7 @@ public class CaptionService extends NotificationListenerService implements Share
                 List<OnlineSubtitles.Result> found = OnlineSubtitles.search(info, mainLang, subLang, false, OnlineSubtitles.Keys.from(prefs), hasKey);
                 if (isOnlineAborted(mine, gate)) return;
                 List<OnlineSubtitles.Result> matched = new ArrayList<>();
-                for (OnlineSubtitles.Result r : found) if (mainFam.equals(r.lang)) matched.add(r);
+                for (OnlineSubtitles.Result r : found) if (langMatches(mainFam, r.lang)) matched.add(r);
                 if (matched.isEmpty() || isOnlineAborted(mine, gate)) return;
                 adopted = arrangeOnline(client, info, refTrack, preloadedRef, matched, requireSync, false, mine, gate, true);
             } catch (Exception ignored) {
@@ -2116,8 +2132,8 @@ public class CaptionService extends NotificationListenerService implements Share
 
             List<Srt.Cue> mainReady = null;
             if ("src".equals(mainLang)) mainReady = ready;
-            else if (mainFam.equals(onlineFam)) mainReady = convertZhScript(mainLang, ready);
-            else if (!refFam.isEmpty() && mainFam.equals(refFam)) mainReady = convertZhScript(mainLang, refCues);
+            else if (langMatches(mainFam, onlineFam)) mainReady = convertZhScript(mainLang, ready);
+            else if (!refFam.isEmpty() && langMatches(mainFam, refFam)) mainReady = convertZhScript(mainLang, refCues);
             boolean needMainAi = mainReady == null;
             Layer a = new Layer(needMainAi ? blank : mainReady, needMainAi);
 
@@ -2126,11 +2142,11 @@ public class CaptionService extends NotificationListenerService implements Share
             if (!"off".equals(subLang)) {
                 List<Srt.Cue> subReady = null;
                 if ("src".equals(subLang)) {
-                    if (synced && refCues != null && mainFam.equals(onlineFam)) subReady = refCues;
-                    else if (!mainFam.equals(onlineFam)) subReady = ready;
-                } else if (subFam.equals(onlineFam)) {
+                    if (synced && refCues != null && langMatches(mainFam, onlineFam)) subReady = refCues;
+                    else if (!langMatches(mainFam, onlineFam)) subReady = ready;
+                } else if (langMatches(subFam, onlineFam)) {
                     subReady = convertZhScript(subLang, ready);
-                } else if (!refFam.isEmpty() && subFam.equals(refFam)) {
+                } else if (!refFam.isEmpty() && langMatches(subFam, refFam)) {
                     subReady = convertZhScript(subLang, refCues);
                 }
                 if (subReady != null) {
@@ -2200,7 +2216,8 @@ public class CaptionService extends NotificationListenerService implements Share
                     List<Srt.Cue> before = Srt.parse(new String(Files.readAllBytes(kept.toPath()), StandardCharsets.UTF_8));
                     if (!before.isEmpty()) {
                         kept.setLastModified(System.currentTimeMillis());
-                        return before;
+                        String onlineLang = SubtitleLang.needsDetection(r.lang) ? SubtitleLang.detectFromCues(before) : r.lang;
+                        return SubtitleLang.repairCorruptedAlbanian(onlineLang, before);
                     }
                 }
                 if (!silent) {
@@ -2220,7 +2237,8 @@ public class CaptionService extends NotificationListenerService implements Share
                 Files.move(half.toPath(), kept.toPath(), StandardCopyOption.REPLACE_EXISTING);
                 half = null;
                 clear(this);
-                return read;
+                String onlineLang = SubtitleLang.needsDetection(r.lang) ? SubtitleLang.detectFromCues(read) : r.lang;
+                return SubtitleLang.repairCorruptedAlbanian(onlineLang, read);
             } catch (Exception e) {
                 Log.w(TAG, "Online subtitle failed: " + e.getClass().getSimpleName());
                 return null;
@@ -2251,31 +2269,32 @@ public class CaptionService extends NotificationListenerService implements Share
 
         boolean needOriginal = "src".equals(mainLang) || "src".equals(subLang)
                 || mainReady == null || (!"off".equals(subLang) && subReady == null);
-        List<Srt.Cue> original = needOriginal || (mainReady == null && subReady == null)
+        List<Srt.Cue> rawOriginal = needOriginal || (mainReady == null && subReady == null)
                 ? get(client, info, pick.other, mine)
                 : (mainReady != null ? mainReady : subReady);
 
         // Post-load language detection (e.g. MKV without Cues): avoid wasting AI translating same language
         if (SubtitleLang.needsDetection(pick.other.language)) {
-            String detected = SubtitleLang.detectFromCues(original);
+            String detected = SubtitleLang.detectFromCues(rawOriginal);
             if (!detected.isEmpty()) {
                 pick.other.language = detected;
                 try { info.save(prefs); } catch (Exception ignored) {}
             }
         }
+        final List<Srt.Cue> original = SubtitleLang.repairCorruptedAlbanian(pick.other.language, rawOriginal);
         String mainFam = langFamily(mainLang);
         String subFam = langFamily(subLang);
         String origFam = Pick.lang(pick.other.language);
 
         if ("src".equals(mainLang)) mainReady = original;
-        else if (mainReady == null && !mainFam.isEmpty() && mainFam.equals(origFam)) {
+        else if (mainReady == null && langMatches(mainFam, origFam)) {
             mainReady = convertZhScript(mainLang, original);
         } else if (mainReady == null && "zh".equals(mainFam) && Plan.chinese(original)) {
             mainReady = convertZhScript(mainLang, original);
         }
         if ("src".equals(subLang) && pick.other != mainTrack && !("zh".equals(mainFam) && Plan.chinese(original))) {
             subReady = original;
-        } else if (subReady == null && !subFam.isEmpty() && subFam.equals(origFam)) {
+        } else if (subReady == null && langMatches(subFam, origFam)) {
             subReady = convertZhScript(subLang, original);
         } else if (subReady == null && "zh".equals(subFam) && Plan.chinese(original)) {
             subReady = convertZhScript(subLang, original);
@@ -2362,7 +2381,7 @@ public class CaptionService extends NotificationListenerService implements Share
         List<File> dirs = new ArrayList<>();
         dirs.add(c.getCacheDir());
         dirs.add(new File(c.getFilesDir(), "zh"));
-        for (String[] lang : Lang.LANGUAGES) dirs.add(new File(c.getFilesDir(), lang[0]));
+        for (String[] lang : Lang.SUBTITLE_LANGUAGES) dirs.add(new File(c.getFilesDir(), lang[0]));
         List<File> all = new ArrayList<>();
         for (File dir : dirs) {
             File[] files = dir.listFiles((d, name) ->
@@ -2483,7 +2502,7 @@ public class CaptionService extends NotificationListenerService implements Share
                 Log.i(TAG, "load original source=" + (t != null ? t.sourceId : "") + " cues=" + cached.cues.size()
                         + " ms=" + (SystemClock.elapsedRealtime() - startMs)
                         + " cached=" + (cached.fromMemory ? "memory" : "true"));
-                return cached.cues;       // else the TV went off while it was being written: get it again
+                return t != null ? SubtitleLang.repairCorruptedAlbanian(t.language, cached.cues) : cached.cues;       // else the TV went off while it was being written: get it again
             }
         } catch (InterruptedException ie) {
             if (mine != load) throw new MkvSubtitles.CancelledException();
@@ -2504,9 +2523,10 @@ public class CaptionService extends NotificationListenerService implements Share
                 if (mine != load) return;
                 List<Srt.Cue> partial = Srt.parse(partialSrt);
                 if (partial.isEmpty()) return;
-                List<Srt.Cue> display = convertZhScript(mainLang, partial);
+                final List<Srt.Cue> fixedPartial = SubtitleLang.repairCorruptedAlbanian(t.language, partial);
+                List<Srt.Cue> display = convertZhScript(mainLang, fixedPartial);
                 post(mine, () -> {
-                    cues = partial;
+                    cues = fixedPartial;
                     layers[0] = new Layer(display, false);
                     layers[1] = null;
                     handleSubtitlesLoaded();
@@ -2528,6 +2548,7 @@ public class CaptionService extends NotificationListenerService implements Share
         if (mine != load) throw new MkvSubtitles.CancelledException();
         List<Srt.Cue> read = Srt.parse(srt);
         if (read.isEmpty()) throw new Refused(t, new Emby.Failure(0, ""));
+        if (t != null) read = SubtitleLang.repairCorruptedAlbanian(t.language, read);
         if (mine != load) throw new MkvSubtitles.CancelledException();
         File half = new File(kept.getPath() + "." + Thread.currentThread().getId() + "." + System.nanoTime() + ".tmp");
         try {

@@ -167,4 +167,80 @@ public class AiClientTest {
                 AiClient.resolveCustomEndpointUrl(httpsScheme + "localhost:8443/v2/chat/completions"));
         assertEquals("", AiClient.resolveCustomEndpointUrl("   "));
     }
+
+    @Test public void languageNamesAndSerbianLatinPromptCoverAllNewLanguages() {
+        String[][] expected = {
+                {"ar", "Arabic", "العربية"},
+                {"bg", "Bulgarian", "Български"},
+                {"bn", "Bengali", "বাংলা"},
+                {"bs", "Bosnian", "Bosanski"},
+                {"ca", "Catalan", "Català"},
+                {"da", "Danish", "Dansk"},
+                {"el", "Greek", "Ελληνικά"},
+                {"et", "Estonian", "Eesti"},
+                {"fa", "Persian", "فارسی"},
+                {"fi", "Finnish", "Suomi"},
+                {"he", "Hebrew", "עברית"},
+                {"hr", "Croatian", "Hrvatski"},
+                {"hu", "Hungarian", "Magyar"},
+                {"kk", "Kazakh", "Қазақша"},
+                {"lt", "Lithuanian", "Lietuvių"},
+                {"lv", "Latvian", "Latviešu"},
+                {"mk", "Macedonian", "Македонски"},
+                {"ms", "Malay", "Bahasa Melayu"},
+                {"nb", "Norwegian Bokmål", "Norsk bokmål"},
+                {"ro", "Romanian", "Română"},
+                {"sk", "Slovak", "Slovenčina"},
+                {"sl", "Slovenian", "Slovenščina"},
+                {"sq", "Albanian", "Shqip"},
+                {"sr", "Serbian", "Srpski"},
+                {"sv", "Swedish", "Svenska"},
+                {"ta", "Tamil", "தமிழ்"},
+        };
+        for (String[] row : expected) {
+            String name = AiClient.languageName(row[0]);
+            assertTrue("Missing English name for " + row[0] + ": " + name, name.contains(row[1]));
+            assertTrue("Missing native name for " + row[0] + ": " + name, name.contains(row[2]));
+        }
+        String srPrompt = AiClient.promptFor("sr", true);
+        assertTrue(srPrompt.contains("Serbian (Srpski)"));
+        assertTrue(srPrompt.toLowerCase(java.util.Locale.ROOT).contains("latin"));
+        assertTrue(srPrompt.toLowerCase(java.util.Locale.ROOT).contains("never cyrillic"));
+    }
+
+    @Test public void deepLMapsNewLanguagesAndRejectsUnsupportedWithoutFallingBackToEnglish() throws Exception {
+        String[] codes = {
+                "ar", "bg", "bn", "bs", "ca", "da", "el", "et", "fa", "fi",
+                "he", "hr", "hu", "kk", "lt", "lv", "mk", "ms", "nb", "ro",
+                "sk", "sl", "sq", "sr", "sv", "ta"
+        };
+        for (String c : codes) {
+            assertEquals(c.toUpperCase(java.util.Locale.US), AiClient.deepLTargetLang(c));
+        }
+        assertEquals("NB", AiClient.deepLTargetLang("no"));
+        assertEquals("HE", AiClient.deepLTargetLang("iw"));
+
+        // Unsupported language must return null (never silently EN-US) and throw a clear Gemini.Failure
+        org.junit.Assert.assertNull(AiClient.deepLTargetLang("xx-unknown"));
+        org.junit.Assert.assertNull(AiClient.deepLTargetLang("arm"));
+        try {
+            AiClient.translate("deepl", "fake-key:fx", "auto", "", "xx-unknown", "",
+                    java.util.Collections.emptyList(), 0,
+                    java.util.Collections.singletonList("Hello"), java.util.Collections.emptyList());
+            org.junit.Assert.fail("Expected Gemini.Failure for unsupported DeepL target language");
+        } catch (Gemini.Failure f) {
+            assertEquals(400, f.http);
+            assertEquals("unsupported_language", f.code);
+            org.junit.Assert.assertFalse("Must not be misclassified as content-blocked", f.blocked());
+            org.junit.Assert.assertFalse("Must not be misclassified as badKey", f.badKey());
+        }
+
+        // Server-side DeepL 400 target_lang error is tagged as unsupported_language
+        Gemini.Failure srvErr = AiClient.toFailure(400,
+                "{\"message\":\"Value for 'target_lang' not supported.\"}", 0, "fake-key", "deepl");
+        assertEquals(400, srvErr.http);
+        assertEquals("unsupported_language", srvErr.code);
+        org.junit.Assert.assertFalse(srvErr.blocked());
+        org.junit.Assert.assertFalse(srvErr.badKey());
+    }
 }

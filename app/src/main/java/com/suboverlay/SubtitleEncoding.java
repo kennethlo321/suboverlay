@@ -5,7 +5,10 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.charset.Charset;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Shared subtitle text decoder used by local sidecar files, online subtitles, and Plex external subtitles.
@@ -40,6 +43,10 @@ final class SubtitleEncoding {
         // 3. Language-specific legacy charset
         String norm = normalizeHint(langHint);
         if (!norm.isEmpty() && !isAmbiguousChinese(norm)) {
+            if (isSerbianHint(norm)) {
+                String sr = decodeSerbianLegacy(bytes, n);
+                if (sr != null) return sr;
+            }
             String[] candidates = charsetsForLang(norm);
             for (String csName : candidates) {
                 String decoded = tryStrictByName(bytes, n, csName);
@@ -75,7 +82,12 @@ final class SubtitleEncoding {
         return "zh".equals(norm) || "chi".equals(norm) || "zho".equals(norm) || "und".equals(norm);
     }
 
+    private static boolean isSerbianHint(String norm) {
+        return "sr".equals(Pick.lang(norm));
+    }
+
     static String[] charsetsForLang(String norm) {
+        if (norm == null || norm.isEmpty()) return new String[] {"windows-1252"};
         if (norm.equals("zh-tw") || norm.equals("zh-hk") || norm.equals("zh-hant")
                 || norm.equals("cht") || norm.equals("zht") || norm.equals("big5")) {
             return new String[] {"Big5", "GB18030"};
@@ -84,31 +96,187 @@ final class SubtitleEncoding {
                 || norm.equals("chs") || norm.equals("zhs") || norm.equals("gbk") || norm.equals("gb18030")) {
             return new String[] {"GB18030", "Big5"};
         }
-        if (norm.startsWith("ja") || norm.equals("jpn")) {
-            return new String[] {"Shift_JIS", "EUC-JP"};
+        String canon = Pick.lang(norm);
+        switch (canon) {
+            case "ja":
+                return new String[] {"Shift_JIS", "EUC-JP"};
+            case "ko":
+                return new String[] {"x-windows-949", "MS949", "EUC-KR"};
+            case "ru": case "uk": case "bg": case "mk": case "kk":
+                return new String[] {"windows-1251"};
+            case "pl": case "cs": case "hr": case "bs": case "sl": case "sk": case "hu": case "ro": case "sq":
+                return new String[] {"windows-1250"};
+            case "sr":
+                return new String[] {"windows-1250", "windows-1251"};
+            case "el":
+                return new String[] {"windows-1253"};
+            case "tr":
+                return new String[] {"windows-1254"};
+            case "he":
+                return new String[] {"windows-1255"};
+            case "ar": case "fa":
+                return new String[] {"windows-1256"};
+            case "et": case "lt": case "lv":
+                return new String[] {"windows-1257"};
+            case "vi":
+                return new String[] {"windows-1258"};
+            case "th":
+                return new String[] {"windows-874", "TIS-620"};
+            default:
+                return new String[] {"windows-1252"};
         }
-        if (norm.startsWith("ko") || norm.equals("kor")) {
-            return new String[] {"x-windows-949", "MS949", "EUC-KR"};
+    }
+
+    /**
+     * Serbian legacy subtitles exist in both Latin (windows-1250) and Cyrillic (windows-1251).
+     * Tries strict windows-1250 and strict windows-1251 first, then chooses the more plausible script.
+     */
+    private static String decodeSerbianLegacy(byte[] bytes, int n) {
+        String win1250 = tryStrictByName(bytes, n, "windows-1250");
+        String win1251 = tryStrictByName(bytes, n, "windows-1251");
+        if (win1250 != null && win1251 != null) {
+            return scoreSerbian1250(win1250) >= scoreSerbian1251(win1251) ? win1250 : win1251;
         }
-        if (norm.startsWith("ru") || norm.equals("rus") || norm.startsWith("uk") || norm.equals("ukr")) {
-            return new String[] {"windows-1251"};
+        if (win1250 != null) return win1250;
+        if (win1251 != null) return win1251;
+        String r1250 = tryRelaxedByName(bytes, n, "windows-1250");
+        String r1251 = tryRelaxedByName(bytes, n, "windows-1251");
+        if (r1250 != null && r1251 != null) {
+            return scoreSerbian1250(r1250) >= scoreSerbian1251(r1251) ? r1250 : r1251;
         }
-        if (norm.startsWith("pl") || norm.equals("pol") || norm.startsWith("cs") || norm.equals("ces") || norm.equals("cze")) {
-            return new String[] {"windows-1250"};
+        return r1250 != null ? r1250 : r1251;
+    }
+
+    private static final String SR_LATIN_DIACRITICS = "čćđšžČĆĐŠŽ";
+    private static final String SR_CYRILLIC_UNIQUE = "ЂђЈјЉљЊњЋћЏџ";
+    private static final String NON_SR_CYRILLIC = "ЁёЙйЩщЪъЫыЬьЭэЮюЯяЄєІіЇїҐґ";
+
+    private static final Set<String> SR_LATIN_WORDS = new HashSet<>(Arrays.asList(
+            "što", "šta", "će", "ću", "ćeš", "ćemo", "ćete", "već", "još", "može", "možda",
+            "čovek", "život", "nešto", "ništa", "zašto", "dobro", "kako", "nije", "sam",
+            "smo", "ste", "ali", "ovo", "tako", "samo", "ovde", "znam", "kada", "gde", "hoću", "doći"
+    ));
+
+    private static final Set<String> SR_CYRILLIC_WORDS = new HashSet<>(Arrays.asList(
+            "што", "шта", "ће", "ћу", "ћеш", "ћемо", "ћете", "већ", "још", "може", "можда",
+            "човек", "живот", "нешто", "ништа", "зашто", "добро", "како", "није", "сам",
+            "смо", "сте", "али", "ово", "тако", "само", "овде", "знам", "када", "где",
+            "да", "не", "је", "су", "за", "од", "на", "са", "хоћу", "доћи"
+    ));
+
+    private static int scoreSerbian1250(String text) {
+        int score = 0;
+        int limit = Math.min(text.length(), 4000);
+        int wordAscii = 0, wordNonAscii = 0;
+        StringBuilder word = new StringBuilder(24);
+
+        for (int i = 0; i <= limit; i++) {
+            char c = i < limit ? text.charAt(i) : ' ';
+            if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) {
+                score += 2;
+                wordAscii++;
+                word.append(Character.toLowerCase(c));
+            } else if (SR_LATIN_DIACRITICS.indexOf(c) >= 0) {
+                score += 6;
+                wordNonAscii++;
+                word.append(Character.toLowerCase(c));
+            } else if (Character.isLetter(c)) {
+                score -= 8;
+                wordNonAscii++;
+                word.append(Character.toLowerCase(c));
+            } else {
+                if (word.length() > 0) {
+                    if (SR_LATIN_WORDS.contains(word.toString())) score += 10;
+                    int totalW = wordAscii + wordNonAscii;
+                    if (totalW >= 2 && wordNonAscii * 2 > totalW) score -= 10;
+                    word.setLength(0);
+                    wordAscii = 0;
+                    wordNonAscii = 0;
+                }
+                if (i < limit) {
+                    if (c == '\r' || c == '\n' || c == '\t' || (c >= 0x20 && c <= 0x7E)
+                            || c == '–' || c == '—' || c == '…' || c == '„' || c == '“' || c == '”'
+                            || c == '‘' || c == '’' || c == '«' || c == '»' || c == '\u00A0') {
+                        // Neutral ASCII and common punctuation
+                    } else if (c < 0x20 || c == 0xFFFD || (c >= 0xE000 && c <= 0xF8FF)) {
+                        score -= 15;
+                    } else {
+                        score -= 8;
+                    }
+                }
+            }
         }
-        if (norm.startsWith("tr") || norm.equals("tur")) {
-            return new String[] {"windows-1254"};
+        return score;
+    }
+
+    private static int scoreSerbian1251(String text) {
+        int score = 0;
+        int limit = Math.min(text.length(), 4000);
+        int pureCyrWords = 0, mixedWords = 0;
+        boolean wordHasLat = false, wordHasCyr = false;
+        boolean wordHasLower = false, wordHasUpperAfterFirst = false, wordWeirdCase = false;
+        int wordLen = 0;
+        StringBuilder word = new StringBuilder(24);
+
+        for (int i = 0; i <= limit; i++) {
+            char c = i < limit ? text.charAt(i) : ' ';
+            boolean isLat = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+            boolean isCyr = c >= 0x0400 && c <= 0x04FF && Character.isLetter(c);
+            if (isLat || isCyr) {
+                if (isLat) {
+                    wordHasLat = true;
+                } else {
+                    wordHasCyr = true;
+                    if (SR_CYRILLIC_UNIQUE.indexOf(c) >= 0) {
+                        score += 6;
+                    } else if (NON_SR_CYRILLIC.indexOf(c) >= 0) {
+                        score -= 2;
+                    } else {
+                        score += 3;
+                    }
+                    if (Character.isUpperCase(c)) {
+                        if (wordLen > 0) wordHasUpperAfterFirst = true;
+                        if (wordHasLower) wordWeirdCase = true;
+                    } else if (Character.isLowerCase(c)) {
+                        wordHasLower = true;
+                        if (wordHasUpperAfterFirst) wordWeirdCase = true;
+                    }
+                }
+                word.append(Character.toLowerCase(c));
+                wordLen++;
+            } else {
+                if (wordLen > 0) {
+                    if (wordHasCyr && wordHasLat) {
+                        mixedWords++;
+                        score -= 25;
+                    } else if (wordHasCyr) {
+                        pureCyrWords++;
+                        if (wordWeirdCase) score -= 8;
+                        if (SR_CYRILLIC_WORDS.contains(word.toString())) score += 10;
+                    }
+                    word.setLength(0);
+                    wordHasLat = false;
+                    wordHasCyr = false;
+                    wordHasLower = false;
+                    wordHasUpperAfterFirst = false;
+                    wordWeirdCase = false;
+                    wordLen = 0;
+                }
+                if (i < limit) {
+                    if (c == '\r' || c == '\n' || c == '\t' || (c >= 0x20 && c <= 0x7E)
+                            || c == '–' || c == '—' || c == '…' || c == '„' || c == '“' || c == '”'
+                            || c == '‘' || c == '’' || c == '«' || c == '»' || c == '№' || c == '\u00A0') {
+                        // Neutral ASCII and common punctuation
+                    } else if (c < 0x20 || c == 0xFFFD || (c >= 0xE000 && c <= 0xF8FF)) {
+                        score -= 15;
+                    } else {
+                        score -= 8;
+                    }
+                }
+            }
         }
-        if (norm.startsWith("th") || norm.equals("tha")) {
-            return new String[] {"windows-874", "TIS-620"};
-        }
-        if (norm.startsWith("ar") || norm.equals("ara")) {
-            return new String[] {"windows-1256"};
-        }
-        if (norm.startsWith("vi") || norm.equals("vie")) {
-            return new String[] {"windows-1258"};
-        }
-        return new String[] {"windows-1252"};
+        if (pureCyrWords == 0 && mixedWords > 0) score -= 30;
+        return score;
     }
 
     static String tryStrict(byte[] bytes, int len, Charset cs) {

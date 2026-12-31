@@ -264,8 +264,105 @@ final class CaptionView extends LinearLayout {
         put(second, "", GONE);
     }
 
+    static final char LRM = '\u200E';
+    static final char RLM = '\u200F';
+
+    /** True when the string contains any strong right-to-left character (Arabic, Hebrew, Persian, etc.). */
+    static boolean containsRtl(String s) {
+        if (s == null || s.isEmpty()) return false;
+        for (int i = 0; i < s.length(); i++) {
+            byte dir = Character.getDirectionality(s.charAt(i));
+            if (dir == Character.DIRECTIONALITY_RIGHT_TO_LEFT
+                    || dir == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Determines whether a single paragraph should have RTL base direction based on its content.
+     * Compares RTL vs LTR word counts first (so an RTL sentence with an English name/term stays RTL),
+     * breaking ties by strong character count, then first strong character.
+     */
+    static boolean isRtlParagraph(String line) {
+        if (line == null || line.isEmpty()) return false;
+        int rtlWords = 0, ltrWords = 0;
+        int rtlChars = 0, ltrChars = 0;
+        int firstStrong = 0;
+        int wordDir = 0;
+
+        for (int i = 0; i < line.length(); i++) {
+            char ch = line.charAt(i);
+            byte dir = Character.getDirectionality(ch);
+            boolean isRtl = dir == Character.DIRECTIONALITY_RIGHT_TO_LEFT
+                    || dir == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC;
+            boolean isLtr = dir == Character.DIRECTIONALITY_LEFT_TO_RIGHT;
+            if (isRtl && ch != RLM) {
+                rtlChars++;
+                if (firstStrong == 0) firstStrong = -1;
+                if (wordDir != -1) {
+                    rtlWords++;
+                    wordDir = -1;
+                }
+            } else if (isLtr && ch != LRM) {
+                ltrChars++;
+                if (firstStrong == 0) firstStrong = 1;
+                if (wordDir != 1) {
+                    ltrWords++;
+                    wordDir = 1;
+                }
+            } else if (dir != Character.DIRECTIONALITY_NONSPACING_MARK
+                    && !Character.isLetterOrDigit(ch)
+                    && ch != '\u200C' && ch != '\u200D' && ch != '\'' && ch != '\u2019') {
+                wordDir = 0;
+            }
+        }
+        if (rtlChars == 0) return false;
+        if (ltrChars == 0) return true;
+        if (rtlWords != ltrWords) return rtlWords > ltrWords;
+        if (rtlChars != ltrChars) return rtlChars > ltrChars;
+        return firstStrong < 0;
+    }
+
+    /**
+     * Applies per-paragraph BiDi base direction marks (RLM/LRM) based on each paragraph's content
+     * so TEXT_DIRECTION_FIRST_STRONG renders sentence-end punctuation, digits, mixed English, and
+     * multi-line RTL cues accurately without changing app UI layout direction.
+     */
+    static String formatBidiText(String s) {
+        if (s == null || s.isEmpty() || !containsRtl(s)) return s == null ? "" : s;
+        String[] lines = s.split("\n", -1);
+        StringBuilder sb = new StringBuilder(s.length() + lines.length);
+        for (int i = 0; i < lines.length; i++) {
+            if (i > 0) sb.append('\n');
+            String line = lines[i];
+            if (line.isEmpty()) continue;
+            if (isRtlParagraph(line)) {
+                if (line.charAt(0) != RLM) sb.append(RLM);
+                sb.append(line);
+            } else {
+                if (firstStrongDir(line) < 0 && line.charAt(0) != LRM) sb.append(LRM);
+                sb.append(line);
+            }
+        }
+        return sb.toString();
+    }
+
+    private static int firstStrongDir(String line) {
+        for (int i = 0; i < line.length(); i++) {
+            char ch = line.charAt(i);
+            byte dir = Character.getDirectionality(ch);
+            if (dir == Character.DIRECTIONALITY_RIGHT_TO_LEFT
+                    || dir == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC) return -1;
+            if (dir == Character.DIRECTIONALITY_LEFT_TO_RIGHT) return 1;
+        }
+        return 0;
+    }
+
     private static void put(Outline v, String s, int empty) {
-        if (!s.contentEquals(v.getText())) v.setText(s);
+        String formatted = formatBidiText(s);
+        if (!formatted.contentEquals(v.getText())) v.setText(formatted);
         v.setVisibility(s.isEmpty() ? empty : View.VISIBLE);
     }
 

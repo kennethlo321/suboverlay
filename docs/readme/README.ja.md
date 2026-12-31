@@ -15,7 +15,7 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · **日本語** · [한국어](README.ko.md)
 
-`923 KB` · `Android 9+ (TV / Google TV / スマホ / タブレット)` · `Fire OS 7+` · `Root 不要` · `PC 不要` · `20 言語対応`
+`944 KB` · `Android 9+ (TV / Google TV / スマホ / タブレット)` · `Fire OS 7+` · `Root 不要` · `PC 不要` · `字幕 46 言語`
 
 </div>
 
@@ -41,7 +41,7 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 - **6 つの公式サーバープラットフォーム**：Emby、Jellyfin、Kodi、Plex、Silo、Stremio。
 - **19 種のサードパーティ製クライアント**：Streamyfin、Plezy、Findroid、Wholphin、Fladder、Moonfin、DUNE、Litefin、AFinity、Navigator、OpalPlayer、VoidTV、JellyCine、Swiftly、Jellybeam、JellyPlay、Zerk-Play、Serenity、Maven's Kodi。
 - **16 種の「その他のプレーヤー（ログイン不要）」＋カスタム選択**：Nuvio、Next Player、VLC、mpv、Just Player、mpvKt、Kazumi、AnymeX、Dartotsu、mpvEx、mpvRx、REX-Player、Shiru、Only Player、LocalViewer、mpvium。さらに 「**+ インストール済みの他のアプリを選択**」 で端末内の任意のプレーヤーを追加可能。
-- **メイン＆サブ字幕**は 20 言語対応。重ね表示・上下分離表示、**6 段階の高さ**、**50%～200% のサイズ**、**12 色**、リアルタイムの**タイミング微調整**に対応。
+- **メイン＆サブ字幕**は 46 言語対応。重ね表示・上下分離表示、**6 段階の高さ**、**50%～200% のサイズ**、**12 色**、リアルタイムの**タイミング微調整**に対応。
 - **手元のファイルの字幕：** **MKV、WebM、MP4、M4V、MOV** の動画に内蔵されたテキスト字幕と、動画と同じ場所にある **SRT、ASS、SSA、VTT** の字幕ファイルを、本体や USB ドライブから読み込みます。ログイン不要プレーヤーで使えます。初期設定はオフです。**プラットフォーム › その他のプレーヤー**でオンにし、ファイルへのアクセスを許可してください。
 - **スマホ・タブレットのピクチャー・イン・ピクチャー（PiP）字幕**：プレーヤーを PiP 小窓で再生している間も、フローティング字幕を同期表示し続けます。
 - **無駄なリソース消費ゼロ**：「フローティング字幕」をオフにすると、すべてのバックグラウンドサービスが完全に停止します。
@@ -89,12 +89,15 @@ AI が応答しないときは、設定済みの別の AI に切り替えられ�
 - **端末内ハードウェア暗号化**：すべての AI API キーとサーバートークンは **AndroidKeyStore AES-256-GCM** で端末内に暗号化保存され、外部サーバーへ送信されません。
 - **オンライン検索時の送信データ**：オンライン字幕を検索する際、作品タイトル（または IMDb ID）が上記の字幕サイトに送信されます。**その他のプレーヤー（ログイン不要）** モードでは、まずタイトルが **Cinemeta**（Stremio の映画・ドラマデータベース）に送信され、一致した場合のみ字幕サイトを検索します。タイトル確認のために **Wikidata** へ IMDb ID が送信される場合があるほか、それでも識別できないタイトルは設定済みの AI エンジンに送信される場合があります。**アカウント、パスワード、API KEY がこれらのサイトに送信されることはありません。**
 - **LAN 限定の QR ページ**：スマホ補助ページは QR コード表示中のみ自宅 LAN のランダムな使い捨て URL で起動し、完了と同時に終了します。
-- **超軽量約 923 KB・外部ライブラリゼロ**：純粋な Java 製 APK（約 923 KB）。**Android 9+（Android TV / Google TV / スマホ / タブレット）** と **Fire OS 7+** に対応。オープンソース・広告なし・トラッキングなし。
+- **超軽量約 944 KB・外部ライブラリゼロ**：純粋な Java 製 APK（約 944 KB）。**Android 9+（Android TV / Google TV / スマホ / タブレット）** と **Fire OS 7+** に対応。オープンソース・広告なし・トラッキングなし。
 
 ### 🌏 20 言語完全対応
 
 アプリ UI とスマホ QR ページの両方が以下の 20 言語に完全対応しています：
 English, 繁體中文, 简体中文, Bahasa Indonesia, Čeština, Deutsch, Español, Français, Italiano, Nederlands, Polski, Português (Brasil), Tiếng Việt, Türkçe, Русский, Українська, हिन्दी, ไทย, 日本語, 한국어。
+
+字幕は 46 言語から選べます。上記の 20 言語に加えて、以下の言語にも対応しています：
+العربية, Bahasa Melayu, Bosanski, Català, Dansk, Eesti, Hrvatski, Latviešu, Lietuvių, Magyar, Norsk bokmål, Română, Shqip, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Ελληνικά, Български, Қазақша, Македонски, עברית, فارسی, বাংলা, தமிழ்.
 
 <p align="center"><img src="../screenshots/01_language.png" alt="20-language onboarding picker" width="400"> <img src="../screenshots/02_welcome.png" alt="First-launch welcome guide" width="400"></p>
 

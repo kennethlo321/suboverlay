@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.2 · 2026-12-31
+
+### Added
+
+- **26 more subtitle languages, 46 in total:** Albanian, Arabic, Bengali, Bosnian, Bulgarian, Catalan, Croatian, Danish, Estonian, Finnish, Greek, Hebrew, Hungarian, Kazakh, Latvian, Lithuanian, Macedonian, Malay, Norwegian, Persian, Romanian, Serbian, Slovak, Slovenian, Swedish and Tamil. Use them for the main or the secondary subtitle. The app itself stays in 20 languages.
+- **Right-to-left subtitles:** Arabic, Hebrew and Persian are shown in the right direction, with punctuation in the right place.
+
+### Changed
+
+- **Subtitles without a language label** are now recognized in the new languages too, including similar ones such as Croatian, Bosnian and Serbian.
+- **Older subtitle files** in the new languages are read with the right letters.
+- The app is now about 944 KB, up from 923 KB.
+
+### Fixed
+
+- Some Estonian subtitles were mistaken for Spanish.
+- Many Albanian subtitles found online have wrong letters (ė and ē). SubOverlay now corrects them.
+
+## 1.1.1 · 2026-12-31
+
+### Added
+
+- **Titles in any language:** when a movie or show has a foreign title, SubOverlay looks up its original title and searches for subtitles with that. If it still can't be identified and you have set up an AI, the title is sent to that AI to find the original one.
+
+### Changed
+
+- **Kodi on the same device no longer needs an address or password.** Open Kodi, then press **Connect** under **Platforms › Kodi**.
+- The app is now about 923 KB, up from 886 KB.
+
+### Fixed
+
+- **Kodi:** subtitles did not appear, and episodes and files played from a folder were not recognized.
+- **Nuvio and other players:** season and episode numbers are now read in all 20 languages, such as "T1 E2" in Spanish.
+- **Movies and shows with the same name** are now told apart by episode title, year and length, so you no longer get subtitles from the wrong one.
+
 ## 1.1 · 2026-12-30
 
 ### Added

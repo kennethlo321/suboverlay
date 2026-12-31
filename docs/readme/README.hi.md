@@ -15,7 +15,7 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · **हिन्दी** · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`923 KB` · `Android 9+ (TV / Google TV / फ़ोन / टैबलेट)` · `Fire OS 7+` · `बिना Root` · `बिना कंप्यूटर` · `20 भाषाएँ`
+`944 KB` · `Android 9+ (TV / Google TV / फ़ोन / टैबलेट)` · `Fire OS 7+` · `बिना Root` · `बिना कंप्यूटर` · `46 सबटाइटल भाषाएँ`
 
 </div>
 
@@ -41,7 +41,7 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 - **6 आधिकारिक सर्वर प्लेटफ़ॉर्म:** Emby, Jellyfin, Kodi, Plex, Silo, Stremio।
 - **19 थर्ड-पार्टी क्लाइंट:** Streamyfin, Plezy, Findroid, Wholphin, Fladder, Moonfin, DUNE, Litefin, AFinity, Navigator, OpalPlayer, VoidTV, JellyCine, Swiftly, Jellybeam, JellyPlay, Zerk-Play, Serenity, Maven's Kodi।
 - **16 अन्य प्लेयर्स (बिना साइन-इन) + कस्टम पिकर:** Nuvio, Next Player, VLC, mpv, Just Player, mpvKt, Kazumi, AnymeX, Dartotsu, mpvEx, mpvRx, REX-Player, Shiru, Only Player, LocalViewer, mpvium — साथ ही किसी भी प्लेयर के लिए **+ अन्य इंस्टॉल किया गया ऐप चुनें**।
-- 20 भाषाओं में **मुख्य और द्वितीयक सबटाइटल्स**, एक साथ या ऊपर-नीचे अलग, **6 ऊँचाइयाँ**, **50% से 200% तक का आकार**, **12 रंग** और तुरंत **टाइमिंग ऑफ़सेट** समायोजन।
+- 46 भाषाओं में **मुख्य और द्वितीयक सबटाइटल्स**, एक साथ या ऊपर-नीचे अलग, **6 ऊँचाइयाँ**, **50% से 200% तक का आकार**, **12 रंग** और तुरंत **टाइमिंग ऑफ़सेट** समायोजन।
 - **आपकी अपनी फ़ाइलों के सबटाइटल:** **MKV, WebM, MP4, M4V, MOV** फ़ाइलों के अंदर के टेक्स्ट सबटाइटल और वीडियो के साथ रखी **SRT, ASS, SSA, VTT** फ़ाइलें डिवाइस या USB ड्राइव से पढ़ता है। यह बिना साइन-इन प्लेयर के साथ काम करता है और डिफ़ॉल्ट रूप से बंद रहता है: इसे **प्लेटफ़ॉर्म › अन्य प्लेयर** में चालू करें और फ़ाइल एक्सेस की अनुमति दें।
 - **फ़ोन और टैबलेट पर पिक्चर-इन-पिक्चर (PiP) सबटाइटल्स:** जब आपका प्लेयर PiP विंडो में चलता है, तब भी फ्लोटिंग सबटाइटल्स सिंक में दिखते रहते हैं।
 - **शून्य संसाधन बर्बादी:** **फ़्लोटिंग सबटाइटल** बंद करते ही सभी बैकग्राउंड सेवाएँ पूरी तरह बंद हो जाती हैं।
@@ -89,12 +89,15 @@ TV पर उसी Wi-Fi के फ़ोन से QR कोड स्कै�
 - **डिवाइस पर एन्क्रिप्टेड स्टोरेज:** सभी API कुंजियाँ और सर्वर टोकन **AndroidKeyStore AES-256-GCM** से लोकल एन्क्रिप्ट होते हैं और किसी थर्ड-पार्टी सर्वर पर नहीं भेजे जाते।
 - **ऑनलाइन खोज में डेटा की जानकारी:** ऑनलाइन सबटाइटल खोजते समय वीडियो का नाम (या IMDb ID) ऊपर दी गई सबटाइटल साइटों पर भेजा जाता है; **अन्य प्लेयर (बिना साइन-इन)** मोड पहले शीर्षक **Cinemeta** (Stremio का फ़िल्म/टीवी डेटाबेस) पर भेजता है और मिलान होने पर ही आगे खोजता है। शीर्षक की पुष्टि के लिए **Wikidata** को IMDb ID मिल सकती है, और जो शीर्षक फिर भी न पहचाना जा सके वह आपके सेट किए गए AI इंजन को भेजा जा सकता है। **आपके खाते, पासवर्ड और API KEY इन साइटों पर कभी नहीं भेजे जाते।**
 - **केवल लोकल QR पेज:** फ़ोन पेज केवल होम LAN पर एक रैंडम वन-टाइम पथ पर चलता है और तुरंत बंद हो जाता है।
-- **अत्यंत हल्का (923 KB) और शून्य थर्ड-पार्टी लाइब्रेरी:** शुद्ध Java APK (923 KB), **Android 9+ (Android TV / Google TV / फ़ोन / टैबलेट)** और **Fire OS 7+** समर्थन, ओपन-सोर्स, बिना विज्ञापन, बिना ट्रैकर।
+- **अत्यंत हल्का (944 KB) और शून्य थर्ड-पार्टी लाइब्रेरी:** शुद्ध Java APK (944 KB), **Android 9+ (Android TV / Google TV / फ़ोन / टैबलेट)** और **Fire OS 7+** समर्थन, ओपन-सोर्स, बिना विज्ञापन, बिना ट्रैकर।
 
 ### 🌏 20 भाषाएँ
 
 ऐप इंटरफ़ेस और फ़ोन QR पेज दोनों 20 भाषाओं में उपलब्ध हैं:
 English, 繁體中文, 简体中文, Bahasa Indonesia, Čeština, Deutsch, Español, Français, Italiano, Nederlands, Polski, Português (Brasil), Tiếng Việt, Türkçe, Русский, Українська, हिन्दी, ไทย, 日本語 और 한국어।
+
+आप सबटाइटल के लिए 46 भाषाओं में से चुन सकते हैं। ऊपर दी गई 20 भाषाओं के अलावा, ये भाषाएँ भी उपलब्ध हैं:
+العربية, Bahasa Melayu, Bosanski, Català, Dansk, Eesti, Hrvatski, Latviešu, Lietuvių, Magyar, Norsk bokmål, Română, Shqip, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Ελληνικά, Български, Қазақша, Македонски, עברית, فارسی, বাংলা, தமிழ்.
 
 <p align="center"><img src="../screenshots/01_language.png" alt="20-language onboarding picker" width="400"> <img src="../screenshots/02_welcome.png" alt="First-launch welcome guide" width="400"></p>
 

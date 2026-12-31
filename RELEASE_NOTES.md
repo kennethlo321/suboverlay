@@ -1,29 +1,22 @@
-SubOverlay 1.1 now works on phones and tablets, supports players that need no sign-in, and can read the subtitles inside your own video files.
+SubOverlay 1.2 adds 26 more subtitle languages, so you can now choose from 46.
 
 <video src="https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01" controls></video>
 
 ### Added
 
-- **Phones and tablets:** SubOverlay now also runs on Android phones and tablets, with subtitles in picture-in-picture.
-- **Players that need no sign-in:** VLC, mpv, Next Player, Nuvio and 12 more, or any other installed app you choose.
-- **Silo** joins Emby, Jellyfin, Kodi, Plex and Stremio.
-- **Subtitles from your own files:** reads text subtitles inside MKV, WebM, MP4, M4V and MOV files, and SRT, ASS, SSA and VTT files next to the video.
-- **Pick or search yourself:** choose another subtitle for the video that is playing.
-- **12 colors and sizes from 50% to 200%** for each subtitle.
-- **More subtitle sites:** Subvault and Podnapisi, plus SubDL and SubSource with your own free key.
-- **Six more AI choices (20 in total):** Cerebras, DeepL, MiniMax, NVIDIA NIM, SiliconFlow, and Ollama or any OpenAI-compatible server.
-- **Optional switch to another AI** when the first one stops responding. It is off by default.
-- **On-screen messages** that say what is happening while subtitles load, are searched for or are translated.
-- **Subtitle cache settings:** how much space to use and how long to keep subtitles.
+- **26 more subtitle languages, 46 in total:** Albanian, Arabic, Bengali, Bosnian, Bulgarian, Catalan, Croatian, Danish, Estonian, Finnish, Greek, Hebrew, Hungarian, Kazakh, Latvian, Lithuanian, Macedonian, Malay, Norwegian, Persian, Romanian, Serbian, Slovak, Slovenian, Swedish and Tamil. Use them for the main or the secondary subtitle. The app itself stays in 20 languages.
+- **Right-to-left subtitles:** Arabic, Hebrew and Persian are shown in the right direction, with punctuation in the right place.
 
 ### Changed
 
-- The app is now about 886 KB, up from 487 KB.
+- **Subtitles without a language label** are now recognized in the new languages too, including similar ones such as Croatian, Bosnian and Serbian.
+- **Older subtitle files** in the new languages are read with the right letters.
+- The app is now about 944 KB, up from 923 KB.
 
 ### Fixed
 
-- On TVs with little memory, SubOverlay could be closed by the system after a video ended, so the next one started without subtitles.
-- The main subtitle no longer covers picture subtitles in the same language that your player already shows.
+- Some Estonian subtitles were mistaken for Spanish.
+- Many Albanian subtitles found online have wrong letters (ė and ē). SubOverlay now corrects them.
 
 ### Install
 

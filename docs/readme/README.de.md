@@ -15,7 +15,7 @@ Kostenlos, Open Source, werbefrei, ohne PC einrichtbar.
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · **Deutsch** · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`923 KB` · `Android 9+ (TV / Google TV / Smartphone / Tablet)` · `Fire OS 7+` · `Kein Root` · `Kein PC nötig` · `20 Sprachen`
+`944 KB` · `Android 9+ (TV / Google TV / Smartphone / Tablet)` · `Fire OS 7+` · `Kein Root` · `Kein PC nötig` · `46 Untertitelsprachen`
 
 </div>
 
@@ -41,7 +41,7 @@ Folgt der Live-Wiedergabezeit deines Players auf **Android TV, Fire TV, Android-
 - **6 offizielle Server-Plattformen:** Emby, Jellyfin, Kodi, Plex, Silo, Stremio.
 - **19 Drittanbieter-Clients:** Streamyfin, Plezy, Findroid, Wholphin, Fladder, Moonfin, DUNE, Litefin, AFinity, Navigator, OpalPlayer, VoidTV, JellyCine, Swiftly, Jellybeam, JellyPlay, Zerk-Play, Serenity, Maven's Kodi.
 - **16 weitere Player (ohne Anmeldung) + freie App-Auswahl:** Nuvio, Next Player, VLC, mpv, Just Player, mpvKt, Kazumi, AnymeX, Dartotsu, mpvEx, mpvRx, REX-Player, Shiru, Only Player, LocalViewer, mpvium — plus **+ Andere installierte App wählen** für beliebige Player auf dem Gerät.
-- **Haupt- & Zweituntertitel** in 20 Sprachen, gemeinsam oder getrennt (oben & unten), mit **6 Höhenstufen**, **Größen von 50 % bis 200 %**, **12 Farben** und sofortiger **Timing-Anpassung**.
+- **Haupt- & Zweituntertitel** in 46 Sprachen, gemeinsam oder getrennt (oben & unten), mit **6 Höhenstufen**, **Größen von 50 % bis 200 %**, **12 Farben** und sofortiger **Timing-Anpassung**.
 - **Untertitel aus eigenen Dateien:** liest Textuntertitel in **MKV, WebM, MP4, M4V, MOV**-Dateien sowie **SRT, ASS, SSA, VTT**-Dateien neben dem Video, auf dem Gerät oder einem USB-Laufwerk. Funktioniert mit den Playern ohne Anmeldung und ist standardmäßig aus: unter **Plattformen › Andere Player** einschalten und den Dateizugriff erlauben.
 - **Bild-in-Bild-Untertitel (PiP) auf Smartphones & Tablets:** schwebende Untertitel bleiben sichtbar, wenn der Player im PiP-Modus verkleinert weiterläuft.
 - **Null Ressourcenverschwendung:** Schalte **Schwebende Untertitel** aus und alle Hintergrunddienste stoppen vollständig.
@@ -89,12 +89,15 @@ Antwortet deine KI nicht mehr, kann SubOverlay zu einer anderen von dir eingeric
 - **Verschlüsselte lokale Speicherung:** Alle KI-API-Schlüssel und Server-Tokens werden lokal per **AndroidKeyStore AES-256-GCM** verschlüsselt und niemals an Drittserver gesendet.
 - **Datenübertragung bei der Online-Suche:** Bei der Suche nach Online-Untertiteln wird der Videotitel (oder die IMDb-ID) an die oben genannten Untertitel-Websites gesendet; der Modus **Andere Player (ohne Anmeldung)** sendet den Titel zuvor an **Cinemeta** (Film-/Seriendatenbank von Stremio) und sucht nur bei einem Treffer weiter. **Wikidata** erhält gegebenenfalls die IMDb-ID zur Titelprüfung, und ein weiterhin nicht erkannter Titel kann an die von dir eingerichtete KI-Engine gesendet werden. **Konten, Passwörter und API KEYs werden niemals an diese Websites gesendet.**
 - **Lokale QR-Seiten:** Die Smartphone-Hilfsseite läuft nur im Heim-LAN unter einer zufälligen Einmal-URL und schließt sich sofort nach Verwendung.
-- **Ultraleicht (923 KB) & ohne Drittanbieter-Bibliotheken:** Reines Java-APK (923 KB), unterstützt **Android 9+ (Android TV / Google TV / Smartphone / Tablet)** & **Fire OS 7+**, Open Source, keine Werbung, keine Tracker.
+- **Ultraleicht (944 KB) & ohne Drittanbieter-Bibliotheken:** Reines Java-APK (944 KB), unterstützt **Android 9+ (Android TV / Google TV / Smartphone / Tablet)** & **Fire OS 7+**, Open Source, keine Werbung, keine Tracker.
 
 ### 🌏 20 Sprachen
 
 Sowohl die App-Oberfläche als auch die Smartphone-QR-Seiten sind vollständig lokalisiert in:
 English, 繁體中文, 简体中文, Bahasa Indonesia, Čeština, Deutsch, Español, Français, Italiano, Nederlands, Polski, Português (Brasil), Tiếng Việt, Türkçe, Русский, Українська, हिन्दी, ไทย, 日本語 und 한국어.
+
+Für Untertitel stehen 46 Sprachen zur Auswahl: die 20 oben genannten und zusätzlich:
+العربية, Bahasa Melayu, Bosanski, Català, Dansk, Eesti, Hrvatski, Latviešu, Lietuvių, Magyar, Norsk bokmål, Română, Shqip, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Ελληνικά, Български, Қазақша, Македонски, עברית, فارسی, বাংলা, தமிழ்.
 
 <p align="center"><img src="../screenshots/01_language.png" alt="20-language onboarding picker" width="400"> <img src="../screenshots/02_welcome.png" alt="First-launch welcome guide" width="400"></p>
 

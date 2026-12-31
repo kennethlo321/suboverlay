@@ -15,7 +15,7 @@ Zdarma, open-source, bez reklam, bez nutnosti PC.
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · **Čeština** · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`923 KB` · `Android 9+ (TV / Google TV / Telefon / Tablet)` · `Fire OS 7+` · `Bez Rootu` · `Bez PC` · `20 Jazyků`
+`944 KB` · `Android 9+ (TV / Google TV / Telefon / Tablet)` · `Fire OS 7+` · `Bez Rootu` · `Bez PC` · `46 jazyků titulků`
 
 </div>
 
@@ -41,7 +41,7 @@ Sleduje živý čas přehrávání na **Android TV, Fire TV, telefonech a tablet
 - **6 oficiálních serverových platforem:** Emby, Jellyfin, Kodi, Plex, Silo, Stremio.
 - **19 klientů třetích stran:** Streamyfin, Plezy, Findroid, Wholphin, Fladder, Moonfin, DUNE, Litefin, AFinity, Navigator, OpalPlayer, VoidTV, JellyCine, Swiftly, Jellybeam, JellyPlay, Zerk-Play, Serenity, Maven's Kodi.
 - **16 dalších přehrávačů (bez přihlášení) + vlastní výběr:** Nuvio, Next Player, VLC, mpv, Just Player, mpvKt, Kazumi, AnymeX, Dartotsu, mpvEx, mpvRx, REX-Player, Shiru, Only Player, LocalViewer, mpvium — plus **+ Vybrat jinou nainstalovanou aplikaci** pro libovolný přehrávač v zařízení.
-- **Hlavní a vedlejší titulky** ve 20 jazycích, společně nebo odděleně (nahoře a dole), se **6 výškami**, **velikostí od 50 % do 200 %**, **12 barvami** a okamžitou úpravou **časového posunu**.
+- **Hlavní a vedlejší titulky** ve 46 jazycích, společně nebo odděleně (nahoře a dole), se **6 výškami**, **velikostí od 50 % do 200 %**, **12 barvami** a okamžitou úpravou **časového posunu**.
 - **Titulky z vašich souborů:** načte textové titulky uvnitř souborů **MKV, WebM, MP4, M4V, MOV** a soubory **SRT, ASS, SSA, VTT** vedle videa, v zařízení nebo na USB disku. Funguje s přehrávači bez přihlášení a ve výchozím stavu je vypnuto: zapněte v **Platformy › Další přehrávače** a povolte přístup k souborům.
 - **Titulky v režimu Obraz v obraze (PiP) na telefonech a tabletech:** plovoucí titulky zůstávají viditelné i při přepnutí přehrávače do okna PiP.
 - **Nulové plýtvání zdroji:** vypněte **Plovoucí titulky** a všechny služby na pozadí se zcela zastaví.
@@ -89,12 +89,15 @@ Pokud AI přestane odpovídat, SubOverlay může přejít na jinou AI, kterou m�
 - **Šifrované lokální úložiště:** všechny API klíče a serverové tokeny jsou lokálně šifrovány pomocí **AndroidKeyStore AES-256-GCM** a nikdy se neposílají třetím stranám.
 - **Přenos dat při online vyhledávání:** při hledání online titulků se název videa (nebo IMDb ID) odesílá na výše uvedené weby s titulky; režim **Další přehrávače (bez přihlášení)** navíc nejprve odešle název do **Cinemeta** (databáze filmů a seriálů Stremio) a na weby s titulky hledá až po nalezení shody. **Wikidata** mohou k ověření názvu obdržet IMDb ID a název, který se stále nepodaří rozpoznat, se může odeslat vámi nastavenému AI enginu. **Vaše účty, hesla ani API KEY se na tyto weby nikdy neodesílají.**
 - **Lokální QR stránky:** pomocná stránka běží pouze v domácí LAN na náhodné jednorázové adrese a ihned po použití se zavře.
-- **Ultralehká (923 KB) a bez externích knihoven:** čistá Java APK (923 KB), podpora **Android 9+ (Android TV / Google TV / Telefon / Tablet)** a **Fire OS 7+**, open-source, bez reklam a sledování.
+- **Ultralehká (944 KB) a bez externích knihoven:** čistá Java APK (944 KB), podpora **Android 9+ (Android TV / Google TV / Telefon / Tablet)** a **Fire OS 7+**, open-source, bez reklam a sledování.
 
 ### 🌏 20 jazyků
 
 Rozhraní aplikace i QR stránky v telefonu jsou kompletně přeloženy do 20 jazyků:
 English, 繁體中文, 简体中文, Bahasa Indonesia, Čeština, Deutsch, Español, Français, Italiano, Nederlands, Polski, Português (Brasil), Tiếng Việt, Türkçe, Русский, Українська, हिन्दी, ไทย, 日本語 a 한국어.
+
+Můžete si vybrat ze 46 jazyků titulků: 20 výše uvedených a dále:
+العربية, Bahasa Melayu, Bosanski, Català, Dansk, Eesti, Hrvatski, Latviešu, Lietuvių, Magyar, Norsk bokmål, Română, Shqip, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Ελληνικά, Български, Қазақша, Македонски, עברית, فارسی, বাংলা, தமிழ்.
 
 <p align="center"><img src="../screenshots/01_language.png" alt="20-language onboarding picker" width="400"> <img src="../screenshots/02_welcome.png" alt="First-launch welcome guide" width="400"></p>
 

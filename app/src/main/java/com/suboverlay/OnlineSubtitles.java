@@ -1125,6 +1125,15 @@ final class OnlineSubtitles {
                 // fall back to English below
             }
         }
+        if (!"english".equals(targetName) && out.isEmpty() && "bs".equals(wantedLang)) {
+            try {
+                String hrUrl = httpsUrl(HOST_GD, "/subtitles/get/" + showId + "/"
+                        + info.season + "/" + info.episode + "/croatian");
+                out.addAll(parseGestdownSubtitles(getBytes(hrUrl, 4500, 7000, null, null)));
+            } catch (Exception ignored) {
+                // fall back to English below
+            }
+        }
         if (!"english".equals(targetName) && out.isEmpty()) {
             try {
                 String enUrl = httpsUrl(HOST_GD, "/subtitles/get/" + showId + "/"
@@ -1639,29 +1648,8 @@ final class OnlineSubtitles {
         if (raw == null) return "und";
         String c = raw.trim().toLowerCase(Locale.ROOT);
         if (c.isEmpty()) return "und";
-        if (c.contains("chinese") || c.contains("cantonese") || c.contains("mandarin")
-                || c.startsWith("zh") || c.startsWith("chi") || c.startsWith("zho")
-                || c.startsWith("cmn") || c.startsWith("yue") || c.startsWith("cht") || c.startsWith("chs")) return "zh";
-        if (c.startsWith("en") || c.contains("english")) return "en";
-        if (c.startsWith("ja") || c.startsWith("jp") || c.contains("japanese")) return "ja";
-        if (c.startsWith("ko") || c.contains("korean")) return "ko";
-        if (c.startsWith("fr") || c.contains("french")) return "fr";
-        if (c.startsWith("de") || c.startsWith("ger") || c.contains("german")) return "de";
-        if (c.startsWith("es") || c.startsWith("spa") || c.contains("spanish")) return "es";
-        if (c.startsWith("pt") || c.startsWith("por") || c.startsWith("pob") || c.contains("portuguese") || c.contains("brazil")) return "pt";
-        if (c.startsWith("it") || c.contains("italian")) return "it";
-        if (c.startsWith("ru") || c.contains("russian")) return "ru";
-        if (c.startsWith("ar") || c.contains("arabic")) return "ar";
-        if (c.startsWith("th") || c.contains("thai")) return "th";
-        if (c.startsWith("vi") || c.contains("vietnamese")) return "vi";
-        if (c.startsWith("id") || c.startsWith("ind") || c.contains("indonesian")) return "id";
-        if (c.startsWith("tr") || c.startsWith("tur") || c.contains("turkish")) return "tr";
-        if (c.startsWith("pl") || c.startsWith("pol") || c.contains("polish")) return "pl";
-        if (c.startsWith("nl") || c.startsWith("nld") || c.startsWith("dut") || c.contains("dutch")) return "nl";
-        if (c.startsWith("hi") || c.contains("hindi")) return "hi";
-        if (c.startsWith("cs") || c.startsWith("ces") || c.startsWith("cze") || c.contains("czech")) return "cs";
-        if (c.startsWith("uk") || c.startsWith("ukr") || c.contains("ukrainian")) return "uk";
-        return Pick.lang(c);
+        String norm = Pick.lang(c);
+        return norm.isEmpty() ? "und" : norm;
     }
 
     private static boolean isTraditionalChinese(String rawLang, String title) {
@@ -1697,6 +1685,31 @@ final class OnlineSubtitles {
             case "hi": return "hindi";
             case "cs": return "czech";
             case "uk": return "ukrainian";
+            case "bg": return "bulgarian";
+            case "bn": return "bengali";
+            case "bs": return "bosnian";
+            case "ca": return "catalan";
+            case "da": return "danish";
+            case "el": return "greek";
+            case "et": return "estonian";
+            case "fa": return "persian";
+            case "fi": return "finnish";
+            case "he": return "hebrew";
+            case "hr": return "croatian";
+            case "hu": return "hungarian";
+            case "kk": return "kazakh";
+            case "lt": return "lithuanian";
+            case "lv": return "latvian";
+            case "mk": return "macedonian";
+            case "ms": return "malay";
+            case "nb": return "norwegian";
+            case "ro": return "romanian";
+            case "sk": return "slovak";
+            case "sl": return "slovenian";
+            case "sq": return "albanian";
+            case "sr": return "serbian";
+            case "sv": return "swedish";
+            case "ta": return "tamil";
             default: return "english";
         }
     }
@@ -1739,10 +1752,17 @@ final class OnlineSubtitles {
         list.removeIf(r -> r == null || !isAllowedAutoLang(r.lang, mainWanted, subWanted));
     }
 
+    private static boolean langMatchesOrBsFallback(String wanted, String candidate) {
+        if (wanted == null || wanted.isEmpty() || "und".equals(wanted) || candidate == null || candidate.isEmpty()) {
+            return false;
+        }
+        return wanted.equals(candidate) || ("bs".equals(wanted) && "hr".equals(candidate));
+    }
+
     private static boolean isAllowedAutoLang(String candidateLang, String mainWanted, String subWanted) {
         if (candidateLang == null || candidateLang.isEmpty() || "und".equals(candidateLang)) return false;
-        if (!mainWanted.isEmpty() && !"und".equals(mainWanted) && mainWanted.equals(candidateLang)) return true;
-        if (!subWanted.isEmpty() && !"und".equals(subWanted) && subWanted.equals(candidateLang)) return true;
+        if (langMatchesOrBsFallback(mainWanted, candidateLang)) return true;
+        if (langMatchesOrBsFallback(subWanted, candidateLang)) return true;
         return "en".equals(candidateLang);
     }
 
@@ -1777,17 +1797,21 @@ final class OnlineSubtitles {
         } else {
             if (!wanted.isEmpty() && !"und".equals(wanted) && wanted.equals(r.lang)) {
                 s += 0;
+            } else if ("bs".equals(wanted) && "hr".equals(r.lang)) {
+                s += 40;
             } else if (!subTarget.isEmpty() && subTarget.equals(r.lang)) {
-                s += 50;
+                s += 80;
                 if ("zh".equals(subTarget)) {
                     s += (preferSubSimp ? !r.traditional : r.traditional) ? 0 : 10;
                 }
+            } else if ("bs".equals(subTarget) && "hr".equals(r.lang)) {
+                s += 120;
             } else if (!audioLang.isEmpty() && audioLang.equals(r.lang)) {
-                s += 100;
+                s += 160;
             } else if ("en".equals(r.lang)) {
-                s += 150;
-            } else {
                 s += 200;
+            } else {
+                s += 250;
             }
         }
         // Prefer exact IMDb-matched sources (OS/SubDL/SubSource) > series-matched (Subvault) > Podnapisi > fuzzy Xunlei

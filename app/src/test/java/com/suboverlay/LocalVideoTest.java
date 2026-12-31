@@ -200,6 +200,49 @@ public class LocalVideoTest {
         })).isEmpty());
     }
 
+    @Test
+    public void mkvTrackLanguagesNormalizeNewIso639CodesAndConfusingTags() {
+        String[][] tracksSpec = {
+                {"slo", "sk"}, {"slk", "sk"}, {"slv", "sl"}, {"srp", "sr"}, {"scc", "sr"},
+                {"hrv", "hr"}, {"scr", "hr"}, {"est", "et"}, {"per", "fa"}, {"fas", "fa"},
+                {"rum", "ro"}, {"ron", "ro"}, {"gre", "el"}, {"ell", "el"}, {"alb", "sq"},
+                {"sqi", "sq"}, {"mac", "mk"}, {"mkd", "mk"}, {"may", "ms"}, {"msa", "ms"},
+                {"nob", "nb"}, {"nno", "nb"}, {"nor", "nb"}, {"heb", "he"}, {"ara", "ar"},
+        };
+        ByteArrayOutputStream tracksBody = new ByteArrayOutputStream();
+        for (int i = 0; i < tracksSpec.length; i++) {
+            byte[] entry = ebmlElem(0xAEL, concat(
+                    ebmlUInt(0xD7L, i + 1),
+                    ebmlUInt(0x83L, 0x11),
+                    ebmlStr(0x86L, "S_TEXT/UTF8"),
+                    ebmlStr(0x22B59CL, tracksSpec[i][0])
+            ));
+            tracksBody.write(entry, 0, entry.length);
+        }
+        // Also verify LanguageIETF with script/region subtag (e.g. sr-Latn)
+        byte[] ietfEntry = ebmlElem(0xAEL, concat(
+                ebmlUInt(0xD7L, tracksSpec.length + 1),
+                ebmlUInt(0x83L, 0x11),
+                ebmlStr(0x86L, "S_TEXT/UTF8"),
+                ebmlStr(0x22B59CL, "srp"),
+                ebmlStr(0x22B59DL, "sr-Latn")
+        ));
+        tracksBody.write(ietfEntry, 0, ietfEntry.length);
+
+        byte[] mkv = concat(
+                ebmlElem(0x1A45DFA3L, new byte[] { 0x42, (byte) 0x86, (byte) 0x81, 0x01 }),
+                ebmlElem(0x18538067L, ebmlElem(0x1654AE6BL, tracksBody.toByteArray()))
+        );
+        List<LocalVideo.TrackInfo> parsed = LocalVideo.listMkvTracks(new ByteArrayChannel(mkv));
+        assertEquals(tracksSpec.length + 1, parsed.size());
+        for (int i = 0; i < tracksSpec.length; i++) {
+            assertEquals("MKV tag " + tracksSpec[i][0],
+                    tracksSpec[i][1], Pick.lang(parsed.get(i).language));
+        }
+        assertEquals("sr-Latn", parsed.get(tracksSpec.length).language);
+        assertEquals("sr", Pick.lang(parsed.get(tracksSpec.length).language));
+    }
+
     // --- Minimal EBML test helpers ---
 
     private static byte[] ebmlElem(long id, byte[] payload) {

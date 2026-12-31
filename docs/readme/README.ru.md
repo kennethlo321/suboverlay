@@ -15,7 +15,7 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · **Русский** · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`923 КБ` · `Android 9+ (TV / Google TV / Смартфон / Планшет)` · `Fire OS 7+` · `Без Root` · `Без ПК` · `20 Языков`
+`944 КБ` · `Android 9+ (TV / Google TV / Смартфон / Планшет)` · `Fire OS 7+` · `Без Root` · `Без ПК` · `46 языков субтитров`
 
 </div>
 
@@ -41,7 +41,7 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 - **6 официальных серверных платформ:** Emby, Jellyfin, Kodi, Plex, Silo, Stremio.
 - **19 сторонних клиентов:** Streamyfin, Plezy, Findroid, Wholphin, Fladder, Moonfin, DUNE, Litefin, AFinity, Navigator, OpalPlayer, VoidTV, JellyCine, Swiftly, Jellybeam, JellyPlay, Zerk-Play, Serenity, Maven's Kodi.
 - **16 других плееров (без входа) + произвольный выбор:** Nuvio, Next Player, VLC, mpv, Just Player, mpvKt, Kazumi, AnymeX, Dartotsu, mpvEx, mpvRx, REX-Player, Shiru, Only Player, LocalViewer, mpvium — плюс **+ Выбрать другое приложение** для любого плеера.
-- **Основные и дополнительные субтитры** на 20 языках, вместе или раздельно (сверху и снизу), **6 высот**, **размер от 50% до 200%**, **12 цветов** и мгновенная подстройка **смещения времени**.
+- **Основные и дополнительные субтитры** на 46 языках, вместе или раздельно (сверху и снизу), **6 высот**, **размер от 50% до 200%**, **12 цветов** и мгновенная подстройка **смещения времени**.
 - **Субтитры из ваших файлов:** читает текстовые субтитры внутри файлов **MKV, WebM, MP4, M4V, MOV** и файлы **SRT, ASS, SSA, VTT** рядом с видео — на устройстве или USB-накопителе. Работает с плеерами без входа и по умолчанию выключено: включите в разделе **Платформы › Другие плееры** и разрешите доступ к файлам.
 - **Субтитры в режиме «Картинка в картинке» (PiP) на телефонах и планшетах:** плавающие субтитры остаются видимыми, когда плеер свёрнут в окно PiP.
 - **Ноль лишней нагрузки:** выключите **Плавающие субтитры**, и все фоновые службы полностью остановятся.
@@ -89,12 +89,15 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 - **Локальное шифрование:** все API-ключи и токены серверов шифруются локально с помощью **AndroidKeyStore AES-256-GCM** и никогда не отправляются сторонним серверам.
 - **Передача данных при онлайн-поиске:** при поиске субтитров в сети название видео (или IMDb ID) отправляется на указанные выше сайты субтитров; режим **Другие плееры (без входа)** сначала также отправляет название в **Cinemeta** (базу фильмов и сериалов Stremio) и ищет на сайтах субтитров только при совпадении. **Wikidata** может получать IMDb ID для сверки названия, а название, которое всё ещё не удалось определить, может отправляться настроенному вами ИИ-движку. **Ваши аккаунты, пароли и API KEY никогда не отправляются на эти сайты.**
 - **QR-страницы только в локальной сети:** страница для телефона работает лишь в домашней LAN по случайному одноразовому адресу и сразу закрывается.
-- **Сверхлёгкий (923 КБ) и без сторонних библиотек:** чистый Java APK (923 КБ), поддержка **Android 9+ (Android TV / Google TV / Смартфон / Планшет)** и **Fire OS 7+**, открытый код, без рекламы и трекеров.
+- **Сверхлёгкий (944 КБ) и без сторонних библиотек:** чистый Java APK (944 КБ), поддержка **Android 9+ (Android TV / Google TV / Смартфон / Планшет)** и **Fire OS 7+**, открытый код, без рекламы и трекеров.
 
 ### 🌏 20 языков
 
 Интерфейс приложения и QR-страницы для телефона полностью переведены на 20 языков:
 English, 繁體中文, 简体中文, Bahasa Indonesia, Čeština, Deutsch, Español, Français, Italiano, Nederlands, Polski, Português (Brasil), Tiếng Việt, Türkçe, Русский, Українська, हिन्दी, ไทย, 日本語 и 한국어.
+
+На выбор доступно 46 языков субтитров: 20 перечисленных выше, а также:
+العربية, Bahasa Melayu, Bosanski, Català, Dansk, Eesti, Hrvatski, Latviešu, Lietuvių, Magyar, Norsk bokmål, Română, Shqip, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Ελληνικά, Български, Қазақша, Македонски, עברית, فارسی, বাংলা, தமிழ்.
 
 <p align="center"><img src="../screenshots/01_language.png" alt="20-language onboarding picker" width="400"> <img src="../screenshots/02_welcome.png" alt="First-launch welcome guide" width="400"></p>
 

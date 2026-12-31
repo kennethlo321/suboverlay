@@ -15,7 +15,7 @@ Gratis, open-source, geen advertenties, geen computer nodig.
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · **Nederlands** · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`923 KB` · `Android 9+ (TV / Google TV / Telefoon / Tablet)` · `Fire OS 7+` · `Geen Root` · `Geen PC nodig` · `20 Talen`
+`944 KB` · `Android 9+ (TV / Google TV / Telefoon / Tablet)` · `Fire OS 7+` · `Geen Root` · `Geen PC nodig` · `46 ondertiteltalen`
 
 </div>
 
@@ -41,7 +41,7 @@ Volgt de live afspeelklok op **Android TV, Fire TV, Android-telefoons en tablets
 - **6 officiële serverplatforms:** Emby, Jellyfin, Kodi, Plex, Silo, Stremio.
 - **19 third-party clients:** Streamyfin, Plezy, Findroid, Wholphin, Fladder, Moonfin, DUNE, Litefin, AFinity, Navigator, OpalPlayer, VoidTV, JellyCine, Swiftly, Jellybeam, JellyPlay, Zerk-Play, Serenity, Maven's Kodi.
 - **16 overige spelers (zonder inloggen) + vrije app-keuze:** Nuvio, Next Player, VLC, mpv, Just Player, mpvKt, Kazumi, AnymeX, Dartotsu, mpvEx, mpvRx, REX-Player, Shiru, Only Player, LocalViewer, mpvium — plus **+ Andere geïnstalleerde app kiezen** voor elke speler op je apparaat.
-- **Hoofd- en secundaire ondertitels** in 20 talen, samen of gesplitst (boven & onder), met **6 hoogtes**, **groottes van 50% tot 200%**, **12 kleuren** en directe **timing-aanpassing**.
+- **Hoofd- en secundaire ondertitels** in 46 talen, samen of gesplitst (boven & onder), met **6 hoogtes**, **groottes van 50% tot 200%**, **12 kleuren** en directe **timing-aanpassing**.
 - **Ondertitels uit je eigen bestanden:** leest tekstondertitels in **MKV, WebM, MP4, M4V, MOV**-bestanden en **SRT, ASS, SSA, VTT**-bestanden naast de video, op het apparaat of een USB-station. Werkt met de spelers zonder aanmelden en staat standaard uit: zet het aan bij **Platforms › Andere spelers** en sta bestandstoegang toe.
 - **Picture-in-Picture (PiP)-ondertitels op telefoons en tablets:** zwevende ondertitels blijven zichtbaar wanneer je speler in PiP-modus verkleind afspeelt.
 - **Geen verspilde systeembronnen:** schakel **Zwevende ondertitels** uit en alle achtergrondservices stoppen volledig.
@@ -89,12 +89,15 @@ Reageert je AI niet meer, dan kan SubOverlay overschakelen naar een andere AI di
 - **Versleutelde lokale opslag:** alle AI-API-sleutels en servertokens worden lokaal versleuteld met **AndroidKeyStore AES-256-GCM** en nooit gedeeld met derden.
 - **Gegevens bij online zoeken:** bij het zoeken naar online ondertitels wordt de videotitel (of IMDb-ID) naar de bovenstaande ondertitelsites gestuurd; de modus **Andere spelers (zonder aanmelden)** stuurt de titel ook eerst naar **Cinemeta** (de film-/seriedatabase van Stremio) en zoekt alleen verder bij een match. **Wikidata** kan de IMDb-ID ontvangen om een titel te bevestigen, en een titel die nog steeds niet wordt herkend kan naar de door jou ingestelde AI-engine worden gestuurd. **Je accounts, wachtwoorden en API KEY's worden nooit naar deze sites verzonden.**
 - **Lokale QR-pagina's:** de telefoonpagina draait alleen op je eigen LAN op een willekeurig eenmalig pad en sluit direct na gebruik.
-- **Ultralicht (923 KB) & geen externe bibliotheken:** pure Java-APK (923 KB), ondersteunt **Android 9+ (Android TV / Google TV / Telefoon / Tablet)** & **Fire OS 7+**, open-source, zonder advertenties of trackers.
+- **Ultralicht (944 KB) & geen externe bibliotheken:** pure Java-APK (944 KB), ondersteunt **Android 9+ (Android TV / Google TV / Telefoon / Tablet)** & **Fire OS 7+**, open-source, zonder advertenties of trackers.
 
 ### 🌏 20 talen
 
 Zowel de app-interface als de QR-pagina's voor telefoon zijn volledig vertaald in 20 talen:
 English, 繁體中文, 简体中文, Bahasa Indonesia, Čeština, Deutsch, Español, Français, Italiano, Nederlands, Polski, Português (Brasil), Tiếng Việt, Türkçe, Русский, Українська, हिन्दी, ไทย, 日本語 en 한국어.
+
+Je kunt kiezen uit 46 ondertiteltalen: de 20 hierboven, plus:
+العربية, Bahasa Melayu, Bosanski, Català, Dansk, Eesti, Hrvatski, Latviešu, Lietuvių, Magyar, Norsk bokmål, Română, Shqip, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Ελληνικά, Български, Қазақша, Македонски, עברית, فارسی, বাংলা, தமிழ்.
 
 <p align="center"><img src="../screenshots/01_language.png" alt="20-language onboarding picker" width="400"> <img src="../screenshots/02_welcome.png" alt="First-launch welcome guide" width="400"></p>
 

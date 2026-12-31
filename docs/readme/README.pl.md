@@ -15,7 +15,7 @@ Darmowe, open-source, bez reklam, bez komputera.
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · **Polski** · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`923 KB` · `Android 9+ (TV / Google TV / Telefon / Tablet)` · `Fire OS 7+` · `Bez Roota` · `Bez PC` · `20 Języków`
+`944 KB` · `Android 9+ (TV / Google TV / Telefon / Tablet)` · `Fire OS 7+` · `Bez Roota` · `Bez PC` · `46 języków napisów`
 
 </div>
 
@@ -41,7 +41,7 @@ W domyślnym trybie **Automatycznie** SubOverlay szuka napisów w tej kolejnośc
 - **6 oficjalnych platform serwerowych:** Emby, Jellyfin, Kodi, Plex, Silo, Stremio.
 - **19 klientów firm trzecich:** Streamyfin, Plezy, Findroid, Wholphin, Fladder, Moonfin, DUNE, Litefin, AFinity, Navigator, OpalPlayer, VoidTV, JellyCine, Swiftly, Jellybeam, JellyPlay, Zerk-Play, Serenity, Maven's Kodi.
 - **16 innych odtwarzaczy (bez logowania) + własny wybór:** Nuvio, Next Player, VLC, mpv, Just Player, mpvKt, Kazumi, AnymeX, Dartotsu, mpvEx, mpvRx, REX-Player, Shiru, Only Player, LocalViewer, mpvium — oraz **+ Wybierz inną zainstalowaną aplikację** dla dowolnego odtwarzacza.
-- **Napisy główne i dodatkowe** w 20 językach, wyświetlane razem lub osobno (góra i dół), z **6 wysokościami**, **rozmiarem od 50% do 200%**, **12 kolorami** i natychmiastową regulacją **przesunięcia czasowego**.
+- **Napisy główne i dodatkowe** w 46 językach, wyświetlane razem lub osobno (góra i dół), z **6 wysokościami**, **rozmiarem od 50% do 200%**, **12 kolorami** i natychmiastową regulacją **przesunięcia czasowego**.
 - **Napisy z własnych plików:** odczytuje napisy tekstowe wewnątrz plików **MKV, WebM, MP4, M4V, MOV** oraz pliki **SRT, ASS, SSA, VTT** obok filmu, na urządzeniu lub dysku USB. Działa z odtwarzaczami bez logowania i jest domyślnie wyłączone: włącz w **Platformy › Inne odtwarzacze** i zezwól na dostęp do plików.
 - **Napisy w trybie Obraz w obrazie (PiP) na telefonach i tabletach:** pływające napisy pozostają widoczne, gdy odtwarzacz działa w małym oknie PiP.
 - **Zero marnowania zasobów:** wyłącz **Pływające napisy**, a wszystkie usługi w tle całkowicie się zatrzymają.
@@ -89,12 +89,15 @@ Jeśli AI przestanie odpowiadać, SubOverlay może przejść na inną skonfiguro
 - **Szyfrowane przechowywanie lokalne:** wszystkie klucze API i tokeny serwerów są szyfrowane lokalnie za pomocą **AndroidKeyStore AES-256-GCM** i nigdy nie trafiają na obce serwery.
 - **Dane wysyłane przy wyszukiwaniu online:** podczas szukania napisów online tytuł wideo (lub IMDb ID) jest wysyłany do wymienionych wyżej serwisów z napisami; tryb **Inne odtwarzacze (bez logowania)** wysyła tytuł również do **Cinemeta** (bazy filmów i seriali Stremio) i szuka dalej tylko po dopasowaniu. **Wikidata** może otrzymać ID IMDb w celu potwierdzenia tytułu, a tytuł, którego nadal nie udało się rozpoznać, może zostać wysłany do skonfigurowanego przez Ciebie silnika AI. **Twoje konta, hasła i API KEY nigdy nie są wysyłane do tych serwisów.**
 - **Lokalne strony QR:** strona na telefonie działa wyłącznie w domowej sieci LAN pod losowym jednorazowym adresem i zamyka się natychmiast po użyciu.
-- **Ultralekka (923 KB) i zero zewnętrznych bibliotek:** czysta Java APK (923 KB), obsługuje **Android 9+ (Android TV / Google TV / Telefon / Tablet)** i **Fire OS 7+**, open-source, bez reklam i śledzenia.
+- **Ultralekka (944 KB) i zero zewnętrznych bibliotek:** czysta Java APK (944 KB), obsługuje **Android 9+ (Android TV / Google TV / Telefon / Tablet)** i **Fire OS 7+**, open-source, bez reklam i śledzenia.
 
 ### 🌏 20 języków
 
 Zarówno interfejs aplikacji, jak i strony QR na telefon są w pełni przetłumaczone na 20 języków:
 English, 繁體中文, 简体中文, Bahasa Indonesia, Čeština, Deutsch, Español, Français, Italiano, Nederlands, Polski, Português (Brasil), Tiếng Việt, Türkçe, Русский, Українська, हिन्दी, ไทย, 日本語 i 한국어.
+
+Do wyboru jest 46 języków napisów: 20 powyższych oraz:
+العربية, Bahasa Melayu, Bosanski, Català, Dansk, Eesti, Hrvatski, Latviešu, Lietuvių, Magyar, Norsk bokmål, Română, Shqip, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Ελληνικά, Български, Қазақша, Македонски, עברית, فارسی, বাংলা, தமிழ்.
 
 <p align="center"><img src="../screenshots/01_language.png" alt="20-language onboarding picker" width="400"> <img src="../screenshots/02_welcome.png" alt="First-launch welcome guide" width="400"></p>
 

@@ -64,17 +64,31 @@ public class MainActivity extends Activity {
     private static final int PICKER_CHROME_DP = 180;
     private static final int CENTER_CHROME_DP = 230;
 
-    private static final String[] MAIN_LANGS = {
-            "zh-TW", "zh-CN", "en", "ja", "ko",
-            "id", "cs", "de", "es", "fr", "it", "nl", "pl", "pt-BR",
-            "vi", "tr", "ru", "uk", "hi", "th", "src"
-    };
-    private static final String[] SUB_LANGS = {
-            "off", "src",
-            "en", "zh-TW", "zh-CN", "ja", "ko",
-            "id", "cs", "de", "es", "fr", "it", "nl", "pl", "pt-BR",
-            "vi", "tr", "ru", "uk", "hi", "th"
-    };
+    static final String[] MAIN_LANGS = buildMainLangs();
+    static final String[] SUB_LANGS = buildSubLangs();
+
+    private static String[] buildMainLangs() {
+        List<String> out = new ArrayList<>(Lang.SUBTITLE_LANGUAGES.length + 1);
+        List<String> head = Arrays.asList("zh-TW", "zh-CN", "en", "ja", "ko");
+        out.addAll(head);
+        for (String[] lang : Lang.SUBTITLE_LANGUAGES) {
+            if (!head.contains(lang[0])) out.add(lang[0]);
+        }
+        out.add("src");
+        return out.toArray(new String[0]);
+    }
+
+    private static String[] buildSubLangs() {
+        List<String> out = new ArrayList<>(Lang.SUBTITLE_LANGUAGES.length + 2);
+        List<String> head = Arrays.asList("en", "zh-TW", "zh-CN", "ja", "ko");
+        out.add("off");
+        out.add("src");
+        out.addAll(head);
+        for (String[] lang : Lang.SUBTITLE_LANGUAGES) {
+            if (!head.contains(lang[0])) out.add(lang[0]);
+        }
+        return out.toArray(new String[0]);
+    }
     private static final String[] MAIN_POS = {"bottom_edge", "bottom", "bottom_high", "top_low", "top", "top_edge"};
     private static final String[] SUB_POS = {"follow", "bottom_edge", "bottom", "bottom_high", "top_low", "top", "top_edge"};
     private static final String[] SRC_MODES = {"auto", "online_first", "ai_first"};
@@ -738,34 +752,37 @@ public class MainActivity extends Activity {
             }
         }
         final int[] sel = {initSel}; // onboarding requires D-pad movement before OK can confirm
+        final int[] prevSel = {-1};
+        final boolean[] pickerReady = {false};
         final Runnable renderSel = () -> {
-            if (sel[0] >= 0) {
-                int top = listPad + sel[0] / 2 * rowStep, peek = gapY + pillH / 2;
-                int from = langScroll.getScrollY();
-                int to = Math.max(top + pillH + peek - listH, Math.min(top - peek, from));
-                langScroll.smoothScrollTo(0, Math.max(0, Math.min(to, 2 * listPad + rows * rowStep - gapY - listH)));
+            if (sel[0] >= 0 && pickerReady[0]) {
+                int targetY = langPickerScrollY(sel[0], rows, listPad, pillH, gapY, listH, langScroll.getScrollY(), false);
+                langScroll.smoothScrollTo(0, targetY);
             }
-            for (int i = 0; i < count; i++) {
-                TextView p = pillsArr[i];
-                if (i == sel[0]) {
-                    p.setBackground(pillBg(onboarding, true));
-                    p.setTextColor(focusTextColor);
-                    p.setTypeface(null, Typeface.BOLD);
-                    p.animate().scaleX(1.05f).scaleY(1.05f).setDuration(120).start();
-                    if (dynamicSubtitles != null) {
-                        String g = dynamicSubtitles.get(codes[i]);
-                        if (g != null && !g.contentEquals(subtitle.getText())) {
-                            subtitle.animate().alpha(0f).setDuration(80).withEndAction(() -> {
-                                subtitle.setText(g);
-                                subtitle.animate().alpha(1f).setDuration(140).start();
-                            }).start();
-                        }
+            int oldIdx = prevSel[0];
+            int newIdx = sel[0];
+            prevSel[0] = newIdx;
+            if (oldIdx >= 0 && oldIdx < count && oldIdx != newIdx) {
+                TextView p = pillsArr[oldIdx];
+                p.setBackground(pillBg(onboarding, false));
+                p.setTextColor(Color.WHITE);
+                p.setTypeface(null, Typeface.NORMAL);
+                p.animate().scaleX(1f).scaleY(1f).setDuration(120).start();
+            }
+            if (newIdx >= 0 && newIdx < count) {
+                TextView p = pillsArr[newIdx];
+                p.setBackground(pillBg(onboarding, true));
+                p.setTextColor(focusTextColor);
+                p.setTypeface(null, Typeface.BOLD);
+                p.animate().scaleX(1.05f).scaleY(1.05f).setDuration(120).start();
+                if (dynamicSubtitles != null) {
+                    String g = dynamicSubtitles.get(codes[newIdx]);
+                    if (g != null && !g.contentEquals(subtitle.getText())) {
+                        subtitle.animate().alpha(0f).setDuration(80).withEndAction(() -> {
+                            subtitle.setText(g);
+                            subtitle.animate().alpha(1f).setDuration(140).start();
+                        }).start();
                     }
-                } else {
-                    p.setBackground(pillBg(onboarding, false));
-                    p.setTextColor(Color.WHITE);
-                    p.setTypeface(null, Typeface.NORMAL);
-                    p.animate().scaleX(1f).scaleY(1f).setDuration(120).start();
                 }
             }
         };
@@ -838,6 +855,30 @@ public class MainActivity extends Activity {
         root.addView(overlay, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         overlay.bringToFront();
         renderSel.run();
+        pickerReady[0] = true;
+        if (sel[0] >= 0) {
+            final int initTargetY = langPickerScrollY(sel[0], rows, listPad, pillH, gapY, listH, 0, true);
+            langScroll.post(() -> langScroll.scrollTo(0, initTargetY));
+        }
+    }
+
+    /** Computes target ScrollView Y for the 2-column language picker (centered on initial open, peek-scrolling on D-pad move). */
+    static int langPickerScrollY(int selIndex, int rows, int listPad, int pillH, int gapY,
+            int listH, int currentScrollY, boolean initialOpen) {
+        if (selIndex < 0 || rows <= 0 || listH <= 0) return 0;
+        int rowStep = pillH + gapY;
+        int contentH = 2 * listPad + rows * rowStep - gapY;
+        int maxScroll = Math.max(0, contentH - listH);
+        if (maxScroll == 0) return 0;
+        int top = listPad + (selIndex / 2) * rowStep;
+        int to;
+        if (initialOpen) {
+            to = top + pillH / 2 - listH / 2;
+        } else {
+            int peek = gapY + pillH / 2;
+            to = Math.max(top + pillH + peek - listH, Math.min(top - peek, currentScrollY));
+        }
+        return Math.max(0, Math.min(to, maxScroll));
     }
 
     static String buildWelcomeText(String intro, String steps, String lastStep, String footer) {
@@ -1900,6 +1941,32 @@ public class MainActivity extends Activity {
             case "tr": return "Önizleme: altyazılar bu boyutta görünecek";
             case "uk": return "Попередній перегляд: субтитри будуть такого розміру";
             case "hi": return "पूर्वावलोकन: सबटाइटल इस आकार में दिखाई देंगे";
+            case "ar": return "معاينة: ستظهر الترجمة بهذا الحجم.";
+            case "bg": return "Преглед: субтитрите ще се показват с този размер";
+            case "bn": return "প্রিভিউ: সাবটাইটেল এই আকারে দেখানো হবে";
+            case "bs": return "Pregled: titlovi će se prikazivati u ovoj veličini";
+            case "ca": return "Previsualització: els subtítols es mostraran amb aquesta mida";
+            case "da": return "Forhåndsvisning: undertekster vises i denne størrelse";
+            case "el": return "Προεπισκόπηση: οι υπότιτλοι θα εμφανίζονται σε αυτό το μέγεθος";
+            case "et": return "Eelvaade: subtiitrid kuvatakse selles suuruses";
+            case "fa": return "پیش‌نمایش: زیرنویس با این اندازه نمایش داده می‌شود.";
+            case "fi": return "Esikatselu: tekstitykset näkyvät tässä koossa";
+            case "he": return "תצוגה מקדימה: הכתוביות יופיעו בגודל זה.";
+            case "hr": return "Pretpregled: titlovi će se prikazivati u ovoj veličini";
+            case "hu": return "Előnézet: a feliratok ebben a méretben jelennek meg";
+            case "kk": return "Алдын ала қарау: субтитрлер осы өлшемде көрсетіледі";
+            case "lt": return "Peržiūra: subtitrai bus rodomi tokio dydžio";
+            case "lv": return "Priekšskatījums: subtitri tiks rādīti šajā izmērā";
+            case "mk": return "Преглед: титловите ќе се прикажуваат со оваа големина";
+            case "ms": return "Pratonton: sari kata akan dipaparkan pada saiz ini";
+            case "nb": return "Forhåndsvisning: undertekster vises i denne størrelsen";
+            case "ro": return "Previzualizare: subtitrările vor apărea la această dimensiune";
+            case "sk": return "Náhľad: titulky sa zobrazia v tejto veľkosti";
+            case "sl": return "Predogled: podnapisi bodo prikazani v tej velikosti";
+            case "sq": return "Parapamje: titrat do të shfaqen në këtë madhësi";
+            case "sr": return "Pregled: titlovi će se prikazivati u ovoj veličini";
+            case "sv": return "Förhandsvisning: undertexter visas i den här storleken";
+            case "ta": return "முன்னோட்டம்: துணைத் தலைப்புகள் இந்த அளவில் தோன்றும்";
             case "src": return "Original subtitle preview";
             default: return "Preview (" + fallbackName + ")";
         }
@@ -3019,7 +3086,7 @@ public class MainActivity extends Activity {
             case "ko": return getString(R.string.lang_ko);
             case "src": return getString(R.string.lang_src);
             default:
-                for (String[] lang : Lang.LANGUAGES) {
+                for (String[] lang : Lang.SUBTITLE_LANGUAGES) {
                     if (lang[0].equals(code)) return lang[1];
                 }
                 return code;

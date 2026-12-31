@@ -15,7 +15,7 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · **한국어**
 
-`923 KB` · `Android 9+ (TV / Google TV / 스마트폰 / 태블릿)` · `Fire OS 7+` · `루팅 불필요` · `PC 불필요` · `20개 언어`
+`944 KB` · `Android 9+ (TV / Google TV / 스마트폰 / 태블릿)` · `Fire OS 7+` · `루팅 불필요` · `PC 불필요` · `자막 46개 언어`
 
 </div>
 
@@ -41,7 +41,7 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 - **6대 공식 미디어 서버 플랫폼:** Emby, Jellyfin, Kodi, Plex, Silo, Stremio.
 - **19개 서드파티 서버 클라이언트:** Streamyfin, Plezy, Findroid, Wholphin, Fladder, Moonfin, DUNE, Litefin, AFinity, Navigator, OpalPlayer, VoidTV, JellyCine, Swiftly, Jellybeam, JellyPlay, Zerk-Play, Serenity, Maven's Kodi.
 - **16개 기타 플레이어(로그인 불필요) + 앱 직접 선택:** Nuvio, Next Player, VLC, mpv, Just Player, mpvKt, Kazumi, AnymeX, Dartotsu, mpvEx, mpvRx, REX-Player, Shiru, Only Player, LocalViewer, mpvium 및 **+ 설치된 다른 앱 선택**으로 기기의 모든 플레이어 지원.
-- **주 자막 및 보조 자막** 20개 언어 지원, 함께 표시하거나 상단/하단 분리 표시 가능, **6단계 높이**, **50%~200% 크기**, **12가지 색상**, 실시간 **싱크 오프셋** 조절.
+- **주 자막 및 보조 자막** 46개 언어 지원, 함께 표시하거나 상단/하단 분리 표시 가능, **6단계 높이**, **50%~200% 크기**, **12가지 색상**, 실시간 **싱크 오프셋** 조절.
 - **내 파일의 자막:** **MKV, WebM, MP4, M4V, MOV** 영상에 내장된 텍스트 자막과 영상 옆에 있는 **SRT, ASS, SSA, VTT** 자막 파일을 기기나 USB 드라이브에서 읽습니다. 로그인 없는 플레이어에서 사용할 수 있으며 기본값은 꺼짐입니다. **플랫폼 › 기타 플레이어**에서 켜고 파일 접근을 허용하세요.
 - **휴대폰·태블릿 PIP(화면 속 화면) 자막**: 플레이어를 PIP 작은 창으로 축소해 재생하는 동안에도 플로팅 자막이 동기화되어 계속 표시됩니다.
 - **리소스 낭비 제로:** **플로팅 자막**을 끄면 모든 백그라운드 서비스가 완전히 종료됩니다.
@@ -89,12 +89,15 @@ AI가 응답하지 않으면 설정해 둔 다른 AI로 전환할 수 있습니�
 - **기기 내 하드웨어 암호화:** 모든 AI API 키와 미디어 서버 토큰은 **AndroidKeyStore AES-256-GCM**으로 기기 내부에 암호화 저장되며 외부 서버로 전송되지 않습니다.
 - **온라인 검색 전송 정보 안내**: 온라인 자막을 검색할 때 영상 제목(또는 IMDb ID)이 위 자막 사이트로 전송됩니다. **기타 플레이어(로그인 불필요)** 모드에서는 먼저 제목을 **Cinemeta**(Stremio 영화/시리즈 데이터베이스)로 보내며 일치하는 경우에만 자막 사이트를 검색합니다. **Wikidata**는 제목 확인을 위해 IMDb ID를 받을 수 있으며, 그래도 식별되지 않는 제목은 설정해 둔 AI 엔진으로 전송될 수 있습니다. **계정, 비밀번호, API KEY는 이 사이트들로 절대 전송되지 않습니다.**
 - **로컬 전용 QR 페이지:** 스마트폰 도우미 페이지는 QR 코드 표시 중에만 가정용 LAN의 임의 일회성 경로로 열리고 완료 즉시 닫힙니다.
-- **초경량 923 KB · 외부 라이브러리 제로:** 순수 Java로 작성된 약 923 KB APK, **Android 9+(Android TV / Google TV / 스마트폰 / 태블릿)** 및 **Fire OS 7+** 지원, 오픈소스, 광고 없음, 추적 없음.
+- **초경량 944 KB · 외부 라이브러리 제로:** 순수 Java로 작성된 약 944 KB APK, **Android 9+(Android TV / Google TV / 스마트폰 / 태블릿)** 및 **Fire OS 7+** 지원, 오픈소스, 광고 없음, 추적 없음.
 
 ### 🌏 20개 언어 완벽 지원
 
 앱 인터페이스와 스마트폰 QR 페이지 모두 20개 언어로 현지화되어 있습니다:
 English, 繁體中文, 简体中文, Bahasa Indonesia, Čeština, Deutsch, Español, Français, Italiano, Nederlands, Polski, Português (Brasil), Tiếng Việt, Türkçe, Русский, Українська, हिन्दी, ไทย, 日本語, 한국어.
+
+자막은 46개 언어 중에서 고를 수 있습니다. 위의 20개 언어 외에 다음 언어도 지원합니다:
+العربية, Bahasa Melayu, Bosanski, Català, Dansk, Eesti, Hrvatski, Latviešu, Lietuvių, Magyar, Norsk bokmål, Română, Shqip, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Ελληνικά, Български, Қазақша, Македонски, עברית, فارسی, বাংলা, தமிழ்.
 
 <p align="center"><img src="../screenshots/01_language.png" alt="20-language onboarding picker" width="400"> <img src="../screenshots/02_welcome.png" alt="First-launch welcome guide" width="400"></p>
 

@@ -764,4 +764,125 @@ public class OnlineSubtitlesTest {
         OnlineSubtitles.filterAutoLanguages(withAi, "es", "off", "ja", true);
         assertEquals(3, withAi.size());
     }
+
+    @Test public void normalizeLangCoversAll26NewLanguagesAndConfusingCodes() {
+        String[][] cases = {
+                {"ar", "ara", "ara", "Arabic", "ar-SA"},
+                {"bg", "bul", "bul", "Bulgarian", "bg-BG"},
+                {"bn", "ben", "ben", "Bengali", "Bangla"},
+                {"bs", "bos", "bos", "Bosnian", "bs-BA"},
+                {"ca", "cat", "cat", "Catalan", "ca-ES"},
+                {"da", "dan", "dan", "Danish", "da-DK"},
+                {"el", "ell", "gre", "Greek", "el-GR"},
+                {"et", "est", "est", "Estonian", "et-EE"},
+                {"fa", "fas", "per", "Persian", "Farsi"},
+                {"fi", "fin", "fin", "Finnish", "fi-FI"},
+                {"he", "heb", "iw", "Hebrew", "he-IL"},
+                {"hr", "hrv", "scr", "Croatian", "hr-HR"},
+                {"hu", "hun", "hun", "Hungarian", "hu-HU"},
+                {"kk", "kaz", "kaz", "Kazakh", "kk-KZ"},
+                {"lt", "lit", "lit", "Lithuanian", "lt-LT"},
+                {"lv", "lav", "lav", "Latvian", "lv-LV"},
+                {"mk", "mkd", "mac", "Macedonian", "mk-MK"},
+                {"ms", "msa", "may", "Malay", "ms-MY"},
+                {"nb", "nob", "nor", "Norwegian", "no", "nno", "Norwegian Bokmål"},
+                {"ro", "ron", "rum", "Romanian", "ro-RO"},
+                {"sk", "slk", "slo", "Slovak", "sk-SK"},
+                {"sl", "slv", "slv", "Slovenian", "sl-SI"},
+                {"sq", "sqi", "alb", "Albanian", "sq-AL"},
+                {"sr", "srp", "scc", "Serbian", "sr-Latn"},
+                {"sv", "swe", "swe", "Swedish", "sv-SE"},
+                {"ta", "tam", "tam", "Tamil", "ta-IN"},
+        };
+        for (String[] row : cases) {
+            String expected = row[0];
+            for (String input : row) {
+                assertEquals("OnlineSubtitles.normalizeLang failed for " + input,
+                        expected, OnlineSubtitles.normalizeLang(input));
+            }
+        }
+        // Confusing code guards
+        assertEquals("et", OnlineSubtitles.normalizeLang("est"));
+        assertEquals("es", OnlineSubtitles.normalizeLang("es-419"));
+        assertEquals("ro", OnlineSubtitles.normalizeLang("rum"));
+        assertEquals("ru", OnlineSubtitles.normalizeLang("rus"));
+        assertNotEquals("ar", OnlineSubtitles.normalizeLang("arm"));
+        assertNotEquals("ar", OnlineSubtitles.normalizeLang("hye"));
+        assertNotEquals("ar", OnlineSubtitles.normalizeLang("Armenian"));
+        assertNotEquals("ms", OnlineSubtitles.normalizeLang("Malayalam"));
+    }
+
+    @Test public void bosnianUsesCroatianFallbackWithTrueBosnianFirst() {
+        // Main = bs: true bs > hr fallback > secondary (de) > audio (ja) > en > sr
+        List<OnlineSubtitles.Result> mainBs = new java.util.ArrayList<>();
+        mainBs.add(osResult("sr", "sr", false));
+        mainBs.add(osResult("en", "en", false));
+        mainBs.add(osResult("ja", "ja", false));
+        mainBs.add(osResult("de", "de", false));
+        mainBs.add(osResult("hr", "hr", false));
+        mainBs.add(osResult("bs", "bs", false));
+        OnlineSubtitles.rank(mainBs, "bs", "de", "ja", 3600_000L);
+        assertEquals("bs", mainBs.get(0).id);
+        assertEquals("hr", mainBs.get(1).id);
+        assertEquals("de", mainBs.get(2).id);
+        assertEquals("ja", mainBs.get(3).id);
+        assertEquals("en", mainBs.get(4).id);
+        assertEquals("sr", mainBs.get(5).id);
+
+        // Even with worse provider/duration, true bs still beats hr
+        List<OnlineSubtitles.Result> bsVsHr = new java.util.ArrayList<>();
+        bsVsHr.add(new OnlineSubtitles.Result(OnlineSubtitles.OS, "hr-exact", "",
+                url("https", STREMIO_SUB_HOST, "/file/hr1"), "hr", false, 3600_000L));
+        bsVsHr.add(new OnlineSubtitles.Result(OnlineSubtitles.PN, "bs-pn", "",
+                url("https", PN_HOST, "/subtitles/bs1/download"), "bs", false, 3800_000L));
+        OnlineSubtitles.rank(bsVsHr, "bs", "off", "en", 3600_000L);
+        assertEquals("bs-pn", bsVsHr.get(0).id);
+        assertEquals("hr-exact", bsVsHr.get(1).id);
+
+        // Without AI: main=bs keeps bs, hr, en (drops sr, fr)
+        List<OnlineSubtitles.Result> autoMainBs = new java.util.ArrayList<>();
+        autoMainBs.add(osResult("sr", "sr", false));
+        autoMainBs.add(osResult("fr", "fr", false));
+        autoMainBs.add(osResult("hr", "hr", false));
+        autoMainBs.add(osResult("en", "en", false));
+        OnlineSubtitles.filterAutoLanguages(autoMainBs, "bs", "off", "en", false);
+        assertEquals(2, autoMainBs.size());
+        assertEquals("hr", autoMainBs.get(0).id);
+        assertEquals("en", autoMainBs.get(1).id);
+
+        // Without AI: secondary=bs keeps main(de), bs, hr, en (drops sr)
+        List<OnlineSubtitles.Result> autoSubBs = new java.util.ArrayList<>();
+        autoSubBs.add(osResult("sr", "sr", false));
+        autoSubBs.add(osResult("hr", "hr", false));
+        autoSubBs.add(osResult("de", "de", false));
+        OnlineSubtitles.filterAutoLanguages(autoSubBs, "de", "bs", "en", false);
+        assertEquals(2, autoSubBs.size());
+        assertEquals("hr", autoSubBs.get(0).id);
+        assertEquals("de", autoSubBs.get(1).id);
+
+        // Secondary=bs ranking: main(de) > bs > hr > audio(ja) > en
+        List<OnlineSubtitles.Result> subBsRank = new java.util.ArrayList<>();
+        subBsRank.add(osResult("en", "en", false));
+        subBsRank.add(osResult("ja", "ja", false));
+        subBsRank.add(osResult("hr", "hr", false));
+        subBsRank.add(osResult("bs", "bs", false));
+        subBsRank.add(osResult("de", "de", false));
+        OnlineSubtitles.rank(subBsRank, "de", "bs", "ja", 3600_000L);
+        assertEquals("de", subBsRank.get(0).id);
+        assertEquals("bs", subBsRank.get(1).id);
+        assertEquals("hr", subBsRank.get(2).id);
+        assertEquals("ja", subBsRank.get(3).id);
+        assertEquals("en", subBsRank.get(4).id);
+
+        // Only bs gets hr fallback: hr does NOT accept bs, sr does NOT accept hr
+        List<OnlineSubtitles.Result> hrOnly = new java.util.ArrayList<>();
+        hrOnly.add(osResult("bs", "bs", false));
+        OnlineSubtitles.filterAutoLanguages(hrOnly, "hr", "off", "en", false);
+        assertTrue(hrOnly.isEmpty());
+
+        List<OnlineSubtitles.Result> srOnly = new java.util.ArrayList<>();
+        srOnly.add(osResult("hr", "hr", false));
+        OnlineSubtitles.filterAutoLanguages(srOnly, "sr", "off", "en", false);
+        assertTrue(srOnly.isEmpty());
+    }
 }

@@ -15,7 +15,7 @@ Gratuit, open source, sans publicité, sans ordinateur.
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · **Français** · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`923 Ko` · `Android 9+ (TV / Google TV / Smartphone / Tablette)` · `Fire OS 7+` · `Sans Root` · `Sans PC` · `20 Langues`
+`944 Ko` · `Android 9+ (TV / Google TV / Smartphone / Tablette)` · `Fire OS 7+` · `Sans Root` · `Sans PC` · `46 langues de sous-titres`
 
 </div>
 
@@ -41,7 +41,7 @@ Suit l'horloge de lecture en temps réel sur **Android TV, Fire TV, smartphones 
 - **6 plateformes serveur officielles :** Emby, Jellyfin, Kodi, Plex, Silo, Stremio.
 - **19 clients tiers :** Streamyfin, Plezy, Findroid, Wholphin, Fladder, Moonfin, DUNE, Litefin, AFinity, Navigator, OpalPlayer, VoidTV, JellyCine, Swiftly, Jellybeam, JellyPlay, Zerk-Play, Serenity, Maven's Kodi.
 - **16 autres lecteurs (sans connexion) + sélecteur libre :** Nuvio, Next Player, VLC, mpv, Just Player, mpvKt, Kazumi, AnymeX, Dartotsu, mpvEx, mpvRx, REX-Player, Shiru, Only Player, LocalViewer, mpvium — plus **+ Choisir une autre app installée** pour tout lecteur présent sur l'appareil.
-- **Sous-titres principal et secondaire** en 20 langues, regroupés ou séparés (haut et bas), avec **6 hauteurs**, **tailles de 50 % à 200 %**, **12 couleurs** et réglage instantané du **décalage temporel**.
+- **Sous-titres principal et secondaire** en 46 langues, regroupés ou séparés (haut et bas), avec **6 hauteurs**, **tailles de 50 % à 200 %**, **12 couleurs** et réglage instantané du **décalage temporel**.
 - **Sous-titres de vos propres fichiers :** lit les sous-titres texte contenus dans les fichiers **MKV, WebM, MP4, M4V, MOV**, ainsi que les fichiers **SRT, ASS, SSA, VTT** placés à côté de la vidéo, sur l'appareil ou une clé USB. Fonctionne avec les lecteurs sans connexion ; désactivé par défaut : activez-le dans **Plateformes › Autres lecteurs** et autorisez l'accès aux fichiers.
 - **Sous-titres en mode Image dans l'image (PiP) sur smartphones et tablettes :** les sous-titres flottants restent affichés lorsque votre lecteur passe en fenêtre PiP.
 - **Zéro ressource gaspillée :** désactivez **Sous-titres flottants** et tous les services en arrière-plan s'arrêtent complètement.
@@ -89,12 +89,15 @@ Si votre IA ne répond plus, SubOverlay peut passer à une autre IA que vous ave
 - **Stockage local chiffré :** toutes les clés API et jetons serveur sont chiffrés localement avec **AndroidKeyStore AES-256-GCM** et jamais transmis à un tiers.
 - **Transparence sur la recherche en ligne :** lors d'une recherche de sous-titres en ligne, le titre de la vidéo (ou l'ID IMDb) est envoyé aux sites de sous-titres ci-dessus ; le mode **Autres lecteurs (sans connexion)** envoie également le titre à **Cinemeta** (base de films et séries de Stremio) et n'interroge les sites de sous-titres qu'en cas de correspondance. **Wikidata** peut recevoir l'ID IMDb pour confirmer un titre, et un titre qui reste non reconnu peut être envoyé au moteur d'IA que vous avez configuré. **Vos comptes, mots de passe et API KEY ne sont jamais envoyés à ces sites.**
 - **Pages QR strictement locales :** la page mobile n'écoute que sur votre réseau domestique à une adresse aléatoire à usage unique et se ferme aussitôt.
-- **Ultralégère (923 Ko) et zéro dépendance tierce :** APK Java pur (923 Ko), compatible **Android 9+ (Android TV / Google TV / Smartphone / Tablette)** et **Fire OS 7+**, open source, sans pub ni traceur.
+- **Ultralégère (944 Ko) et zéro dépendance tierce :** APK Java pur (944 Ko), compatible **Android 9+ (Android TV / Google TV / Smartphone / Tablette)** et **Fire OS 7+**, open source, sans pub ni traceur.
 
 ### 🌏 20 langues
 
 L'interface de l'application et les pages QR mobiles sont intégralement traduites en 20 langues :
 English, 繁體中文, 简体中文, Bahasa Indonesia, Čeština, Deutsch, Español, Français, Italiano, Nederlands, Polski, Português (Brasil), Tiếng Việt, Türkçe, Русский, Українська, हिन्दी, ไทย, 日本語 et 한국어.
+
+Vous pouvez choisir parmi 46 langues de sous-titres. En plus des 20 ci-dessus, les langues suivantes sont également disponibles :
+العربية, Bahasa Melayu, Bosanski, Català, Dansk, Eesti, Hrvatski, Latviešu, Lietuvių, Magyar, Norsk bokmål, Română, Shqip, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Ελληνικά, Български, Қазақша, Македонски, עברית, فارسی, বাংলা, தமிழ்.
 
 <p align="center"><img src="../screenshots/01_language.png" alt="20-language onboarding picker" width="400"> <img src="../screenshots/02_welcome.png" alt="First-launch welcome guide" width="400"></p>
 

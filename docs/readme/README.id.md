@@ -15,7 +15,7 @@ Gratis, open-source, tanpa iklan, tanpa komputer.
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · **Bahasa Indonesia** · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`923 KB` · `Android 9+ (TV / Google TV / Ponsel / Tablet)` · `Fire OS 7+` · `Tanpa Root` · `Tanpa PC` · `20 Bahasa`
+`944 KB` · `Android 9+ (TV / Google TV / Ponsel / Tablet)` · `Fire OS 7+` · `Tanpa Root` · `Tanpa PC` · `46 Bahasa Subtitle`
 
 </div>
 
@@ -41,7 +41,7 @@ Mengikuti jam pemutaran secara real-time di **Android TV, Fire TV, ponsel, dan t
 - **6 platform server resmi:** Emby, Jellyfin, Kodi, Plex, Silo, Stremio.
 - **19 klien pihak ketiga:** Streamyfin, Plezy, Findroid, Wholphin, Fladder, Moonfin, DUNE, Litefin, AFinity, Navigator, OpalPlayer, VoidTV, JellyCine, Swiftly, Jellybeam, JellyPlay, Zerk-Play, Serenity, Maven's Kodi.
 - **16 pemutar lainnya (tanpa login) + pilih aplikasi bebas:** Nuvio, Next Player, VLC, mpv, Just Player, mpvKt, Kazumi, AnymeX, Dartotsu, mpvEx, mpvRx, REX-Player, Shiru, Only Player, LocalViewer, mpvium — plus **+ Pilih aplikasi terpasang lain** untuk pemutar apa pun di perangkat.
-- **Subtitle utama & sekunder** dalam 20 bahasa, digabung atau dipisah (atas & bawah), dengan **6 ketinggian**, **ukuran dari 50% hingga 200%**, **12 warna**, dan penyesuaian **offset waktu** instan.
+- **Subtitle utama & sekunder** dalam 46 bahasa, digabung atau dipisah (atas & bawah), dengan **6 ketinggian**, **ukuran dari 50% hingga 200%**, **12 warna**, dan penyesuaian **offset waktu** instan.
 - **Subtitle dari file Anda sendiri:** membaca subtitle teks di dalam file **MKV, WebM, MP4, M4V, MOV** dan file **SRT, ASS, SSA, VTT** di samping video, di perangkat atau drive USB. Berfungsi dengan pemutar tanpa login dan nonaktif secara default: aktifkan di **Platform › Pemutar Lain** dan izinkan akses file.
 - **Subtitle Picture-in-Picture (PiP) di ponsel & tablet:** subtitle mengambang tetap tampil sinkron saat pemutar diperkecil ke mode PiP.
 - **Tanpa boros daya:** matikan **Subtitle Mengambang** dan seluruh layanan latar belakang langsung berhenti total.
@@ -89,12 +89,15 @@ Jika AI tidak merespons, SubOverlay dapat beralih ke AI lain yang sudah kamu atu
 - **Penyimpanan lokal terenkripsi:** semua kunci API dan token server dienkripsi lokal dengan **AndroidKeyStore AES-256-GCM** dan tidak pernah dikirim ke pihak ketiga.
 - **Pengungkapan pencarian subtitle online:** saat mencari subtitle online, judul video (atau IMDb ID) dikirim ke situs subtitle di atas; mode **Pemutar Lain (Tanpa Login)** juga mengirim judul ke **Cinemeta** (basis data film/serial Stremio) dan hanya mencari ke situs subtitle jika cocok. **Wikidata** mungkin menerima ID IMDb untuk memastikan judul, dan judul yang masih belum dikenali mungkin dikirim ke mesin AI yang kamu atur. **Akun, kata sandi, dan API KEY kamu tidak pernah dikirim ke situs-situs ini.**
 - **Halaman QR lokal saja:** halaman pendamping hanya aktif sementara di LAN rumah pada alamat acak sekali pakai dan langsung ditutup.
-- **Super ringan (923 KB) & tanpa pustaka pihak ketiga:** APK Java murni (923 KB), mendukung **Android 9+ (Android TV / Google TV / Ponsel / Tablet)** & **Fire OS 7+**, open-source, tanpa iklan dan tanpa pelacak.
+- **Super ringan (944 KB) & tanpa pustaka pihak ketiga:** APK Java murni (944 KB), mendukung **Android 9+ (Android TV / Google TV / Ponsel / Tablet)** & **Fire OS 7+**, open-source, tanpa iklan dan tanpa pelacak.
 
 ### 🌏 20 Bahasa
 
 Antarmuka aplikasi dan halaman QR ponsel sepenuhnya tersedia dalam 20 bahasa:
 English, 繁體中文, 简体中文, Bahasa Indonesia, Čeština, Deutsch, Español, Français, Italiano, Nederlands, Polski, Português (Brasil), Tiếng Việt, Türkçe, Русский, Українська, हिन्दी, ไทย, 日本語, dan 한국어.
+
+Anda dapat memilih dari 46 bahasa subtitle: 20 bahasa di atas, ditambah:
+العربية, Bahasa Melayu, Bosanski, Català, Dansk, Eesti, Hrvatski, Latviešu, Lietuvių, Magyar, Norsk bokmål, Română, Shqip, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Ελληνικά, Български, Қазақша, Македонски, עברית, فارسی, বাংলা, தமிழ்.
 
 <p align="center"><img src="../screenshots/01_language.png" alt="20-language onboarding picker" width="400"> <img src="../screenshots/02_welcome.png" alt="First-launch welcome guide" width="400"></p>
 
