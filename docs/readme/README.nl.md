@@ -4,6 +4,8 @@
 
 # SubOverlay
 
+**You pick the movie. We'll handle the subtitles.**
+
 ### Vertragingvrije dubbele zwevende ondertitels voor Android TV, Fire TV, Android-telefoons & tablets.
 
 Tweetalige ondertitels, online zoeken met FFsubsync-uitlijning en 20 AI-vertaalengines — in 41 ondersteunde spelers (Emby, Jellyfin, Kodi, Plex, Silo, Stremio, 19 clients van derden en 16 lokale spelers zonder aanmelden).

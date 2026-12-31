@@ -4,6 +4,8 @@
 
 # SubOverlay
 
+**You pick the movie. We'll handle the subtitles.**
+
 ### Zero-delay dual floating subtitles for Android TV, Fire TV, Android Phones & Tablets.
 
 Bilingual subtitles, online search with FFsubsync alignment, and 20 AI translation engines — across 41 supported players (Emby, Jellyfin, Kodi, Plex, Silo, Stremio, 19 third-party clients, and 16 no-sign-in local players).

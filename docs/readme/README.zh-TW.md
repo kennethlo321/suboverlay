@@ -4,6 +4,8 @@
 
 # SubOverlay
 
+**You pick the movie. We'll handle the subtitles.**
+
 ### Android TV、Fire TV、Android 手機與平板適用的零延遲雙語懸浮字幕助手。
 
 跨平台支援 41 款播放器（Emby、Jellyfin、Kodi、Plex、Silo、Stremio、19 款第三方客戶端與 16 款免登入播放器），結合線上字幕搜尋（FFsubsync 自動對齊）與 20 大 AI 翻譯引擎。

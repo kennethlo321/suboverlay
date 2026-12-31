@@ -4,6 +4,8 @@
 
 # SubOverlay
 
+**You pick the movie. We'll handle the subtitles.**
+
 ### Sous-titres flottants doubles sans latence pour Android TV, Fire TV, smartphones et tablettes Android.
 
 Sous-titres bilingues, recherche en ligne avec synchronisation FFsubsync et 20 moteurs de traduction IA — compatibles avec 41 lecteurs pris en charge (Emby, Jellyfin, Kodi, Plex, Silo, Stremio, 19 clients tiers et 16 lecteurs locaux sans connexion).

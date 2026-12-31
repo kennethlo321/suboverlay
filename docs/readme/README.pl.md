@@ -4,6 +4,8 @@
 
 # SubOverlay
 
+**You pick the movie. We'll handle the subtitles.**
+
 ### Podwójne pływające napisy bez opóźnień dla Android TV, Fire TV, telefonów i tabletów Android.
 
 Dwujęzyczne napisy, wyszukiwanie online z synchronizacją FFsubsync i 20 silników tłumaczenia AI — w 41 obsługiwanych odtwarzaczach (Emby, Jellyfin, Kodi, Plex, Silo, Stremio, 19 klientów zewnętrznych i 16 lokalnych odtwarzaczy bez logowania).

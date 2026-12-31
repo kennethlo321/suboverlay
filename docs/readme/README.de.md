@@ -4,6 +4,8 @@
 
 # SubOverlay
 
+**You pick the movie. We'll handle the subtitles.**
+
 ### Verzögerungsfreie doppelte schwebende Untertitel für Android TV, Fire TV, Android-Smartphones & Tablets.
 
 Zweisprachige Untertitel, Online-Suche mit FFsubsync-Abgleich und 20 KI-Übersetzungs-Engines — für 41 unterstützte Player (Emby, Jellyfin, Kodi, Plex, Silo, Stremio, 19 Drittanbieter-Clients und 16 lokale Player ohne Anmeldung).

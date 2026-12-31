@@ -4,6 +4,8 @@
 
 # SubOverlay
 
+**You pick the movie. We'll handle the subtitles.**
+
 ### Android TV・Fire TV・Android スマホ＆タブレット向けのゼロ遅延デュアル字幕オーバーレイ。
 
 41 の対応プレーヤー（Emby、Jellyfin、Kodi、Plex、Silo、Stremio、サードパーティ製クライアント 19 種、ログイン不要のローカルプレーヤー 16 種）で、FFsubsync 同期付きオンライン字幕検索と 20 種類の AI 翻訳エンジンに対応。

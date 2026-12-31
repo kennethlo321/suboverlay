@@ -4,6 +4,8 @@
 
 # SubOverlay
 
+**You pick the movie. We'll handle the subtitles.**
+
 ### Android TV, Fire TV, Android फ़ोन और टैबलेट के लिए ज़ीरो-डिले डुअल फ्लोटिंग सबटाइटल्स।
 
 41 समर्थित प्लेयर्स (Emby, Jellyfin, Kodi, Plex, Silo, Stremio, 19 थर्ड-पार्टी क्लाइंट और बिना साइन-इन वाले 16 लोकल प्लेयर) में FFsubsync सिंक के साथ ऑनलाइन खोज और 20 AI अनुवाद इंजन।

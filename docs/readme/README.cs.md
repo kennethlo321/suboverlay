@@ -4,6 +4,8 @@
 
 # SubOverlay
 
+**You pick the movie. We'll handle the subtitles.**
+
 ### Duální plovoucí titulky bez zpoždění pro Android TV, Fire TV, telefony a tablety Android.
 
 Dvojjazyčné titulky, online vyhledávání se synchronizací FFsubsync a 20 AI překladových enginů — ve 41 podporovaných přehrávačích (Emby, Jellyfin, Kodi, Plex, Silo, Stremio, 19 klientů třetích stran a 16 lokálních přehrávačů bez přihlášení).

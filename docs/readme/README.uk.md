@@ -4,6 +4,8 @@
 
 # SubOverlay
 
+**You pick the movie. We'll handle the subtitles.**
+
 ### Подвійні плаваючі субтитри без затримок для Android TV, Fire TV, смартфонів і планшетів Android.
 
 Двомовні субтитри, онлайн-пошук із синхронізацією FFsubsync та 20 ШІ-рушіїв перекладу — у 41 підтримуваному плеєрі (Emby, Jellyfin, Kodi, Plex, Silo, Stremio, 19 сторонніх клієнтів і 16 локальних плеєрів без входу).

@@ -4,6 +4,8 @@
 
 # SubOverlay
 
+**You pick the movie. We'll handle the subtitles.**
+
 ### Subtitle mengambang ganda tanpa jeda untuk Android TV, Fire TV, ponsel & tablet Android.
 
 Subtitle dwibahasa, pencarian online dengan sinkronisasi FFsubsync, dan 20 mesin terjemahan AI — di 41 pemutar yang didukung (Emby, Jellyfin, Kodi, Plex, Silo, Stremio, 19 klien pihak ketiga, dan 16 pemutar lokal tanpa login).

@@ -4,6 +4,8 @@
 
 # SubOverlay
 
+**You pick the movie. We'll handle the subtitles.**
+
 ### Phụ đề nổi song ngữ không độ trễ cho Android TV, Fire TV, điện thoại & máy tính bảng Android.
 
 Phụ đề song ngữ, tìm trực tuyến kèm căn chỉnh FFsubsync và 20 bộ máy dịch AI — trên 41 trình phát được hỗ trợ (Emby, Jellyfin, Kodi, Plex, Silo, Stremio, 19 ứng dụng bên thứ ba và 16 trình phát cục bộ không cần đăng nhập).

@@ -4,6 +4,8 @@
 
 # SubOverlay
 
+**You pick the movie. We'll handle the subtitles.**
+
 ### Legendas flutuantes duplas sem atraso para Android TV, Fire TV, celulares e tablets Android.
 
 Legendas bilíngues, busca online com alinhamento FFsubsync e 20 motores de tradução por IA — em 41 players suportados (Emby, Jellyfin, Kodi, Plex, Silo, Stremio, 19 clientes de terceiros e 16 players locais sem login).

@@ -4,6 +4,8 @@
 
 # SubOverlay
 
+**You pick the movie. We'll handle the subtitles.**
+
 ### Android TV · Fire TV · Android 스마트폰 및 태블릿용 무지연 이중 플로팅 자막.
 
 41개 지원 플레이어(Emby, Jellyfin, Kodi, Plex, Silo, Stremio, 서드파티 클라이언트 19종, 로그인 없는 로컬 플레이어 16종)에서 FFsubsync 자동 싱크 온라인 자막 검색과 20개 AI 번역 엔진을 지원합니다.

@@ -4,6 +4,8 @@
 
 # SubOverlay
 
+**You pick the movie. We'll handle the subtitles.**
+
 ### Android TV, Fire TV, Android telefon ve tabletler için gecikmesiz çift kayan altyazı.
 
 Çift dilli altyazı, FFsubsync hizalamalı çevrimiçi arama ve 20 yapay zekâ çeviri motoru — 41 desteklenen oynatıcıda (Emby, Jellyfin, Kodi, Plex, Silo, Stremio, 19 üçüncü parti istemci ve oturum gerektirmeyen 16 yerel oynatıcı).

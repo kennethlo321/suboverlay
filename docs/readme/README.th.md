@@ -4,6 +4,8 @@
 
 # SubOverlay
 
+**You pick the movie. We'll handle the subtitles.**
+
 ### ซับไตเติลลอยสองภาษาไร้ดีเลย์สำหรับ Android TV, Fire TV, มือถือ และแท็บเล็ต Android
 
 ซับไตเติลสองภาษา ค้นหาออนไลน์พร้อมซิงก์ FFsubsync และเอ็นจินแปล AI 20 ตัว — รองรับ 41 โปรแกรมเล่น (Emby, Jellyfin, Kodi, Plex, Silo, Stremio, แอปเสริม 19 ตัว และโปรแกรมเล่นแบบไม่ต้องลงชื่อเข้าใช้ 16 ตัว)
