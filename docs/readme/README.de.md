@@ -4,81 +4,151 @@
 
 # SubOverlay
 
-### Verzögerungsfreie zweisprachige Untertitel für Android TV & Fire TV.
+### Verzögerungsfreie doppelte schwebende Untertitel für Android TV, Fire TV, Android-Smartphones & Tablets.
 
-Doppelte Untertitel, Online-Suche mit FFsubsync-Abgleich und 14 KI-Übersetzungs-APIs — für Emby, Jellyfin, Kodi, Plex und Stremio.
-Kostenlos, Open Source, werbefrei, ohne Computer einrichtbar.
+Zweisprachige Untertitel, Online-Suche mit FFsubsync-Abgleich und 20 KI-Übersetzungs-Engines — für 41 unterstützte Player (Emby, Jellyfin, Kodi, Plex, Silo, Stremio, 19 Drittanbieter-Clients und 16 lokale Player ohne Anmeldung).
+Kostenlos, Open Source, werbefrei, ohne PC einrichtbar.
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · **Deutsch** · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`~487 KB` · `Android 9+ (TV / Google TV)` · `Fire OS 7+` · `Kein Root` · `Ohne Computer` · `20 Sprachen`
+`886 KB` · `Android 9+ (TV / Google TV / Smartphone / Tablet)` · `Fire OS 7+` · `Kein Root` · `Kein PC nötig` · `20 Sprachen`
 
 </div>
 
+<p align="center"><img src="../screenshots/00_live.jpg" alt="English and Traditional Chinese subtitles together over a video" width="720"></p>
+
+## So funktioniert es
+
+Im Standardmodus **Automatisch** sucht SubOverlay Untertitel in dieser Reihenfolge:
+
+1. **Untertitel, die schon im Video sind.** Ist deine Sprache dabei, zeigt SubOverlay sie direkt an, ohne Online-Suche und ohne KI.
+2. **Online-Suche.** Fehlt deine Sprache, durchsucht SubOverlay die Untertitel-Seiten.
+3. **KI-Übersetzung.** Findet sich online nichts Passendes, übersetzt die von dir eingerichtete KI die Untertitel aus dem Video.
+
+- **Synchron zum Video:** Die Untertitel liegen in einer eigenen Ebene über dem Player und folgen dessen Wiedergabeposition. So passen sie auch nach Pausen und Sprüngen. Dein Video wird nie verändert.
+- **Timing:** Online-Untertitel werden mit denen im Video verglichen und zeitlich angepasst.
+- **KI-Übersetzung:** Sie beginnt bei der Zeile auf dem Bildschirm und arbeitet dann voraus. Fertige Zeilen werden auf dem Gerät gespeichert, sodass beim erneuten Abspielen keine KI mehr nötig ist.
+- **Zweite Sprache:** Ist sie nicht im Video, übersetzt die KI sie direkt.
+
 ## Warum SubOverlay
 
-### 🎬 Verzögerungsfreie zweisprachige Untertitel
+### 🎬 Verzögerungsfreie doppelte Untertitel (41 unterstützte Player)
 
-Folgt der Live-Wiedergabezeit von **Emby, Jellyfin, Kodi, Plex und Stremio**.
+Folgt der Live-Wiedergabezeit deines Players auf **Android TV, Fire TV, Android-Smartphones und Tablets**:
 
-- **Haupt- & Zweituntertitel** in 20 Sprachen — zusammen oder getrennt (oben & unten).
-- **6 Bildschirmhöhen**, **4 Schriftgrößen** und sofortiger **Zeitversatz** per Fernbedienung.
-- **Keine Ressourcenverschwendung:** Ist **Schwebende Untertitel** aus, stoppen alle Hintergrunddienste vollständig.
+- **6 offizielle Server-Plattformen:** Emby, Jellyfin, Kodi, Plex, Silo, Stremio.
+- **19 Drittanbieter-Clients:** Streamyfin, Plezy, Findroid, Wholphin, Fladder, Moonfin, DUNE, Litefin, AFinity, Navigator, OpalPlayer, VoidTV, JellyCine, Swiftly, Jellybeam, JellyPlay, Zerk-Play, Serenity, Maven's Kodi.
+- **16 weitere Player (ohne Anmeldung) + freie App-Auswahl:** Nuvio, Next Player, VLC, mpv, Just Player, mpvKt, Kazumi, AnymeX, Dartotsu, mpvEx, mpvRx, REX-Player, Shiru, Only Player, LocalViewer, mpvium — plus **+ Andere installierte App wählen** für beliebige Player auf dem Gerät.
+- **Haupt- & Zweituntertitel** in 20 Sprachen, gemeinsam oder getrennt (oben & unten), mit **6 Höhenstufen**, **Größen von 50 % bis 200 %**, **12 Farben** und sofortiger **Timing-Anpassung**.
+- **Untertitel aus eigenen Dateien:** liest Textuntertitel in **MKV, WebM, MP4, M4V, MOV**-Dateien sowie **SRT, ASS, SSA, VTT**-Dateien neben dem Video, auf dem Gerät oder einem USB-Laufwerk. Funktioniert mit den Playern ohne Anmeldung und ist standardmäßig aus: unter **Plattformen › Andere Player** einschalten und den Dateizugriff erlauben.
+- **Bild-in-Bild-Untertitel (PiP) auf Smartphones & Tablets:** schwebende Untertitel bleiben sichtbar, wenn der Player im PiP-Modus verkleinert weiterläuft.
+- **Null Ressourcenverschwendung:** Schalte **Schwebende Untertitel** aus und alle Hintergrunddienste stoppen vollständig.
 
-<p align="center"><img src="../screenshots/03_home.png" alt="SubOverlay home screen" width="400"> <img src="../screenshots/05_main_subtitle.png" alt="Main subtitle settings and live preview" width="400"></p>
+<p align="center"><img src="../screenshots/03_home.png" alt="SubOverlay home screen" width="400"> <img src="../screenshots/10_other_players.png" alt="Other players that need no sign-in: Nuvio, Next Player, VLC, mpv and more" width="400"></p>
 
-### 🧠 So funktionieren die Untertitel (Anmeldung, Online-Suche & KI-Tokens)
+<p align="center"><img src="../screenshots/05_main_subtitle.png" alt="Main subtitle settings and live preview" width="400"> <img src="../screenshots/06_secondary_subtitle.png" alt="Secondary subtitle settings with both languages in the preview" width="400"></p>
 
-1. **Muss ich mich bei einer Medienplattform anmelden?**
-   **Ja.** Androids Mediensitzung liefert nur Titel und Dauer — keine eingebetteten Untertitelspuren, IMDb-IDs oder Episodendaten. Durch die Anmeldung bei **Emby, Jellyfin, Kodi, Plex oder Stremio** liest SubOverlay Spuren und exakte Videodaten aus. Nicht angemeldete Player werden ignoriert.
+### 🧠 So funktionieren die Untertitel (Anmeldung vs. ohne Anmeldung, Online-Suche & KI-Tokens)
+
+Alles ist transparent gestaltet, um keine KI-Tokens zu verschwenden:
+
+1. **Muss ich mich bei einem Medienserver anmelden?**
+   **Nicht zwingend.** SubOverlay unterstützt zwei Modi:
+   - **Medienserver-API-Modus** (**Emby, Jellyfin, Kodi, Plex, Silo, Stremio** und ihre 19 Drittanbieter-Clients): Durch die Anmeldung liest SubOverlay eingebettete Textspuren, IMDb-IDs und Staffel-/Episodendaten aus und ermöglicht sowohl eingebettete Spuren ohne Token-Verbrauch als auch KI-Übersetzung.
+   - **Andere Player (ohne Anmeldung)** (VLC, mpv, Next Player, Nuvio usw. oder jede gewählte App): Keine Server-Anmeldung nötig — SubOverlay sendet den Titel der aktiven Wiedergabe an **Cinemeta**, um zu prüfen, ob es sich um einen bekannten Film oder eine Serie handelt, und durchsucht **nur bei einem Treffer** Online-Untertiteldatenbanken (**OpenSubtitles, Subvault, Podnapisi, Xunlei** sowie ggf. **SubDL / SubSource**). Titel nicht erkannter lokaler oder privater Videos werden nicht an andere Untertitel-Websites gesendet. Enthält die Datei bereits die benötigten Untertitel, wird der Titel gar nicht gesendet. Ist eine KI-Übersetzung nötig, geht der Untertiteltext nur an die von dir gewählte KI.
 
 2. **Das Video hat bereits meine Haupt- und Zweituntertitel — wird online gesucht oder KI genutzt?**
-   **Nein (im Standardmodus „Automatisch“).** Die vorhandenen Textspuren werden direkt vom Server geladen, innerhalb von 400 ms synchronisiert und an deinen Positionen angezeigt — **keine Online-Suche, keine KI, 0 Tokens**.
-   *Ausnahme:* wenn du **Quellenpriorität** manuell auf **Online-Suche zuerst** stellst.
+   **Nein (im Standardmodus „Automatisch“).** SubOverlay lädt die vorhandenen Textspuren direkt vom Server, gleicht die Zweitspur innerhalb von 400 Millisekunden an und zeigt sie an den gewählten Positionen — **keine Online-Suche, keine KI-Aufrufe, null Tokens verbraucht**. (Bei Auswahl von Traditionellem Chinesisch wird Vereinfachtes Chinesisch lokal kostenlos umgewandelt.)
+   *Optionen für die Quellenpriorität:* **Online-Suche zuerst** sucht auch bei vorhandenen Spuren zuerst online; **KI-Übersetzung zuerst** bevorzugt die KI-Übersetzung, wenn eingebettete Textspuren vorhanden sind, und sucht dennoch online, falls keine Textspuren existieren.
 
 3. **Was passiert im Modus „Automatisch“, wenn Untertitel fehlen?**
-   - **Hauptuntertitel fehlt:** sucht zuerst bei **OpenSubtitles** und **Xunlei**. Bei aktivem Zweituntertitel + KI-Schlüssel muss das Ergebnis den **FFsubsync**-Abgleich bestehen (Konfidenz ≥ 0,65); sonst folgt **KI-Übersetzung** aus einer eingebetteten Textspur.
-   - **Hauptuntertitel vorhanden, Zweituntertitel fehlt:** nutzt die vorhandene Hauptspur und übersetzt den Zweituntertitel per **KI**.
-   - **Gar keine Textspuren vorhanden** (z. B. nur PGS-Bilduntertitel): sucht direkt online ohne KI-Aufruf.
-   - **7-Tage-Cache:** geladene und übersetzte Untertitel werden 7 Tage lokal gespeichert.
+   - **Hauptuntertitel fehlt:** Sucht zuerst in Online-Quellen — ohne Schlüssel: **OpenSubtitles**, **Subvault** (nur Serien), **Podnapisi** und **Xunlei**; optionaler kostenloser KEY: **SubDL** und **SubSource**. Sind Zweituntertitel und eine KI-Engine aktiv, müssen Online-Treffer den **FFsubsync**-Abgleich (Konfidenz ≥ 0,65) bestehen; andernfalls wird eine eingebettete Textspur per **KI übersetzt**.
+   - **Hauptuntertitel vorhanden, Zweituntertitel fehlt:** Nutzt die eingebettete Hauptspur und übersetzt den Zweituntertitel per **KI**.
+   - **Keine Textspuren vorhanden** (z. B. nur PGS-Bilduntertitel): Sucht direkt online. Ist der gefundene Online-Untertitel nicht in deiner gewählten Sprache und eine KI-Engine ist eingerichtet, übersetzt SubOverlay ihn per **KI** (verbraucht Tokens).
+   - **Konfigurierbarer lokaler Cache & Vorlauf-Übersetzung:** Geladene und übersetzte Untertitel werden lokal zwischengespeichert (Standard: **7 Tage, 100 MB**; einstellbar von **1 bis 90 Tagen oder nie löschen**, **50 MB bis 2 GB**, plus **Löschen mit einem Tipp**), sodass erneutes Ansehen keine Tokens kostet; beim Vorspulen wird sofort der Bereich rund um die aktuelle Position bevorzugt übersetzt.
+   - **Lieber ein anderer Untertitel?** Öffne während der Wiedergabe **Untertitelquelle › Aktuelles Video: Untertitel wählen / suchen**, um selbst einen auszuwählen oder online zu suchen.
 
-<p align="center"><img src="../screenshots/09_platforms.png" alt="Media platforms: Emby, Jellyfin, Kodi, Plex, Stremio" width="400"> <img src="../screenshots/07_subtitle_source.png" alt="Subtitle source priority and FFsubsync alignment" width="400"></p>
+<p align="center"><img src="../screenshots/09_platforms.png" alt="Media platforms: Emby, Jellyfin, Kodi, Plex, Silo, Stremio" width="400"> <img src="../screenshots/07_subtitle_source.png" alt="Subtitle source priority and FFsubsync alignment" width="400"></p>
 
-### 🤖 14 KI-Übersetzungs-APIs
+### 🤖 20 KI-Übersetzungs-Engines
 
-**ChatGPT · Claude · Cohere · DeepSeek · Doubao · Gemini · Grok · Groq · Kimi · Mistral · OpenRouter · Perplexity · Qwen · Zhipu GLM**
+Nutze deinen eigenen API-Schlüssel — oder verbinde dich ganz ohne API-Schlüssel mit einem lokalen **Ollama / OpenAI-kompatiblen** Server im Heimnetz:
 
-<p align="center"><img src="../screenshots/08_ai_engines.png" alt="14 AI translation engines with QR code key setup" width="640"></p>
+**Cerebras · ChatGPT · Claude · Cohere · DeepL · DeepSeek · Doubao · Gemini · Grok · Groq · Kimi · MiniMax · Mistral · NVIDIA NIM · Ollama / Custom · OpenRouter · Perplexity · Qwen · SiliconFlow · Zhipu GLM**
 
-### 🔒 Datenschutz & Sicherheit
+Am TV kannst du API-Schlüssel bequem per QR-Code vom Smartphone im selben WLAN einfügen; auf Smartphone und Tablet fügst du sie direkt in der App ein.
 
-- **Verschlüsselt auf dem TV:** Alle API-Schlüssel und Server-Tokens werden lokal mit **AndroidKeyStore AES-256-GCM** verschlüsselt.
-- **QR-Seiten nur im Heimnetz:** laufen nur kurzzeitig auf einem zufälligen Pfad im lokalen WLAN.
-- **Ultraleicht (~487 KB) & keine Drittbibliotheken:** ~487 KB APK in reinem Java für Android 9+ (Android TV / Google TV) & Fire OS 7+, Open Source, keine Werbung, keine Tracker.
+Antwortet deine KI nicht mehr, kann SubOverlay zu einer anderen von dir eingerichteten KI wechseln. Das ist standardmäßig aus: Aktiviere **Bei Ausfall automatisch zu anderer KI wechseln** unter **KI-API**. Der Untertiteltext wird dann auch an diese KI gesendet, was Kosten verursachen kann.
+
+<p align="center"><img src="../screenshots/08_ai_engines.png" alt="AI translation engines with QR code key setup" width="640"></p>
+
+### 🔒 Datenschutz & Sicherheit zuerst
+
+- **Verschlüsselte lokale Speicherung:** Alle KI-API-Schlüssel und Server-Tokens werden lokal per **AndroidKeyStore AES-256-GCM** verschlüsselt und niemals an Drittserver gesendet.
+- **Datenübertragung bei der Online-Suche:** Bei der Suche nach Online-Untertiteln wird der Videotitel (oder die IMDb-ID) an die oben genannten Untertitel-Websites gesendet; der Modus **Andere Player (ohne Anmeldung)** sendet den Titel zuvor an **Cinemeta** (Film-/Seriendatenbank von Stremio) und sucht nur bei einem Treffer weiter. **Konten, Passwörter und API KEYs werden niemals an diese Websites gesendet.**
+- **Lokale QR-Seiten:** Die Smartphone-Hilfsseite läuft nur im Heim-LAN unter einer zufälligen Einmal-URL und schließt sich sofort nach Verwendung.
+- **Ultraleicht (886 KB) & ohne Drittanbieter-Bibliotheken:** Reines Java-APK (886 KB), unterstützt **Android 9+ (Android TV / Google TV / Smartphone / Tablet)** & **Fire OS 7+**, Open Source, keine Werbung, keine Tracker.
+
+### 🌏 20 Sprachen
+
+Sowohl die App-Oberfläche als auch die Smartphone-QR-Seiten sind vollständig lokalisiert in:
+English, 繁體中文, 简体中文, Bahasa Indonesia, Čeština, Deutsch, Español, Français, Italiano, Nederlands, Polski, Português (Brasil), Tiếng Việt, Türkçe, Русский, Українська, हिन्दी, ไทย, 日本語 und 한국어.
 
 <p align="center"><img src="../screenshots/01_language.png" alt="20-language onboarding picker" width="400"> <img src="../screenshots/02_welcome.png" alt="First-launch welcome guide" width="400"></p>
 
-## 🔐 Ersteinrichtung (ohne Computer)
+## 🔐 Ersteinrichtung (ohne PC)
+
+SubOverlay benötigt 3 Berechtigungen für synchronisierte Untertitel (**Über anderen Apps einblenden**, **Benachrichtigungszugriff**, **Nutzungszugriff**) sowie optional **Unbekannte Apps installieren** für In-App-Updates über GitHub.
 
 <p align="center"><img src="../screenshots/04_permissions.png" alt="Permissions and no-computer ADB setup" width="640"></p>
 
-### Schritt 1: Entwickleroptionen aktivieren
-- **Fire TV:** Einstellungen › Mein Fire TV › Info — **7×** auf den Gerätenamen klicken.
-- **Google TV / Android TV:** Einstellungen › System › Info — **7×** OK auf **Android TV-Betriebssystem-Build**.
+### 📱 Android-Smartphone & Tablet (kein ADB nötig)
 
-### Schritt 2: Methode unter Berechtigungen & ADB wählen
-- **Direktverbindung (Fire TV / Android TV):** **ADB-Debugging** / **Netzwerk-Debugging** aktivieren, **Direktverbindung (Fire TV / Android TV)** wählen, einmalige lokale VPN-Anfrage mit **OK** bestätigen und **Immer zulassen** bei USB-Debugging anklicken.
-- **Kopplungscode-Verbindung (Google TV / Android 11+):** **Kabelloses Debugging** einschalten, **Kopplungscode-Verbindung (Google TV / Android 11+)** wählen, QR mit dem Handy scannen *(**Hilfe**-Taste auf der Handy-Seite verfügbar)* und 6-stelligen Code eingeben. Kein VPN nötig.
+Auf Smartphones und Tablets erteilst du alle Berechtigungen direkt in den Systemeinstellungen — ohne Entwickleroptionen oder ADB:
+1. Öffne **SubOverlay › Berechtigungen & ADB-Einrichtung** und tippe jede Berechtigung an, um **SubOverlay** im System zu aktivieren (**Über anderen Apps einblenden**, **Benachrichtigungszugriff**, **Nutzungszugriff** und optional **Unbekannte Apps installieren**).
+2. *(Android 13+ bei APK-Sideload)* Falls ein Schalter als *„Eingeschränkte Einstellung“* ausgegraut ist, öffne **Android-Einstellungen › Apps › SubOverlay › ⋮ (oben rechts) › Eingeschränkte Einstellungen zulassen** und aktiviere den Schalter danach.
+3. *Tipps:* Erlaube auf derselben Seite **Im Hintergrund ausführen (Akku-Optimierung ignorieren)**, damit das System SubOverlay bei langen Filmen nicht beendet, und passe Höhe/Größe für die Querformat-Wiedergabe an.
+
+<p align="center"><img src="../screenshots/11_phone_welcome.png" alt="First-launch guide on a phone" width="240"> <img src="../screenshots/11_phone_home.png" alt="SubOverlay home screen on a phone" width="240"></p>
+
+### 📺 Android TV / Google TV / Fire TV (ohne PC)
+
+#### Schritt 1: Entwickleroptionen aktivieren
+
+Drücke **Home** auf der Fernbedienung und öffne die TV-Einstellungen:
+- **Fire TV:** Einstellungen › Mein Fire TV *(oder Gerät & Software)* › Info — **7-mal** auf den Gerätenamen klicken.
+- **Google TV / Android TV:** Einstellungen › System › Info — **7-mal** OK auf **Android TV OS-Build** drücken.
+
+#### Schritt 2: Methode unter „Berechtigungen & ADB-Einrichtung“ wählen
+
+- **Direktverbindung (Fire TV / Android TV)**
+  1. Aktiviere in den Entwickleroptionen **ADB-Debugging** oder **Netzwerk-Debugging**.
+  2. Wähle in SubOverlay › **Berechtigungen & ADB-Einrichtung** den Punkt **Direktverbindung (Fire TV / Android TV)**.
+  3. Bestätige die **Verbindungsanfrage (VPN)** mit **OK** (wird einmalig lokal nur für diesen TV genutzt und sofort beendet).
+  4. Setze bei „**USB-Debugging zulassen?**“ das Häkchen bei **Immer zulassen** und drücke **OK**.
+
+- **Kopplungscode-Verbindung (Google TV / Android 11+)**
+  1. Aktiviere in den Entwickleroptionen **Kabelloses Debugging**.
+  2. Wähle in SubOverlay › **Berechtigungen & ADB-Einrichtung** den Punkt **Kopplungscode-Verbindung (Google TV / Android 11+)** und scanne den QR-Code mit dem Smartphone *(tippe auf **Hilfe** auf der Smartphone-Seite für eine Schritt-für-Schritt-Anleitung)*.
+  3. Öffne am TV **Kabelloses Debugging › Gerät über Kopplungscode koppeln** und gib den 6-stelligen Code am Smartphone ein. Kein VPN nötig.
+
+*Unsicher?* Öffne **Kabelloses Debugging**: Siehst du „**Gerät über Kopplungscode koppeln**“, wähle **Kopplungscode-Verbindung**; sonst **Direktverbindung**.
 
 ## Installation
 
-1. `SubOverlay.apk` auf der **Releases**-Seite dieses Repositorys herunterladen und auf dem TV installieren.
-2. **SubOverlay** öffnen, Sprache wählen, Berechtigungen erteilen und bei deiner Medienplattform anmelden.
+1. **APK installieren:** Lade `SubOverlay.apk` von der **Releases**-Seite dieses Repositories herunter (am TV per **Downloader** oder `adb install`; auf Smartphone/Tablet direkt antippen).
+   - **Am TV:** Öffne **Downloader** und gib den Code **8502416** ein.
+2. **SubOverlay öffnen**, Sprache wählen, Berechtigungen erteilen (auf Smartphone/Tablet direkt in den Einstellungen; am TV per **Direktverbindung** oder **Kopplungscode-Verbindung**), Medienplattform anmelden oder **Andere Player (ohne Anmeldung)** aktivieren und optional eine KI-Engine einrichten.
+3. **Video abspielen** in einem unterstützten Player — die schwebenden Untertitel erscheinen automatisch.
+
+Künftige Updates lassen sich direkt unter **Über › Updates** prüfen und installieren.
 
 <details>
-<summary><b>Berechtigungen per Computer erteilen (ADB)</b></summary>
+<summary><b>Automatische Einrichtung fehlgeschlagen? Berechtigungen per PC erteilen</b></summary>
 
 <br>
+
+Ersetze `192.168.1.50` durch die IP-Adresse deines TVs:
 
 ```bash
 adb connect 192.168.1.50:5555
@@ -86,27 +156,58 @@ adb -s 192.168.1.50:5555 shell appops set com.suboverlay SYSTEM_ALERT_WINDOW all
 adb -s 192.168.1.50:5555 shell cmd notification allow_listener com.suboverlay/com.suboverlay.CaptionService
 adb -s 192.168.1.50:5555 shell appops set com.suboverlay GET_USAGE_STATS allow
 adb -s 192.168.1.50:5555 shell appops set com.suboverlay REQUEST_INSTALL_PACKAGES allow
+adb -s 192.168.1.50:5555 shell cmd deviceidle whitelist +com.suboverlay
+```
+
+| Berechtigung | Zweck |
+|---|---|
+| `SYSTEM_ALERT_WINDOW` | Blendet schwebende Untertitel über dem Player ein |
+| Benachrichtigungszugriff (`CaptionService`) | Liest die aktive Medien-Wiedergabezeit für verzögerungsfreie Synchronisation (liest niemals Benachrichtigungen) |
+| `GET_USAGE_STATS` | Erkennt, wann dein Player im Vordergrund ist, und blendet Untertitel sonst automatisch aus |
+| `REQUEST_INSTALL_PACKAGES` | Optional — ermöglicht direkte GitHub-Updates unter **Über › Updates** |
+| `cmd deviceidle whitelist` | Optional — lässt SubOverlay im Hintergrund weiterlaufen (ohne Akku-Optimierung) |
+
+</details>
+
+<details>
+<summary><b>Selbst kompilieren</b></summary>
+
+<br>
+
+Benötigt **JDK 17+** und das **Android SDK** (compileSdk 35, minSdk 28):
+
+```powershell
+# kennethlo321/suboverlay klonen, dann:
+"sdk.dir=$($env:LOCALAPPDATA -replace '\\','/')/Android/Sdk" | Set-Content local.properties -Encoding ascii
+.\gradlew.bat testDebugUnitTest assembleRelease
 ```
 
 </details>
 
-## ☕ Unterstützen
+## ☕ SubOverlay unterstützen
+
+SubOverlay ist kostenlos, Open Source, werbe- und trackingfrei. Wenn es deine Filmabende verbessert, hilft ein Kaffee bei der Weiterentwicklung!
 
 <a href="https://buymeacoffee.com/kennethlo1w"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="50"></a>
 
-## Weitere Apps vom selben Autor
+## Weitere Apps desselben Autors
 
 <table>
 <tr>
 <td width="112"><a href="https://github.com/kennethlo321/glass-pro-launcher"><img src="../icons/glass-pro-launcher.png" alt="Glass Pro Launcher" width="88"></a></td>
-<td><a href="https://github.com/kennethlo321/glass-pro-launcher"><b>Glass Pro Launcher</b></a><br>Das Apple-TV-Gefühl auf deinem Android TV / Fire TV.</td>
+<td><a href="https://github.com/kennethlo321/glass-pro-launcher"><b>Glass Pro Launcher</b></a><br>Startbildschirm im Apple-TV-Milchglasstil für Android TV & Fire TV, werbefrei und ohne PC.</td>
 </tr>
 <tr>
 <td width="112"><a href="https://github.com/kennethlo321/bv-pro"><img src="../icons/bv-pro.png" alt="BV Pro" width="88"></a></td>
-<td><a href="https://github.com/kennethlo321/bv-pro"><b>BV Pro</b></a> ist ein bilibili-Client für Android TV vom selben Entwickler, im selben Glasdesign, mit stabilerer Wiedergabe und täglicher Update-Prüfung.</td>
+<td><a href="https://github.com/kennethlo321/bv-pro"><b>BV Pro</b></a><br>Bilibili-Client für Android TV im selben klaren Glasdesign.</td>
 </tr>
 </table>
 
-## Credits & Lizenzen
+## Danksagung & Lizenzen
 
-- **[Stickman](https://github.com/MohamedNofal/stickman)** von [MohamedNofal](https://github.com/MohamedNofal), MIT ([Lizenz](../../app/src/main/java/com/suboverlay/adb/LICENSE-stickman.txt)).
+- **[Stickman](https://github.com/MohamedNofal/stickman)** von [MohamedNofal](https://github.com/MohamedNofal), MIT ([Lizenz](../../app/src/main/java/com/suboverlay/adb/LICENSE-stickman.txt)): lokaler ADB-Client, Userspace-TCP-Stack und Loopback-VPN-Technik für die PC-freie Einrichtung.
+
+<div align="center">
+<br>
+<sub>Nicht verbunden mit Emby, Jellyfin, Kodi, Plex, Silo, Stremio, Amazon oder Google. Alle Marken gehören ihren jeweiligen Eigentümern.</sub>
+</div>

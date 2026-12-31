@@ -294,48 +294,9 @@ public class AdbPairClient {
         return line.getBytes(StandardCharsets.US_ASCII);
     }
 
-    /** AOSP libcrypto_utils android_pubkey_encode：modulus_size_words(LE) + n0inv(LE) + modulus(256B LE) + rr(256B LE) + exponent(LE)。 */
-    static byte[] androidPubkeyBytes(java.math.BigInteger n, java.math.BigInteger e) throws Exception {
-        final int MOD = 256; // 2048/8
-        ByteArrayOutputStream b = new ByteArrayOutputStream(4 + 4 + MOD + MOD + 4);
-        // 1) modulus_size_words = 64（2048 bit / 32）
-        writeLeU32(b, 64);
-        // 2) n0inv = (2^32 - (N mod 2^32)^-1 mod 2^32) mod 2^32（N 为奇数，与 2^32 互质）
-        long n0 = n.mod(java.math.BigInteger.ONE.shiftLeft(32)).longValue() & 0xFFFFFFFFL;
-        long inv = java.math.BigInteger.valueOf(n0).modInverse(java.math.BigInteger.ONE.shiftLeft(32)).longValue() & 0xFFFFFFFFL;
-        writeLeU32(b, (0x100000000L - inv) & 0xFFFFFFFFL);
-        // 3) modulus：256 字节小端
-        writeLePadded(b, stripLeadingZero(n.toByteArray()), MOD);
-        // 4) rr = 2^4096 mod N：256 字节小端（AOSP decode 忽略该字段，仍按真实值填充）
-        writeLePadded(b, stripLeadingZero(java.math.BigInteger.ONE.shiftLeft(4096).mod(n).toByteArray()), MOD);
-        // 5) exponent（RSA_F4 = 65537）
-        writeLeU32(b, e.longValue() & 0xFFFFFFFFL);
-        return b.toByteArray();
-    }
-
-    /** 以 size 字节小端写入（大端数组反转 + 高位补零）。 */
-    private static void writeLePadded(ByteArrayOutputStream b, byte[] bigEndian, int size) {
-        for (int i = 0; i < size; i++) {
-            int src = bigEndian.length - 1 - i;
-            b.write(src >= 0 ? (bigEndian[src] & 0xff) : 0);
-        }
-    }
-
-    private static void writeLeU32(ByteArrayOutputStream b, long v) {
-        b.write((int) (v & 0xff));
-        b.write((int) ((v >> 8) & 0xff));
-        b.write((int) ((v >> 16) & 0xff));
-        b.write((int) ((v >> 24) & 0xff));
-    }
-
-
-    private static byte[] stripLeadingZero(byte[] in) {
-        int off = 0;
-        while (off < in.length - 1 && in[off] == 0) off++;
-        if (off == 0) return in;
-        byte[] out = new byte[in.length - off];
-        System.arraycopy(in, off, out, 0, out.length);
-        return out;
+    /** Delegates to shared AdbKey.encodePublicKeyBytes so ADB public key encoding exists in one place. */
+    static byte[] androidPubkeyBytes(java.math.BigInteger n, java.math.BigInteger e) {
+        return AdbKey.encodePublicKeyBytes(n, e);
     }
 
 }

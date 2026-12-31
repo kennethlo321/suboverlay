@@ -46,12 +46,12 @@ final class Plex implements MediaClient {
     /** Verifies host + X-Plex-Token and returns the server's friendly name. */
     String verify(String typedHost, String plexToken) throws IOException, JSONException {
         String t = typedHost == null ? "" : typedHost.trim().replaceAll("/+$", "");
-        if (t.isEmpty()) throw new Emby.Failure(0, "Enter Plex server address.");
-        if (plexToken == null || plexToken.trim().isEmpty()) throw new Emby.Failure(401, "Enter X-Plex-Token.");
+        if (t.isEmpty()) throw new Emby.Failure(0, Emby.Failure.Reason.EMPTY_HOST, "Plex", "Enter Plex server address.");
+        if (plexToken == null || plexToken.trim().isEmpty()) throw new Emby.Failure(401, Emby.Failure.Reason.MISSING_CREDENTIALS, "Plex", "Enter X-Plex-Token.");
         token = plexToken.trim();
         List<String> roots = new ArrayList<>();
         if (t.matches("(?i)https?://.*")) roots.add(t);
-        else { roots.add("http://" + t); roots.add("https://" + t); }
+        else { roots.add("https://" + t); roots.add("http://" + t); }
         IOException last = null;
         for (String root : roots) {
             try {
@@ -62,7 +62,7 @@ final class Plex implements MediaClient {
                 last = e;
             }
         }
-        throw last != null ? last : new Emby.Failure(0, "Plex server not found.");
+        throw last != null ? last : new Emby.Failure(0, Emby.Failure.Reason.SERVER_NOT_FOUND, "Plex", "Plex server not found.");
     }
 
     static final class Pin {
@@ -73,7 +73,7 @@ final class Plex implements MediaClient {
 
     /** Official Plex PIN auth: returns a 4-char code for https://plex.tv/link. */
     Pin requestPin() throws IOException, JSONException {
-        HttpURLConnection c = (HttpURLConnection) new URL("https://plex.tv/api/v2/pins?strong=true").openConnection();
+        HttpURLConnection c = (HttpURLConnection) new URL("https://plex.tv/api/v2/pins").openConnection();
         try {
             c.setInstanceFollowRedirects(false);
             c.setRequestMethod("POST");
@@ -85,7 +85,7 @@ final class Plex implements MediaClient {
             c.setRequestProperty("X-Plex-Product", "SubOverlay");
             c.setFixedLengthStreamingMode(0);
             int code = c.getResponseCode();
-            if (code < 200 || code >= 300) throw new Emby.Failure(code, "Plex PIN HTTP " + code);
+            if (code < 200 || code >= 300) throw new Emby.Failure(code, Emby.Failure.Reason.HTTP_ERROR, "Plex", "Plex PIN HTTP " + code);
             JSONObject o = new JSONObject(read(c.getInputStream()));
             return new Pin(o.getLong("id"), o.getString("code"));
         } finally {
@@ -113,7 +113,7 @@ final class Plex implements MediaClient {
         }
     }
 
-    /** Discovers the user's primary Plex Media Server URL after PIN sign-in. */
+    /** Discovers the user's primary reachable Plex Media Server URL after PIN sign-in (owned first, local -> remote -> relay). */
     String discoverServer(String authToken) throws IOException, JSONException {
         token = authToken;
         HttpURLConnection c = (HttpURLConnection) new URL("https://plex.tv/api/v2/resources?includeHttps=1&includeRelay=1").openConnection();
@@ -125,27 +125,82 @@ final class Plex implements MediaClient {
             c.setRequestProperty("X-Plex-Token", authToken);
             c.setRequestProperty("X-Plex-Client-Identifier", clientId);
             c.setRequestProperty("X-Plex-Product", "SubOverlay");
-            if (c.getResponseCode() != 200) return "";
-            JSONArray resources = new JSONArray(read(c.getInputStream()));
-            String fallback = "";
-            for (int i = 0; i < resources.length(); i++) {
-                JSONObject r = resources.optJSONObject(i);
-                if (r == null || !r.optString("provides").contains("server")) continue;
-                JSONArray conns = r.optJSONArray("connections");
-                for (int k = 0; conns != null && k < conns.length(); k++) {
-                    JSONObject conn = conns.optJSONObject(k);
-                    if (conn == null) continue;
-                    String uri = conn.optString("uri");
-                    if (uri.isEmpty()) continue;
-                    if (conn.optBoolean("local")) { base = uri; return uri; }
-                    if (fallback.isEmpty()) fallback = uri;
-                }
+            int code = c.getResponseCode();
+            if (code != 200) {
+                throw new Emby.Failure(code, Emby.Failure.Reason.HTTP_ERROR, "Plex", "Plex resources HTTP " + code);
             }
-            base = fallback;
-            return fallback;
+            JSONArray resources = new JSONArray(read(c.getInputStream()));
+            return selectReachableServer(resources, authToken);
         } finally {
             c.disconnect();
         }
+    }
+
+    /** Selects the best reachable server from Plex /resources JSON; updates base & per-server accessToken. */
+    String selectReachableServer(JSONArray resources, String fallbackToken) throws IOException {
+        List<JSONObject> servers = new ArrayList<>();
+        for (int i = 0; resources != null && i < resources.length(); i++) {
+            JSONObject r = resources.optJSONObject(i);
+            if (r != null && r.optString("provides").contains("server")) {
+                servers.add(r);
+            }
+        }
+        // Prefer owned servers before shared servers
+        servers.sort((a, b) -> Boolean.compare(b.optBoolean("owned", false), a.optBoolean("owned", false)));
+
+        for (JSONObject srv : servers) {
+            String srvToken = srv.optString("accessToken", "").trim();
+            if (srvToken.isEmpty()) srvToken = fallbackToken;
+            JSONArray conns = srv.optJSONArray("connections");
+            if (conns == null || conns.length() == 0) continue;
+            List<JSONObject> ordered = new ArrayList<>();
+            for (int k = 0; k < conns.length(); k++) {
+                JSONObject conn = conns.optJSONObject(k);
+                if (conn != null && !conn.optString("uri", "").isEmpty()) ordered.add(conn);
+            }
+            // Test order: local (0) -> remote (1) -> relay (2)
+            ordered.sort((a, b) -> Integer.compare(connectionPriority(a), connectionPriority(b)));
+            for (JSONObject conn : ordered) {
+                String uri = conn.optString("uri", "").trim();
+                if (uri.isEmpty()) continue;
+                if (probeServerConnection(uri, srvToken)) {
+                    this.base = uri;
+                    this.token = srvToken;
+                    return uri;
+                }
+            }
+        }
+        throw new Emby.Failure(0, Emby.Failure.Reason.SERVER_NOT_FOUND, "Plex", "No reachable Plex server found.");
+    }
+
+    private static int connectionPriority(JSONObject conn) {
+        if (conn.optBoolean("relay", false)) return 2;
+        return conn.optBoolean("local", false) ? 0 : 1;
+    }
+
+    boolean probeServerConnection(String uri, String serverToken) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(uri + "/").openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(4000);
+            c.setReadTimeout(4000);
+            c.setRequestProperty("Accept", "application/json");
+            if (serverToken != null && !serverToken.isEmpty()) c.setRequestProperty("X-Plex-Token", serverToken);
+            c.setRequestProperty("X-Plex-Client-Identifier", clientId);
+            c.setRequestProperty("X-Plex-Product", "SubOverlay");
+            c.setRequestProperty("Connection", "close");
+            int code = c.getResponseCode();
+            return code >= 200 && code < 300;
+        } catch (IOException ignored) {
+            return false;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    String resolvedToken() {
+        return token;
     }
 
     @Override public Emby.Playing playing(String shown, long duration, boolean lastTry) throws IOException, JSONException {
@@ -234,8 +289,9 @@ final class Plex implements MediaClient {
     }
 
     @Override public String download(String itemId, Emby.Subtitle t) throws IOException {
-        if (t.sourceId == null || !t.sourceId.startsWith("/")) throw new Emby.Failure(404, "Subtitle stream not downloadable.");
-        return get(t.sourceId);
+        if (t.sourceId == null || !t.sourceId.startsWith("/")) throw new Emby.Failure(404, Emby.Failure.Reason.UNSUPPORTED, "Plex", "Subtitle stream not downloadable.");
+        byte[] raw = getBytes(t.sourceId);
+        return SubtitleEncoding.decode(raw, raw.length, t.language);
     }
 
     private static String extractImdb(JSONObject item) {
@@ -256,6 +312,10 @@ final class Plex implements MediaClient {
     }
 
     private String get(String path) throws IOException {
+        return new String(getBytes(path), StandardCharsets.UTF_8);
+    }
+
+    private byte[] getBytes(String path) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(base + path).openConnection();
         try {
             c.setInstanceFollowRedirects(false);
@@ -267,22 +327,27 @@ final class Plex implements MediaClient {
             c.setRequestProperty("X-Plex-Product", "SubOverlay");
             c.setRequestProperty("Connection", "close");
             int code = c.getResponseCode();
-            if (code < 200 || code >= 300) throw new Emby.Failure(code, "Plex HTTP " + code);
-            return read(c.getInputStream());
+            if (code == 401) throw new Emby.Failure(code, Emby.Failure.Reason.BAD_CREDENTIALS, "Plex", "Invalid credentials.");
+            if (code < 200 || code >= 300) throw new Emby.Failure(code, Emby.Failure.Reason.HTTP_ERROR, "Plex", "Plex HTTP " + code);
+            return readBytes(c.getInputStream());
         } finally {
             c.disconnect();
         }
     }
 
     private static String read(InputStream in) throws IOException {
+        return new String(readBytes(in), StandardCharsets.UTF_8);
+    }
+
+    private static byte[] readBytes(InputStream in) throws IOException {
         try (InputStream i = in) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] b = new byte[16384];
             for (int n; (n = i.read(b)) > 0; ) {
                 out.write(b, 0, n);
-                if (out.size() > MAX) throw new Emby.Failure(0, "File too large");
+                if (out.size() > MAX) throw new Emby.Failure(0, Emby.Failure.Reason.FILE_TOO_LARGE, "Plex", "File too large");
             }
-            return out.toString(StandardCharsets.UTF_8.name());
+            return out.toByteArray();
         }
     }
 }

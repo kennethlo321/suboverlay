@@ -1,84 +1,154 @@
 <div align="center">
 
-<img src="../banner.webp" alt="Banner SubOverlay" width="360">
+<img src="../banner.webp" alt="Biểu ngữ SubOverlay" width="360">
 
 # SubOverlay
 
-### Phụ đề nổi song ngữ không độ trễ cho Android TV & Fire TV.
+### Phụ đề nổi song ngữ không độ trễ cho Android TV, Fire TV, điện thoại & máy tính bảng Android.
 
-Phụ đề 2 ngôn ngữ, tìm kiếm trực tuyến với đồng bộ FFsubsync và 14 công cụ dịch AI — cho Emby, Jellyfin, Kodi, Plex và Stremio.
+Phụ đề song ngữ, tìm trực tuyến kèm căn chỉnh FFsubsync và 20 bộ máy dịch AI — trên 41 trình phát được hỗ trợ (Emby, Jellyfin, Kodi, Plex, Silo, Stremio, 19 ứng dụng bên thứ ba và 16 trình phát cục bộ không cần đăng nhập).
 Miễn phí, mã nguồn mở, không quảng cáo, không cần máy tính.
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · **Tiếng Việt** · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`~487 KB` · `Android 9+ (TV / Google TV)` · `Fire OS 7+` · `Không cần Root` · `Không cần máy tính` · `20 ngôn ngữ`
+`886 KB` · `Android 9+ (TV / Google TV / Điện thoại / Máy tính bảng)` · `Fire OS 7+` · `Không Root` · `Không cần PC` · `20 Ngôn ngữ`
 
 </div>
 
+<p align="center"><img src="../screenshots/00_live.jpg" alt="English and Traditional Chinese subtitles together over a video" width="720"></p>
+
+## Cách hoạt động
+
+Ở chế độ mặc định **Tự động**, SubOverlay tìm phụ đề theo thứ tự sau:
+
+1. **Phụ đề có sẵn trong video.** Nếu đã có ngôn ngữ bạn cần, SubOverlay hiển thị ngay, không tìm trên mạng và không dùng AI.
+2. **Tìm trực tuyến.** Nếu thiếu ngôn ngữ bạn cần, SubOverlay sẽ tìm trên các trang phụ đề.
+3. **Dịch bằng AI.** Nếu trên mạng không có phụ đề phù hợp, AI bạn đã thiết lập sẽ dịch phụ đề có sẵn trong video.
+
+- **Khớp với video:** phụ đề nằm trên một lớp riêng phía trên trình phát và bám theo vị trí phát, nên vẫn khớp khi bạn tạm dừng hoặc tua. Video của bạn không hề bị thay đổi.
+- **Thời gian:** phụ đề trực tuyến được so với phụ đề trong video rồi điều chỉnh cho khớp.
+- **Dịch bằng AI:** bắt đầu từ câu đang hiện trên màn hình rồi dịch tiếp về sau. Câu đã dịch được lưu trên thiết bị, nên xem lại sẽ không phải dùng AI lần nữa.
+- **Ngôn ngữ thứ hai:** nếu video không có, AI sẽ dịch trực tiếp.
+
 ## Vì sao chọn SubOverlay
 
-### 🎬 Phụ đề nổi song ngữ không độ trễ
+### 🎬 Phụ đề nổi song ngữ không độ trễ (41 trình phát được hỗ trợ)
 
-Bám sát đồng hồ phát trực tiếp trên **Emby, Jellyfin, Kodi, Plex và Stremio**.
+Bám sát đồng hồ phát thời gian thực trên **Android TV, Fire TV, điện thoại và máy tính bảng Android**:
 
-- **Phụ đề chính & phụ** hỗ trợ 20 ngôn ngữ — hiển thị gộp hoặc tách riêng trên/dưới.
-- **6 mức chiều cao**, **4 cỡ chữ** và chỉnh **độ lệch thời gian** tức thì bằng điều khiển.
-- **Không lãng phí tài nguyên:** tắt **Phụ đề nổi** sẽ dừng hoàn toàn mọi tiến trình nền.
+- **6 nền tảng máy chủ chính thức:** Emby, Jellyfin, Kodi, Plex, Silo, Stremio.
+- **19 ứng dụng máy khách bên thứ ba:** Streamyfin, Plezy, Findroid, Wholphin, Fladder, Moonfin, DUNE, Litefin, AFinity, Navigator, OpalPlayer, VoidTV, JellyCine, Swiftly, Jellybeam, JellyPlay, Zerk-Play, Serenity, Maven's Kodi.
+- **16 trình phát khác (không cần đăng nhập) + chọn ứng dụng tự do:** Nuvio, Next Player, VLC, mpv, Just Player, mpvKt, Kazumi, AnymeX, Dartotsu, mpvEx, mpvRx, REX-Player, Shiru, Only Player, LocalViewer, mpvium — cộng thêm **+ Chọn ứng dụng đã cài khác** cho mọi trình phát trên máy.
+- **Phụ đề chính & phụ** với 20 ngôn ngữ, hiển thị gộp hoặc tách riêng (trên & dưới), **6 mức chiều cao**, **cỡ chữ từ 50% đến 200%**, **12 màu** và chỉnh **độ lệch thời gian** tức thì.
+- **Phụ đề từ tệp của bạn:** đọc phụ đề văn bản bên trong tệp **MKV, WebM, MP4, M4V, MOV** và các tệp **SRT, ASS, SSA, VTT** nằm cạnh video, trên thiết bị hoặc ổ USB. Dùng được với các trình phát không đăng nhập và mặc định tắt: bật trong **Nền tảng › Trình phát khác** và cho phép truy cập tệp.
+- **Phụ đề Hình trong hình (PiP) trên điện thoại và máy tính bảng:** phụ đề nổi vẫn hiển thị đồng bộ khi trình phát thu nhỏ sang cửa sổ PiP.
+- **Không tốn tài nguyên thừa:** tắt **Phụ đề nổi** là toàn bộ dịch vụ nền dừng hoàn toàn.
 
-<p align="center"><img src="../screenshots/03_home.png" alt="SubOverlay home screen" width="400"> <img src="../screenshots/05_main_subtitle.png" alt="Main subtitle settings and live preview" width="400"></p>
+<p align="center"><img src="../screenshots/03_home.png" alt="SubOverlay home screen" width="400"> <img src="../screenshots/10_other_players.png" alt="Other players that need no sign-in: Nuvio, Next Player, VLC, mpv and more" width="400"></p>
 
-### 🧠 Nguyên lý hoạt động (Đăng nhập nền tảng, Tìm trực tuyến & AI Token)
+<p align="center"><img src="../screenshots/05_main_subtitle.png" alt="Main subtitle settings and live preview" width="400"> <img src="../screenshots/06_secondary_subtitle.png" alt="Secondary subtitle settings with both languages in the preview" width="400"></p>
 
-1. **Không đăng nhập nền tảng có hiện phụ đề không?**
-   **Không.** Phiên phát của Android chỉ cung cấp tên phim và thời lượng — không có danh sách phụ đề nhúng, IMDb ID hay số tập. Đăng nhập **Emby, Jellyfin, Kodi, Plex hoặc Stremio** giúp ứng dụng đọc phụ đề nhúng và dữ liệu phim chính xác. Trình phát chưa đăng nhập sẽ bị bỏ qua.
+### 🧠 Cơ chế hoạt động (Đăng nhập vs. Không đăng nhập, Tìm trực tuyến & Token AI)
 
-2. **Phim đã có sẵn phụ đề chính & phụ tôi muốn — có tìm online hay gọi AI không?**
-   **Không (ở chế độ Tự động mặc định).** Ứng dụng tải thẳng phụ đề văn bản từ máy chủ, khớp phụ đề phụ trong 400 ms và hiển thị — **không tìm online, không dùng AI, 0 token**.
-   *Ngoại lệ:* nếu bạn tự chuyển **Ưu tiên nguồn** sang **Ưu tiên tìm trực tuyến**.
+Mọi thứ được thiết kế minh bạch để không lãng phí token AI:
 
-3. **Ở chế độ Tự động, khi thiếu phụ đề thì sao?**
-   - **Thiếu phụ đề chính:** tìm trước trên **OpenSubtitles** và **Xunlei**. Nếu bật cả phụ đề phụ + khóa AI, kết quả online phải đạt đồng bộ **FFsubsync** (độ tin cậy ≥ 0,65); nếu không tìm thấy hoặc lệch nhịp, tự động chuyển sang **dịch AI** từ phụ đề văn bản có sẵn.
-   - **Có chính, thiếu phụ:** dùng phụ đề chính sẵn có và dịch phụ đề phụ bằng **AI**.
-   - **Không có phụ đề văn bản nào** (vd. chỉ có PGS hình ảnh): tìm trực tuyến thẳng, không gọi AI.
-   - **Bộ nhớ đệm 7 ngày:** phụ đề tải về và dịch AI được lưu trên TV 7 ngày, xem lại không tốn thêm token.
+1. **Tôi có bắt buộc phải đăng nhập máy chủ media không?**
+   **Không bắt buộc.** SubOverlay có hai chế độ:
+   - **Chế độ API Máy chủ Media** (**Emby, Jellyfin, Kodi, Plex, Silo, Stremio** và 19 ứng dụng bên thứ ba): đăng nhập giúp đọc phụ đề văn bản nhúng, IMDb ID và mùa/tập chính xác, hỗ trợ cả phụ đề nhúng miễn phí token lẫn dịch AI.
+   - **Chế độ Trình phát khác (không đăng nhập)** (VLC, mpv, Next Player, Nuvio, v.v. hoặc bất kỳ ứng dụng nào bạn chọn): không cần đăng nhập máy chủ — SubOverlay gửi tên video đang phát tới **Cinemeta** để kiểm tra xem có phải phim hay phim bộ đã biết không, và **chỉ khi khớp** mới tìm trên các kho phụ đề trực tuyến (**OpenSubtitles, Subvault, Podnapisi, Xunlei**, cùng **SubDL / SubSource** nếu đã thiết lập). Tên video cá nhân hoặc video cục bộ không khớp sẽ không được gửi tới các trang phụ đề khác. Nếu tệp đã có phụ đề bạn cần, tên video hoàn toàn không được gửi đi. Khi cần dịch AI, nội dung phụ đề chỉ được gửi tới công cụ AI bạn chọn.
 
-<p align="center"><img src="../screenshots/09_platforms.png" alt="Media platforms: Emby, Jellyfin, Kodi, Plex, Stremio" width="400"> <img src="../screenshots/07_subtitle_source.png" alt="Subtitle source priority and FFsubsync alignment" width="400"></p>
+2. **Video đã có sẵn phụ đề chính & phụ tôi muốn — ứng dụng có tìm mạng hay gọi AI không?**
+   **Không (ở chế độ Tự động mặc định).** SubOverlay tải trực tiếp phụ đề văn bản từ máy chủ, căn chỉnh phụ đề phụ trong 400 mili giây và hiển thị — **không tìm trực tuyến, không gọi AI, 0 token tiêu tốn**.
+   *Tùy chọn ưu tiên nguồn:* **Ưu tiên tìm trực tuyến** tìm trực tuyến trước ngay cả khi có sẵn phụ đề nhúng; **Ưu tiên dịch AI** ưu tiên dịch AI khi có phụ đề văn bản nhúng, và vẫn tự động tìm phụ đề trực tuyến nếu không có.
 
-### 🤖 14 công cụ dịch AI
+3. **Ở chế độ Tự động, điều gì xảy ra khi thiếu phụ đề?**
+   - **Thiếu phụ đề chính:** tìm ở các nguồn trực tuyến trước — không cần KEY: **OpenSubtitles**, **Subvault** (chỉ phim bộ), **Podnapisi** và **Xunlei**; KEY miễn phí tùy chọn: **SubDL** và **SubSource**. Nếu cả phụ đề phụ và bộ máy AI đều bật, kết quả trực tuyến phải vượt qua căn chỉnh **FFsubsync** (độ tin cậy ≥ 0,65); nếu không khớp sẽ chuyển sang **dịch AI** từ phụ đề văn bản nhúng.
+   - **Có chính, thiếu phụ:** dùng phụ đề chính nhúng và dịch phụ đề phụ bằng **AI**.
+   - **Không có phụ đề văn bản nhúng nào** (ví dụ chỉ có phụ đề ảnh PGS): tìm trực tuyến trực tiếp. Nếu phụ đề trực tuyến tìm được không đúng ngôn ngữ bạn chọn và đã thiết lập bộ máy AI, SubOverlay sẽ dịch bằng **AI** (và tiêu tốn token).
+   - **Bộ nhớ đệm cục bộ tùy chỉnh & dịch ưu tiên khi tua:** phụ đề tải về và đã dịch được lưu cục bộ (mặc định **7 ngày, 100 MB**; tùy chọn **1 đến 90 ngày hoặc không bao giờ xóa**, dung lượng **50 MB đến 2 GB**, hỗ trợ **xóa một chạm**) để xem lại không tốn token lần hai; khi tua tới, ứng dụng ưu tiên dịch ngay các câu quanh vị trí hiện tại.
+   - **Muốn phụ đề khác?** Khi đang phát video, mở **Nguồn phụ đề › Video hiện tại: chọn / tìm phụ đề** để tự chọn hoặc tìm trên mạng.
 
-**ChatGPT · Claude · Cohere · DeepSeek · Doubao · Gemini · Grok · Groq · Kimi · Mistral · OpenRouter · Perplexity · Qwen · Zhipu GLM**
+<p align="center"><img src="../screenshots/09_platforms.png" alt="Media platforms: Emby, Jellyfin, Kodi, Plex, Silo, Stremio" width="400"> <img src="../screenshots/07_subtitle_source.png" alt="Subtitle source priority and FFsubsync alignment" width="400"></p>
 
-<p align="center"><img src="../screenshots/08_ai_engines.png" alt="14 AI translation engines with QR code key setup" width="640"></p>
+### 🤖 20 Công cụ dịch AI
 
-### 🔒 Riêng tư & Bảo mật
+Dùng khóa API của riêng bạn — hoặc kết nối máy chủ nội bộ **Ollama / tương thích OpenAI** trong mạng LAN gia đình mà không cần khóa API:
 
-- **Mã hóa trên TV:** mọi khóa API và token được mã hóa cục bộ bằng **AndroidKeyStore AES-256-GCM**.
-- **Trang QR chỉ trong mạng LAN:** chỉ mở tạm trên đường dẫn ngẫu nhiên thuộc Wi-Fi gia đình.
-- **Siêu nhẹ (~487 KB) & không thư viện bên thứ ba:** APK Java thuần chỉ ~487 KB cho Android 9+ (Android TV / Google TV) & Fire OS 7+, mã nguồn mở, không quảng cáo hay theo dõi.
+**Cerebras · ChatGPT · Claude · Cohere · DeepL · DeepSeek · Doubao · Gemini · Grok · Groq · Kimi · MiniMax · Mistral · NVIDIA NIM · Ollama / Custom · OpenRouter · Perplexity · Qwen · SiliconFlow · Zhipu GLM**
+
+Trên TV, quét mã QR bằng điện thoại cùng Wi-Fi để dán khóa API nhanh chóng; trên điện thoại và máy tính bảng, dán trực tiếp trong ứng dụng.
+
+Nếu AI không phản hồi, SubOverlay có thể chuyển sang AI khác mà bạn đã thiết lập. Tính năng này mặc định tắt: hãy bật **Tự động chuyển AI khác khi không khả dụng** trong **AI API**. Khi đó nội dung phụ đề cũng được gửi đến AI này và có thể phát sinh chi phí.
+
+<p align="center"><img src="../screenshots/08_ai_engines.png" alt="AI translation engines with QR code key setup" width="640"></p>
+
+### 🔒 Ưu tiên quyền riêng tư & bảo mật
+
+- **Lưu trữ mã hóa trên thiết bị:** toàn bộ khóa API và mã đăng nhập máy chủ được mã hóa cục bộ bằng **AndroidKeyStore AES-256-GCM**, không gửi tới máy chủ bên thứ ba.
+- **Dữ liệu gửi khi tìm phụ đề trực tuyến:** khi tìm phụ đề trực tuyến, tên phim (hoặc IMDb ID) sẽ được gửi đến các trang phụ đề nêu trên; chế độ **Trình phát khác (không đăng nhập)** cũng gửi tên phim đến **Cinemeta** (cơ sở dữ liệu phim/series của Stremio) trước và chỉ tìm trên các trang phụ đề khi khớp. **Tài khoản, mật khẩu và API KEY của bạn không bao giờ được gửi tới các trang này.**
+- **Trang QR chỉ trong mạng nội bộ:** trang hỗ trợ điện thoại chỉ chạy trên mạng LAN tại đường dẫn ngẫu nhiên dùng một lần rồi đóng ngay.
+- **Siêu nhẹ (886 KB) & không thư viện bên thứ ba:** APK viết thuần Java (886 KB), hỗ trợ **Android 9+ (Android TV / Google TV / Điện thoại / Máy tính bảng)** & **Fire OS 7+**, mã nguồn mở, không quảng cáo, không theo dõi.
+
+### 🌏 20 Ngôn ngữ
+
+Cả giao diện ứng dụng và trang QR điện thoại đều hỗ trợ đầy đủ 20 ngôn ngữ:
+English, 繁體中文, 简体中文, Bahasa Indonesia, Čeština, Deutsch, Español, Français, Italiano, Nederlands, Polski, Português (Brasil), Tiếng Việt, Türkçe, Русский, Українська, हिन्दी, ไทย, 日本語 và 한국어.
 
 <p align="center"><img src="../screenshots/01_language.png" alt="20-language onboarding picker" width="400"> <img src="../screenshots/02_welcome.png" alt="First-launch welcome guide" width="400"></p>
 
-## 🔐 Thiết lập lần đầu (không cần máy tính)
+## 🔐 Cài đặt lần đầu (Không cần máy tính)
+
+SubOverlay cần 3 quyền để hiển thị phụ đề đồng bộ (**Hiển thị trên ứng dụng khác**, **Quyền truy cập thông báo**, **Quyền truy cập dữ liệu sử dụng**), cùng quyền tùy chọn **Cài đặt ứng dụng không xác định** để cập nhật GitHub ngay trong ứng dụng.
 
 <p align="center"><img src="../screenshots/04_permissions.png" alt="Permissions and no-computer ADB setup" width="640"></p>
 
-### Bước 1: Bật Tùy chọn cho nhà phát triển
-- **Fire TV:** Cài đặt › My Fire TV › Giới thiệu — nhấn **7 lần** vào tên thiết bị.
-- **Google TV / Android TV:** Cài đặt › Hệ thống › Giới thiệu — nhấn OK **7 lần** vào **Bản dựng HĐH Android TV**.
+### 📱 Điện thoại & Máy tính bảng Android (Không cần ADB)
 
-### Bước 2: Chọn cách trong Quyền & ADB
-- **Kết nối trực tiếp (Fire TV / Android TV):** bật **Gỡ lỗi ADB** / **Gỡ lỗi mạng**, chọn **Kết nối trực tiếp (Fire TV / Android TV)**, chấp nhận VPN cục bộ dùng một lần và tích **Luôn cho phép** gỡ lỗi USB.
-- **Mã ghép nối (Google TV / Android 11+):** bật **Gỡ lỗi không dây**, chọn **Mã ghép nối (Google TV / Android 11+)**, quét QR bằng điện thoại *(có sẵn nút **Trợ giúp**)* và nhập mã 6 chữ số. Không cần VPN.
+Trên điện thoại và máy tính bảng, bạn cấp trực tiếp toàn bộ quyền trong Cài đặt hệ thống — không cần Tùy chọn nhà phát triển hay ADB:
+1. Mở **SubOverlay › Quyền & Cài đặt ADB** và chạm từng mục để bật **SubOverlay** (**Hiển thị trên ứng dụng khác**, **Quyền truy cập thông báo**, **Quyền truy cập dữ liệu sử dụng**, và tùy chọn **Cài đặt ứng dụng không xác định**).
+2. *(Android 13+ khi cài APK thủ công)* Nếu nút bật bị mờ kèm thông báo *"Cài đặt bị hạn chế"*, vào **Cài đặt Android › Ứng dụng › SubOverlay › ⋮ (góc trên phải) › Cho phép cài đặt bị hạn chế**, rồi quay lại bật.
+3. *Mẹo:* ở cùng trang này, hãy cho phép **Chạy trong nền (Bỏ qua tối ưu hóa pin)** để hệ thống không đóng SubOverlay khi xem phim dài, và tinh chỉnh chiều cao/cỡ chữ khi xem ngang.
 
-## Cài đặt
+<p align="center"><img src="../screenshots/11_phone_welcome.png" alt="First-launch guide on a phone" width="240"> <img src="../screenshots/11_phone_home.png" alt="SubOverlay home screen on a phone" width="240"></p>
 
-1. Tải `SubOverlay.apk` tại trang **Releases** của kho này và cài lên TV.
-2. Mở **SubOverlay**, chọn ngôn ngữ, cấp quyền và đăng nhập nền tảng phim của bạn.
+### 📺 Android TV / Google TV / Fire TV (Không cần máy tính)
+
+#### Bước 1: Bật Tùy chọn nhà phát triển
+
+Nhấn **Home** trên điều khiển và mở Cài đặt TV:
+- **Fire TV:** Cài đặt › Fire TV của tôi *(hoặc Thiết bị & Phần mềm)* › Giới thiệu — nhấn tên thiết bị **7 lần**.
+- **Google TV / Android TV:** Cài đặt › Hệ thống › Giới thiệu — nhấn OK **7 lần** vào **Bản dựng hệ điều hành Android TV**.
+
+#### Bước 2: Chọn cách cấp quyền trong Quyền & Cài đặt ADB
+
+- **Kết nối trực tiếp (Fire TV / Android TV)**
+  1. Trong Tùy chọn nhà phát triển, bật **Gỡ lỗi ADB** hoặc **Gỡ lỗi mạng**.
+  2. Trong SubOverlay › **Quyền & Cài đặt ADB**, chọn **Kết nối trực tiếp (Fire TV / Android TV)**.
+  3. Khi hiện **Yêu cầu kết nối (VPN)**, nhấn **OK** (chỉ dùng một lần cục bộ cho TV này rồi tự đóng).
+  4. Khi hiện "**Cho phép gỡ lỗi USB?**", tick **Luôn cho phép** rồi nhấn **OK**.
+
+- **Mã ghép nối (Google TV / Android 11+)**
+  1. Trong Tùy chọn nhà phát triển, bật **Gỡ lỗi không dây**.
+  2. Trong SubOverlay › **Quyền & Cài đặt ADB**, chọn **Mã ghép nối (Google TV / Android 11+)** và quét mã QR bằng điện thoại *(nhấn **Trợ giúp** trên trang điện thoại để xem hướng dẫn chi tiết)*.
+  3. Mở **Gỡ lỗi không dây › Ghép nối thiết bị bằng mã ghép nối** trên TV và nhập mã 6 chữ số trên điện thoại. Không cần VPN.
+
+*Không chắc chọn cách nào?* Mở **Gỡ lỗi không dây**: nếu thấy "**Ghép nối thiết bị bằng mã ghép nối**" hãy chọn **Mã ghép nối**; nếu không chọn **Kết nối trực tiếp**.
+
+## Cách cài đặt
+
+1. **Cài APK:** tải `SubOverlay.apk` tại trang **Releases** của kho mã nguồn này (trên TV dùng **Downloader** hoặc `adb install`; trên điện thoại/máy tính bảng chạm trực tiếp file APK).
+   - **Trên TV:** mở **Downloader** và nhập mã **8502416**.
+2. **Mở SubOverlay**, chọn ngôn ngữ, cấp quyền (trực tiếp trong Cài đặt trên điện thoại/máy tính bảng, hoặc qua **Kết nối trực tiếp** / **Mã ghép nối** trên TV), đăng nhập nền tảng media hoặc bật **Trình phát khác (Không đăng nhập)** và tùy chọn thiết lập công cụ AI.
+3. **Mở phim** trên bất kỳ trình phát hỗ trợ nào — phụ đề nổi sẽ tự động hiện lên.
+
+Các bản cập nhật sau có thể kiểm tra và cài trực tiếp tại **Giới thiệu › Cập nhật**.
 
 <details>
-<summary><b>Cấp quyền từ máy tính (ADB)</b></summary>
+<summary><b>Tự cài đặt không thành công? Cấp quyền bằng máy tính</b></summary>
 
 <br>
+
+Thay `192.168.1.50` bằng địa chỉ IP của TV:
 
 ```bash
 adb connect 192.168.1.50:5555
@@ -86,11 +156,37 @@ adb -s 192.168.1.50:5555 shell appops set com.suboverlay SYSTEM_ALERT_WINDOW all
 adb -s 192.168.1.50:5555 shell cmd notification allow_listener com.suboverlay/com.suboverlay.CaptionService
 adb -s 192.168.1.50:5555 shell appops set com.suboverlay GET_USAGE_STATS allow
 adb -s 192.168.1.50:5555 shell appops set com.suboverlay REQUEST_INSTALL_PACKAGES allow
+adb -s 192.168.1.50:5555 shell cmd deviceidle whitelist +com.suboverlay
+```
+
+| Quyền | Mục đích |
+|---|---|
+| `SYSTEM_ALERT_WINDOW` | Hiển thị phụ đề nổi phía trên trình phát media |
+| Quyền thông báo (`CaptionService`) | Đọc đồng hồ phiên phát để đồng bộ không trễ (không bao giờ đọc nội dung thông báo) |
+| `GET_USAGE_STATS` | Nhận biết khi trình phát ở nền trước để tự động ẩn phụ đề ở ứng dụng khác |
+| `REQUEST_INSTALL_PACKAGES` | Tùy chọn — cho phép cài bản phát hành GitHub mới trong **Giới thiệu › Cập nhật** |
+| `cmd deviceidle whitelist` | Tùy chọn — giúp SubOverlay luôn chạy trong nền (không bị tối ưu hóa pin) |
+
+</details>
+
+<details>
+<summary><b>Tự biên dịch</b></summary>
+
+<br>
+
+Cần **JDK 17+** và **Android SDK** (compileSdk 35, minSdk 28):
+
+```powershell
+# Clone kennethlo321/suboverlay, sau đó:
+"sdk.dir=$($env:LOCALAPPDATA -replace '\\','/')/Android/Sdk" | Set-Content local.properties -Encoding ascii
+.\gradlew.bat testDebugUnitTest assembleRelease
 ```
 
 </details>
 
-## ☕ Ủng hộ
+## ☕ Ủng hộ SubOverlay
+
+SubOverlay miễn phí, mã nguồn mở, không quảng cáo và không theo dõi. Nếu ứng dụng giúp buổi xem phim của bạn tuyệt hơn, một ly cà phê sẽ tiếp thêm động lực phát triển!
 
 <a href="https://buymeacoffee.com/kennethlo1w"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="50"></a>
 
@@ -99,14 +195,19 @@ adb -s 192.168.1.50:5555 shell appops set com.suboverlay REQUEST_INSTALL_PACKAGE
 <table>
 <tr>
 <td width="112"><a href="https://github.com/kennethlo321/glass-pro-launcher"><img src="../icons/glass-pro-launcher.png" alt="Glass Pro Launcher" width="88"></a></td>
-<td><a href="https://github.com/kennethlo321/glass-pro-launcher"><b>Glass Pro Launcher</b></a><br>Cảm giác Apple TV trên Android TV / Fire TV của bạn.</td>
+<td><a href="https://github.com/kennethlo321/glass-pro-launcher"><b>Glass Pro Launcher</b></a><br>Màn hình chính phong cách kính mờ Apple TV cho Android TV & Fire TV, không quảng cáo, không cần PC.</td>
 </tr>
 <tr>
 <td width="112"><a href="https://github.com/kennethlo321/bv-pro"><img src="../icons/bv-pro.png" alt="BV Pro" width="88"></a></td>
-<td><a href="https://github.com/kennethlo321/bv-pro"><b>BV Pro</b></a> là ứng dụng xem bilibili cho Android TV của cùng tác giả, cùng phong cách kính, phát ổn định hơn và kiểm tra cập nhật hằng ngày.</td>
+<td><a href="https://github.com/kennethlo321/bv-pro"><b>BV Pro</b></a><br>Ứng dụng Bilibili cho Android TV theo cùng phong cách kính tinh gọn.</td>
 </tr>
 </table>
 
-## Ghi công & Giấy phép
+## Ghi công và giấy phép
 
-- **[Stickman](https://github.com/MohamedNofal/stickman)** của [MohamedNofal](https://github.com/MohamedNofal), MIT ([giấy phép](../../app/src/main/java/com/suboverlay/adb/LICENSE-stickman.txt)).
+- **[Stickman](https://github.com/MohamedNofal/stickman)** của [MohamedNofal](https://github.com/MohamedNofal), MIT ([giấy phép](../../app/src/main/java/com/suboverlay/adb/LICENSE-stickman.txt)): máy khách ADB trên thiết bị, ngăn xếp TCP không gian người dùng và kỹ thuật VPN loopback giúp cài đặt không cần máy tính.
+
+<div align="center">
+<br>
+<sub>Không liên kết với Emby, Jellyfin, Kodi, Plex, Silo, Stremio, Amazon hoặc Google. Mọi nhãn hiệu thuộc về chủ sở hữu tương ứng.</sub>
+</div>

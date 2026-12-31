@@ -18,13 +18,21 @@ import org.json.JSONObject;
  * Jellyfin media platform connector (zero dependencies).
  * Uses standard MediaBrowser authorization header, /Sessions, /Users/{id}/Items, and /Videos/.../Stream.srt.
  */
-final class Jellyfin implements MediaClient {
-    private static final int MAX = 20 * 1024 * 1024;
+class Jellyfin implements MediaClient {
+    static final int MAX = 20 * 1024 * 1024;
 
     String base, token, userId;
-    private final String deviceId;
+    final String deviceId;
+    final String platformId;
+    final String displayName;
 
-    Jellyfin(String deviceId) { this.deviceId = deviceId; }
+    Jellyfin(String deviceId) { this(deviceId, "jellyfin", "Jellyfin"); }
+
+    Jellyfin(String deviceId, String platformId, String displayName) {
+        this.deviceId = deviceId;
+        this.platformId = platformId;
+        this.displayName = displayName;
+    }
 
     static Jellyfin fromPrefs(SharedPreferences prefs, String deviceId) {
         Jellyfin j = new Jellyfin(deviceId);
@@ -34,36 +42,43 @@ final class Jellyfin implements MediaClient {
         return j;
     }
 
-    @Override public String platformId() { return "jellyfin"; }
+    @Override public String platformId() { return platformId; }
+
+    protected String[] findPaths(String root) {
+        return new String[] { "" };
+    }
 
     String find(String typed) throws IOException {
         String t = typed.trim().replaceAll("/+$", "").replaceAll("(?i)/web(/.*)?$", "");
-        if (t.isEmpty()) throw new Emby.Failure(0, "Enter Jellyfin server address.");
+        if (t.isEmpty()) throw new Emby.Failure(0, Emby.Failure.Reason.EMPTY_HOST, displayName, "Enter " + displayName + " server address.");
         List<String> roots = new ArrayList<>();
         if (t.matches("(?i)https?://.*")) roots.add(t);
         else { roots.add("https://" + t); roots.add("http://" + t); }
         IOException last = null;
         for (String root : roots) {
-            HttpURLConnection c = null;
-            try {
-                c = open(root + "/System/Info/Public", 10000);
-                c.setInstanceFollowRedirects(true);
-                if (c.getResponseCode() != 200) { last = new Emby.Failure(c.getResponseCode(), "Jellyfin server not found."); continue; }
-                JSONObject info = new JSONObject(read(c.getInputStream()));
-                if (!info.has("ServerName") && !info.has("Id")) continue;
-                String at = c.getURL().toString();
-                int cut = at.toLowerCase(Locale.ROOT).indexOf("/system/info/public");
-                base = at.substring(0, cut);
-                return info.optString("ServerName", "Jellyfin");
-            } catch (JSONException | IndexOutOfBoundsException e) {
-                last = new Emby.Failure(0, "Not a Jellyfin server.");
-            } catch (IOException e) {
-                last = e;
-            } finally {
-                if (c != null) c.disconnect();
+            for (String path : findPaths(root)) {
+                HttpURLConnection c = null;
+                try {
+                    c = open(root + path + "/System/Info/Public", 10000);
+                    c.setInstanceFollowRedirects(true);
+                    if (c.getResponseCode() != 200) { last = new Emby.Failure(c.getResponseCode(), Emby.Failure.Reason.SERVER_NOT_FOUND, displayName, displayName + " server not found."); continue; }
+                    JSONObject info = new JSONObject(read(c.getInputStream()));
+                    if (!info.has("ServerName") && !info.has("Id")) continue;
+                    String at = c.getURL().toString();
+                    int cut = at.toLowerCase(Locale.ROOT).indexOf("/system/info/public");
+                    base = at.substring(0, cut);
+                    return info.optString("ServerName", displayName);
+                } catch (JSONException | IndexOutOfBoundsException e) {
+                    last = new Emby.Failure(0, Emby.Failure.Reason.NOT_SERVER, displayName, "Not a " + displayName + " server.");
+                } catch (IOException e) {
+                    last = e;
+                    break;
+                } finally {
+                    if (c != null) c.disconnect();
+                }
             }
         }
-        throw last != null ? last : new Emby.Failure(0, "Jellyfin server not found.");
+        throw last != null ? last : new Emby.Failure(0, Emby.Failure.Reason.SERVER_NOT_FOUND, displayName, displayName + " server not found.");
     }
 
     void signIn(String user, String password) throws IOException, JSONException {
@@ -71,6 +86,10 @@ final class Jellyfin implements MediaClient {
                 new JSONObject().put("Username", user).put("Pw", password).toString(), 20000));
         token = r.getString("AccessToken");
         userId = r.getJSONObject("User").getString("Id");
+    }
+
+    void signOut() throws IOException {
+        call("POST", "/Sessions/Logout", "", 10000);
     }
 
     @Override public Emby.Playing playing(String shown, long duration, boolean lastTry) throws IOException, JSONException {
@@ -82,7 +101,7 @@ final class Jellyfin implements MediaClient {
             JSONObject item = s.optJSONObject("NowPlayingItem");
             JSONObject state = s.optJSONObject("PlayState");
             if (item == null) continue;
-            if (!userId.isEmpty() && !userId.equals(s.optString("UserId"))) continue;
+            if (userId != null && !userId.isEmpty() && !userId.equals(s.optString("UserId"))) continue;
             Emby.Playing p = new Emby.Playing();
             p.itemId = item.getString("Id");
             p.music = "Audio".equals(item.optString("MediaType"));
@@ -99,8 +118,35 @@ final class Jellyfin implements MediaClient {
         return best != null ? best : lastTry ? sameLength : null;
     }
 
+    /** Polls live playback state for itemId from /Sessions using the HTTP Date header for server-clock skew correction. */
+    @Override public MediaClient.SessionState sessionState(String itemId) throws IOException, JSONException {
+        HttpResp r = callWithDate("GET", "/Sessions", null, 15000);
+        JSONArray a = new JSONArray(r.body);
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject s = a.getJSONObject(i);
+            JSONObject item = s.optJSONObject("NowPlayingItem");
+            if (item == null) continue;
+            if (userId != null && !userId.isEmpty() && !userId.equals(s.optString("UserId"))) continue;
+            if (itemId != null && !itemId.isEmpty() && !itemId.equals(item.optString("Id"))) continue;
+            JSONObject ps = s.optJSONObject("PlayState");
+            long ticks = ps != null ? ps.optLong("PositionTicks", 0L) : 0L;
+            boolean paused = ps != null && ps.optBoolean("IsPaused", false);
+            int subIdx = ps != null ? ps.optInt("SubtitleStreamIndex", -1) : -1;
+            String checkIn = s.optString("LastPlaybackCheckIn", "");
+            long posMs = MediaClient.computeServerPositionMs(ticks, paused, checkIn, r.dateMs);
+            return new MediaClient.SessionState(true, paused, posMs, r.dateMs, MediaClient.parseIsoUtcMs(checkIn), subIdx);
+        }
+        return new MediaClient.SessionState(false, false, 0L, r.dateMs, 0L);
+    }
+
+    /** Polls /Sessions matching this exact device + client when MediaSession metadata is null. */
+    @Override public MediaClient.SessionState deviceSession(String pkg, String buildModel, String globalDeviceName) throws IOException, JSONException {
+        HttpResp r = callWithDate("GET", "/Sessions", null, 15000);
+        return MediaClient.parseDeviceSession(new JSONArray(r.body), userId, pkg, buildModel, globalDeviceName, r.dateMs);
+    }
+
     @Override public Emby.Playing recent(String shown, long duration) throws IOException, JSONException {
-        if (userId.isEmpty()) return null;
+        if (userId == null || userId.isEmpty()) return null;
         JSONArray a = new JSONObject(call("GET", "/Users/" + userId + "/Items/Resume?MediaTypes=Video&Limit=8", null, 20000))
                 .optJSONArray("Items");
         if (a == null) return null;
@@ -121,40 +167,16 @@ final class Jellyfin implements MediaClient {
     @Override public Info info(Emby.Playing p) throws IOException, JSONException {
         JSONObject item = new JSONObject(call("GET", "/Users/" + userId + "/Items/" + p.itemId + "?Fields=MediaSources,ProviderIds,OriginalTitle", null, 30000));
         JSONArray sources = item.optJSONArray("MediaSources");
-        Info out = null;
-        for (int s = 0; sources != null && s < sources.length(); s++) {
-            JSONObject source = sources.getJSONObject(s);
-            boolean known = p.sourceId != null && !p.sourceId.isEmpty();
-            if (known && !p.sourceId.equals(source.getString("Id"))) continue;
-            Info i = new Info();
-            i.itemId = p.itemId;
-            i.series = item.optString("SeriesId");
-            i.picked = p.subtitle;
-            boolean usable = false;
-            JSONArray streams = source.optJSONArray("MediaStreams");
-            for (int k = 0; streams != null && k < streams.length(); k++) {
-                JSONObject m = streams.getJSONObject(k);
-                String type = m.optString("Type");
-                if ("Audio".equals(type) && (m.optInt("Index") == p.audio || (p.audio < 0 && m.optBoolean("IsDefault")) || i.audio.isEmpty()))
-                    i.audio = m.optString("Language");
-                if (!"Subtitle".equals(type)) continue;
-                Emby.Subtitle t = new Emby.Subtitle();
-                t.sourceId = source.getString("Id");
-                t.index = m.getInt("Index");
-                t.codec = m.optString("Codec", "?");
-                t.language = m.optString("Language");
-                t.title = m.optString("DisplayTitle", t.language);
-                t.forced = m.optBoolean("IsForced") || t.title.matches("(?i).*(forced|signs|強制|强制).*");
-                t.text = m.has("IsTextSubtitleStream") ? m.optBoolean("IsTextSubtitleStream")
-                        : !t.codec.toLowerCase(Locale.ROOT).matches(".*(pgs|dvd|dvb|vobsub|xsub).*");
-                i.tracks.add(t);
-                usable |= t.text;
-            }
-            if (out == null || usable) out = i;
-            if (usable) break;
+        boolean known = p.sourceId != null && !p.sourceId.isEmpty();
+        Info out = Emby.parseMediaSources(item, sources, p, known);
+        if (out == null && known) {
+            out = Emby.parseMediaSources(item, sources, p, false);
         }
-        if (out == null) { out = new Info(); out.itemId = p.itemId; }
-        out.sourceId = p.sourceId == null ? "" : p.sourceId;
+        if (out == null) {
+            out = new Info();
+            out.itemId = p.itemId;
+            out.sourceId = p.sourceId == null ? "" : p.sourceId;
+        }
         out.series = item.optString("SeriesId");
         out.name = item.optString("Name");
         out.originalTitle = item.optString("OriginalTitle");
@@ -177,7 +199,7 @@ final class Jellyfin implements MediaClient {
         return call("GET", "/Videos/" + itemId + "/" + t.sourceId + "/Subtitles/" + t.index + "/Stream.srt", null, 180000);
     }
 
-    private static String imdbId(JSONObject item) {
+    static String imdbId(JSONObject item) {
         JSONObject ids = item.optJSONObject("ProviderIds");
         if (ids == null) return "";
         String id = ids.optString("Imdb");
@@ -185,8 +207,18 @@ final class Jellyfin implements MediaClient {
         return id.trim();
     }
 
-    private String call(String method, String path, String body, int timeout) throws IOException {
-        HttpURLConnection c = open(base + path, timeout);
+    static final class HttpResp {
+        final String body;
+        final long dateMs;
+        HttpResp(String body, long dateMs) { this.body = body; this.dateMs = dateMs; }
+    }
+
+    String call(String method, String path, String body, int timeout) throws IOException {
+        return callWithDate(method, path, body, timeout).body;
+    }
+
+    HttpResp callWithDate(String method, String path, String body, int timeout) throws IOException {
+        HttpURLConnection c = open(base + path, timeout, true);
         try {
             c.setInstanceFollowRedirects(false);
             c.setRequestMethod(method);
@@ -198,49 +230,59 @@ final class Jellyfin implements MediaClient {
                 c.getOutputStream().write(b);
             }
             int code = c.getResponseCode();
-            if (code >= 300 && code < 400 && "GET".equals(method)) return elsewhere(c, timeout);
-            if (code < 200 || code >= 300) throw new Emby.Failure(code, "Jellyfin HTTP " + code);
-            return read(c.getInputStream());
+            if (code >= 300 && code < 400 && "GET".equals(method)) return new HttpResp(elsewhere(c, timeout), 0L);
+            if (code == 401) throw new Emby.Failure(code, Emby.Failure.Reason.BAD_CREDENTIALS, displayName, "Invalid username or password.");
+            if (code < 200 || code >= 300) throw new Emby.Failure(code, Emby.Failure.Reason.HTTP_ERROR, displayName, displayName + " HTTP " + code);
+            long dateMs = c.getHeaderFieldDate("Date", 0L);
+            return new HttpResp(read(c.getInputStream()), dateMs);
         } finally {
             c.disconnect();
         }
     }
 
-    private String elsewhere(HttpURLConnection from, int timeout) throws IOException {
+    String elsewhere(HttpURLConnection from, int timeout) throws IOException {
         String to = from.getHeaderField("Location");
-        if (to == null) throw new Emby.Failure(from.getResponseCode(), "Jellyfin redirect failed");
+        if (to == null) throw new Emby.Failure(from.getResponseCode(), Emby.Failure.Reason.REDIRECT_FAILED, displayName, displayName + " redirect failed");
         URL url = new URL(from.getURL(), to);
-        if (!url.getProtocol().matches("https?")) throw new Emby.Failure(0, "Jellyfin redirect failed");
+        if (!url.getProtocol().matches("https?")) throw new Emby.Failure(0, Emby.Failure.Reason.REDIRECT_FAILED, displayName, displayName + " redirect failed");
         HttpURLConnection c = (HttpURLConnection) url.openConnection();
         try {
             c.setConnectTimeout(10000);
             c.setReadTimeout(timeout);
-            if (c.getResponseCode() != 200) throw new Emby.Failure(c.getResponseCode(), "Jellyfin HTTP " + c.getResponseCode());
+            if (c.getResponseCode() != 200) throw new Emby.Failure(c.getResponseCode(), Emby.Failure.Reason.HTTP_ERROR, displayName, displayName + " HTTP " + c.getResponseCode());
             return read(c.getInputStream());
         } finally {
             c.disconnect();
         }
     }
 
-    private HttpURLConnection open(String url, int timeout) throws IOException {
+    protected void applyAuthHeaders(HttpURLConnection c, boolean includeToken) {
+        String auth = "MediaBrowser Client=\"SubOverlay\", Device=\"TV\", DeviceId=\"" + deviceId + "\", Version=\"" + BuildConfig.VERSION_NAME + "\"";
+        if (includeToken && token != null && !token.isEmpty()) auth += ", Token=\"" + token + "\"";
+        c.setRequestProperty("Authorization", auth);
+    }
+
+    HttpURLConnection open(String url, int timeout) throws IOException {
+        return open(url, timeout, false);
+    }
+
+    HttpURLConnection open(String url, int timeout, boolean includeToken) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(10000);
         c.setReadTimeout(timeout);
         c.setRequestProperty("Accept", "*/*");
         c.setRequestProperty("Connection", "close");
-        String auth = "MediaBrowser Client=\"SubOverlay\", Device=\"TV\", DeviceId=\"" + deviceId + "\", Version=\"" + BuildConfig.VERSION_NAME + "\"";
-        if (token != null && !token.isEmpty()) auth += ", Token=\"" + token + "\"";
-        c.setRequestProperty("Authorization", auth);
+        applyAuthHeaders(c, includeToken);
         return c;
     }
 
-    private static String read(InputStream in) throws IOException {
+    String read(InputStream in) throws IOException {
         try (InputStream i = in) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] b = new byte[16384];
             for (int n; (n = i.read(b)) > 0; ) {
                 out.write(b, 0, n);
-                if (out.size() > MAX) throw new Emby.Failure(0, "File too large");
+                if (out.size() > MAX) throw new Emby.Failure(0, Emby.Failure.Reason.FILE_TOO_LARGE, displayName, "File too large");
             }
             return out.toString(StandardCharsets.UTF_8.name());
         }

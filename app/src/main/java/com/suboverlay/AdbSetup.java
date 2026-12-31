@@ -59,19 +59,36 @@ final class AdbSetup {
 
     /** Exact minimal permission script for SubOverlay. */
     private String buildSetupScript() {
-        String pkg = appContext.getPackageName();
+        return buildSetupScript(appContext.getPackageName(), Build.VERSION.SDK_INT);
+    }
+
+    static String buildSetupScript(String pkg, int sdkInt) {
         String listener = pkg + "/" + CaptionService.class.getName();
         String allowInstalls = "appops set " + pkg + " REQUEST_INSTALL_PACKAGES allow";
         // Android 11 (API 30) kills the app process when REQUEST_INSTALL_PACKAGES is toggled inline;
         // skip inline toggle on API 30 so setup finishes cleanly and reports success.
-        String installPart = Build.VERSION.SDK_INT == 30
+        String installPart = sdkInt == 30
                 ? ""
                 : " && { " + allowInstalls + " || true; }";
+        // Optional best-effort battery optimization exemption; failure or unsupported TV must never fail setup.
+        String batteryPart = " && { cmd deviceidle whitelist +" + pkg + " >/dev/null 2>&1 || true; }";
         return "appops set " + pkg + " SYSTEM_ALERT_WINDOW allow"
                 + " && cmd notification allow_listener " + listener
                 + " && appops set " + pkg + " GET_USAGE_STATS allow"
                 + installPart
+                + batteryPart
                 + " && echo " + SETUP_OK;
+    }
+
+    /** Step 2: Explicit user-initiated script to grant MANAGE_EXTERNAL_STORAGE on TVs lacking the Settings page. */
+    private String buildManageStorageScript() {
+        String pkg = appContext.getPackageName();
+        return "{ appops set --uid " + pkg + " MANAGE_EXTERNAL_STORAGE allow || appops set " + pkg + " MANAGE_EXTERNAL_STORAGE allow; } && echo " + SETUP_OK;
+    }
+
+    /** Step 2: Runs ONLY MANAGE_EXTERNAL_STORAGE appops via local ADB when user explicitly opts in on TV. */
+    void grantManageStorage(Listener listener) {
+        runScript(buildManageStorageScript(), listener);
     }
 
     /**
@@ -80,6 +97,10 @@ final class AdbSetup {
      * otherwise connects to local adbd on port 5555 via short-lived loopback VPN.
      */
     void runDirect(Listener listener) {
+        runScript(buildSetupScript(), listener);
+    }
+
+    private void runScript(String script, Listener listener) {
         if (!busy.compareAndSet(false, true)) {
             postDone(listener, false, str(R.string.adb_status_busy));
             return;
@@ -87,7 +108,7 @@ final class AdbSetup {
         if (Build.VERSION.SDK_INT >= 30 && AdbTlsIdentity.exists(appContext)) {
             postProgress(listener, str(R.string.adb_status_connecting));
             new Thread(() -> {
-                if (tryRunOverTls()) {
+                if (tryRunOverTls(script)) {
                     busy.set(false);
                     postDone(listener, true, str(R.string.adb_status_done));
                     return;
@@ -99,15 +120,15 @@ final class AdbSetup {
                         busy.set(false);
                         return;
                     }
-                    startVpnDirect(listener);
+                    startVpnDirect(script, listener);
                 });
             }, "captions-adb-tls-try").start();
             return;
         }
-        startVpnDirect(listener);
+        startVpnDirect(script, listener);
     }
 
-    private boolean tryRunOverTls() {
+    private boolean tryRunOverTls(String script) {
         try {
             int connectPort = AdbMdns.findLocalPort(appContext, AdbMdns.CONNECT, 3500);
             if (connectPort <= 0) return false;
@@ -121,7 +142,7 @@ final class AdbSetup {
                     client.tls = true;
                     client.setClientCert(id.privateKey, id.certPem);
                     if (client.connect(h, connectPort, id.privateKey)) {
-                        String out = client.shell(buildSetupScript());
+                        String out = client.shell(script);
                         if (out != null && out.contains(SETUP_OK)) return true;
                     }
                 } catch (Throwable e) {
@@ -136,15 +157,15 @@ final class AdbSetup {
         return false;
     }
 
-    private void startVpnDirect(Listener listener) {
+    private void startVpnDirect(String script, Listener listener) {
         Activity a = activeActivity();
         if (a == null) { busy.set(false); return; }
         Intent consent = VpnService.prepare(a);
         if (consent == null) {
-            launchVpnJob(listener);
+            launchVpnJob(script, listener);
             return;
         }
-        afterVpn = () -> launchVpnJob(listener);
+        afterVpn = () -> launchVpnJob(script, listener);
         afterVpnDenied = () -> {
             busy.set(false);
             postDone(listener, false, str(R.string.adb_status_vpn_denied));
@@ -159,9 +180,9 @@ final class AdbSetup {
         }
     }
 
-    private void launchVpnJob(Listener listener) {
+    private void launchVpnJob(String script, Listener listener) {
         postProgress(listener, str(R.string.adb_status_connecting));
-        boolean started = AdbVpnService.run(appContext, Collections.singletonList(buildSetupScript()), (outputs, error) -> {
+        boolean started = AdbVpnService.run(appContext, Collections.singletonList(script), (outputs, error) -> {
             busy.set(false);
             if (AdbClient.NO_ANSWER.equals(error)) {
                 postDone(listener, false, str(R.string.adb_status_no_answer), true);

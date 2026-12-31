@@ -11,7 +11,7 @@ import android.widget.TextView;
 
 /** Light text with a dark edge and a soft shadow, readable over any picture. */
 final class Outline extends TextView {
-    private final int color;
+    private int color;
     private boolean drawing;
 
     Outline(Context c, float px, int color) {
@@ -24,6 +24,13 @@ final class Outline extends TextView {
         setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED);          // two even lines, not a long one and a single word
         int edge = Math.round(px / 8);
         setPadding(edge, edge / 2, edge, edge / 2);                     // room for the edge, or it is cut off
+    }
+
+    void setFillColor(int c) {
+        if (this.color != c) {
+            this.color = c;
+            invalidate();
+        }
     }
 
     @Override protected void onDraw(Canvas canvas) {

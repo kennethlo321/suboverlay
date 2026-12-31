@@ -306,6 +306,10 @@ final class Updater {
                 msgRes = R.string.update_failed_install;
             }
             Log.w(TAG, "install failed: " + status + " " + intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
+            prefs(context).edit()
+                    .putLong("update_checked_at", 0L)
+                    .putLong("update_tried_at", System.currentTimeMillis())
+                    .apply();
             MainActivity.notifyUpdateError(msgRes);
         }
     }

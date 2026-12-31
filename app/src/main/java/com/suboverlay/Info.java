@@ -14,8 +14,11 @@ final class Info {
     int season, episode;
     long duration;
     String sourceId = "";                               // the version being played, "" if the server didn't say
+    String localSig = "";                               // local video + sidecar + toggle fingerprint for Other Players
+    String mediaId = "";                                // MediaMetadata.METADATA_KEY_MEDIA_ID (used by Silo)
     int picked = -1;                                    // chosen in the Emby app
     final List<Emby.Subtitle> tracks = new ArrayList<>();
+    final List<Emby.Subtitle> imageTracks = new ArrayList<>();
 
     static Info read(SharedPreferences prefs) {
         try {
@@ -27,6 +30,8 @@ final class Info {
             i.audio = o.getString("audio");
             i.picked = o.getInt("picked");
             i.sourceId = o.optString("version");
+            i.localSig = o.optString("localSig");
+            i.mediaId = o.optString("mediaId");
             i.name = o.optString("name");
             i.originalTitle = o.optString("originalTitle");
             i.seriesName = o.optString("seriesName");
@@ -42,9 +47,25 @@ final class Info {
                 t.index = j.getInt("index");
                 t.language = j.getString("language");
                 t.title = j.getString("title");
+                t.codec = j.optString("codec");
                 t.forced = j.getBoolean("forced");
+                t.cacheTag = j.optString("cacheTag");
                 t.text = true;
                 i.tracks.add(t);
+            }
+            JSONArray imgs = o.optJSONArray("imageTracks");
+            for (int k = 0; imgs != null && k < imgs.length(); k++) {
+                JSONObject j = imgs.getJSONObject(k);
+                Emby.Subtitle t = new Emby.Subtitle();
+                t.sourceId = j.optString("source");
+                t.index = j.getInt("index");
+                t.language = j.optString("language");
+                t.title = j.optString("title");
+                t.codec = j.optString("codec");
+                t.forced = j.optBoolean("forced");
+                t.cacheTag = j.optString("cacheTag");
+                t.text = false;
+                i.imageTracks.add(t);
             }
             return i;
         } catch (JSONException e) {
@@ -54,12 +75,37 @@ final class Info {
 
     void save(SharedPreferences prefs) throws JSONException {
         JSONArray a = new JSONArray();
-        for (Emby.Subtitle t : tracks) if (t.text) a.put(new JSONObject().put("source", t.sourceId).put("index", t.index)
-                .put("language", t.language).put("title", t.title).put("forced", t.forced));
+        JSONArray imgs = new JSONArray();
+        java.util.HashSet<Integer> seenImg = new java.util.HashSet<>();
+        for (Emby.Subtitle t : tracks) {
+            JSONObject obj = new JSONObject().put("source", t.sourceId == null ? "" : t.sourceId).put("index", t.index)
+                    .put("language", t.language == null ? "" : t.language).put("title", t.title == null ? "" : t.title)
+                    .put("codec", t.codec == null ? "" : t.codec).put("forced", t.forced)
+                    .put("cacheTag", t.cacheTag == null ? "" : t.cacheTag);
+            if (t.text) a.put(obj);
+            else if (seenImg.add(t.index)) imgs.put(obj);
+        }
+        for (Emby.Subtitle t : imageTracks) {
+            if (!seenImg.add(t.index)) continue;
+            imgs.put(new JSONObject().put("source", t.sourceId == null ? "" : t.sourceId).put("index", t.index)
+                    .put("language", t.language == null ? "" : t.language).put("title", t.title == null ? "" : t.title)
+                    .put("codec", t.codec == null ? "" : t.codec).put("forced", t.forced)
+                    .put("cacheTag", t.cacheTag == null ? "" : t.cacheTag));
+        }
         prefs.edit().putString("info", new JSONObject().put("title", title).put("item", itemId).put("series", series).put("audio", audio)
-                .put("picked", picked).put("version", sourceId).put("name", name).put("originalTitle", originalTitle)
+                .put("picked", picked).put("version", sourceId).put("localSig", localSig == null ? "" : localSig)
+                .put("mediaId", mediaId == null ? "" : mediaId)
+                .put("name", name).put("originalTitle", originalTitle)
                 .put("seriesName", seriesName).put("imdb", imdb).put("season", season).put("episode", episode)
-                .put("duration", duration).put("tracks", a).toString()).apply();
+                .put("duration", duration).put("tracks", a).put("imageTracks", imgs).toString()).apply();
+    }
+
+    /** Returns all known subtitle tracks (both text and image) for player subtitle state matching. */
+    List<Emby.Subtitle> allSubtitleTracks() {
+        List<Emby.Subtitle> out = new ArrayList<>(tracks.size() + imageTracks.size());
+        out.addAll(tracks);
+        out.addAll(imageTracks);
+        return out;
     }
 
     /** Picked in this app, else in the Emby app, else null. */

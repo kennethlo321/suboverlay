@@ -32,4 +32,31 @@ public class ClockTest {
         c.reset();
         assertEquals(10000, c.now(false, 10000, 1000, 0, 1000));
     }
+
+    @Test public void nonEmbyPlayersHaveZeroOffset() {
+        assertEquals(Clock.LATE, Clock.lateMsForPackage("com.mb.android"));
+        assertEquals(0L, Clock.lateMsForPackage("com.plexapp.android"));
+        assertEquals(0L, Clock.lateMsForPackage("org.jellyfin.androidtv"));
+        assertEquals(0L, Clock.lateMsForPackage("org.siloserver.silo"));
+        assertEquals(0L, Clock.lateMsForPackage(null));
+
+        Clock plexClock = new Clock(Clock.lateMsForPackage("com.plexapp.android"));
+        assertEquals(10500, plexClock.now(true, 10000, 1000, 1, 1500));
+        assertEquals(11000, plexClock.now(true, 10000, 1000, 2, 1500));
+    }
+
+    @Test public void switchingPlayersUpdatesOffsetAndResetsState() {
+        Clock clock = new Clock(Clock.lateMsForPackage("com.mb.android"));
+        assertEquals(10000 + 500 + 1050, clock.now(true, 10000, 1000, 1, 1500));
+
+        // Switch from Emby to Plex -> 0 ms offset
+        clock.setLateMs(Clock.lateMsForPackage("com.plexapp.android"));
+        assertEquals(0L, clock.lateMs());
+        assertEquals(10000 + 500, clock.now(true, 10000, 1000, 1, 1500));
+
+        // Switch back from Plex to Emby -> 1050 ms offset
+        clock.setLateMs(Clock.lateMsForPackage("com.mb.android"));
+        assertEquals(1050L, clock.lateMs());
+        assertEquals(10000 + 500 + 1050, clock.now(true, 10000, 1000, 1, 1500));
+    }
 }

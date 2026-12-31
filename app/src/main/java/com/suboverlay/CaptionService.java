@@ -3,16 +3,28 @@ package com.suboverlay;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.UiModeManager;
+import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.PixelFormat;
+import android.media.AudioAttributes;
+import android.media.AudioManager;
+import android.media.AudioPlaybackConfiguration;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
+import android.media.session.MediaSession;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.service.notification.NotificationListenerService;
@@ -28,10 +40,21 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
+import org.json.JSONObject;
 
 /**
  * Draws the subtitle over the Emby app, in time with it. Android only lets a notification listener read what another
@@ -41,6 +64,334 @@ public class CaptionService extends NotificationListenerService implements Share
 
     private static final String TAG = "SubOverlay";
     private static final int TRIES = 6;                 // the server hears about a new video a few seconds late
+    private static final long MIN_VIDEO_DURATION_MS = 180_000L;     // skip <3 min music/shorts/trailers
+    private static final long MUSIC_MAX_DURATION_MS = 600_000L;     // skip 3-10 min tracks with artist+album+track#
+    private static final long LONG_PAUSE_MS = 30_000L;              // slow poll + pause AI after 30s pause
+    private static final long FIND_DEBOUNCE_MS = 2_500L;            // avoid burning API/quota on quick video flips
+    private static final long TRANSLATE_WARMUP_MS = 15_000L;        // translate first batch immediately, wait 15s for bulk
+    static final long AUTO_ONLINE_BUDGET_MS = 20_000L;              // max wait for online search+download+sync before starting AI
+    static final long IMAGE_SUB_POLL_MS = 4_000L;                   // poll Emby/Jellyfin active subtitle track within 5s
+    static final long NOTICE_DURATION_MS = 5_000L;
+    static final String PREF_PIP_SUBS = "pip_subs";
+
+    /**
+     * Small LRU in-memory cache for parsed local subtitle files, keyed by absolute path and validated
+     * against file size and lastModified timestamp. Deduplicates concurrent parses of the same file
+     * version while letting cancelled callers abort immediately.
+     */
+    static final class SubtitleFileCache {
+        static final int DEFAULT_MAX_ENTRIES = 3;
+        private static final long TOUCH_INTERVAL_MS = 60_000L;
+
+        interface FileParser {
+            List<Srt.Cue> parse(File file) throws IOException;
+        }
+
+        static final FileParser DEFAULT_PARSER = file ->
+                Srt.parse(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+
+        static final class LoadResult {
+            final List<Srt.Cue> cues;
+            final boolean fromMemory;
+
+            LoadResult(List<Srt.Cue> cues, boolean fromMemory) {
+                this.cues = cues;
+                this.fromMemory = fromMemory;
+            }
+        }
+
+        private static final class CachedCues {
+            final long size;
+            long lastModified;
+            final List<Srt.Cue> cues;
+
+            CachedCues(long size, long lastModified, List<Srt.Cue> cues) {
+                this.size = size;
+                this.lastModified = lastModified;
+                this.cues = cues;
+            }
+        }
+
+        private static final class FileVersion {
+            final String path;
+            final long size;
+            final long lastModified;
+
+            FileVersion(String path, long size, long lastModified) {
+                this.path = path;
+                this.size = size;
+                this.lastModified = lastModified;
+            }
+
+            @Override public boolean equals(Object o) {
+                if (this == o) return true;
+                if (!(o instanceof FileVersion)) return false;
+                FileVersion other = (FileVersion) o;
+                return size == other.size && lastModified == other.lastModified && path.equals(other.path);
+            }
+
+            @Override public int hashCode() {
+                int h = path.hashCode();
+                h = 31 * h + Long.hashCode(size);
+                h = 31 * h + Long.hashCode(lastModified);
+                return h;
+            }
+        }
+
+        private static final class InFlight {
+            final long size;
+            final long lastModified;
+            long updatedLastModified;
+            boolean done;
+            boolean empty;
+            List<Srt.Cue> cues;
+
+            InFlight(long size, long lastModified) {
+                this.size = size;
+                this.lastModified = lastModified;
+                this.updatedLastModified = lastModified;
+            }
+        }
+
+        private final int maxEntries;
+        private final FileParser parser;
+        private final Object lock = new Object();
+        private final LinkedHashMap<String, CachedCues> entries;
+        private final Map<FileVersion, InFlight> inFlight = new HashMap<>();
+        private long generation;
+
+        SubtitleFileCache(int maxEntries) {
+            this(maxEntries, DEFAULT_PARSER);
+        }
+
+        SubtitleFileCache(int maxEntries, FileParser parser) {
+            this.maxEntries = Math.max(1, maxEntries);
+            this.parser = parser == null ? DEFAULT_PARSER : parser;
+            this.entries = new LinkedHashMap<String, CachedCues>(this.maxEntries + 1, 0.75f, true) {
+                @Override protected boolean removeEldestEntry(Map.Entry<String, CachedCues> eldest) {
+                    return size() > SubtitleFileCache.this.maxEntries;
+                }
+            };
+        }
+
+        LoadResult load(File file, BooleanSupplier isCancelled) throws IOException, InterruptedException {
+            if (file == null) return null;
+            String key = file.getAbsolutePath();
+            while (true) {
+                if ((isCancelled != null && isCancelled.getAsBoolean()) || Thread.currentThread().isInterrupted()) {
+                    throw new InterruptedException("cancelled");
+                }
+                long size;
+                long mtime;
+                long startGen;
+                FileVersion versionKey = null;
+                InFlight waitFor = null;
+                InFlight mine = null;
+                synchronized (lock) {
+                    if (!file.exists()) {
+                        entries.remove(key);
+                        return null;
+                    }
+                    size = file.length();
+                    mtime = file.lastModified();
+                    if (size <= 0L) {
+                        entries.remove(key);
+                        return null;
+                    }
+                    CachedCues hit = entries.get(key);
+                    if (hit != null) {
+                        if (hit.size == size && hit.lastModified == mtime) {
+                            long now = System.currentTimeMillis();
+                            if (now - mtime >= TOUCH_INTERVAL_MS || mtime > now) {
+                                file.setLastModified(now);
+                                hit.lastModified = file.lastModified();
+                            }
+                            return new LoadResult(new ArrayList<>(hit.cues), true);
+                        }
+                        entries.remove(key);
+                    }
+                    versionKey = new FileVersion(key, size, mtime);
+                    InFlight existing = inFlight.get(versionKey);
+                    if (existing != null && !existing.done) {
+                        waitFor = existing;
+                        startGen = generation;
+                    } else {
+                        mine = new InFlight(size, mtime);
+                        inFlight.put(versionKey, mine);
+                        startGen = generation;
+                    }
+                }
+
+                if (waitFor != null) {
+                    synchronized (lock) {
+                        while (!waitFor.done) {
+                            if ((isCancelled != null && isCancelled.getAsBoolean())
+                                    || Thread.currentThread().isInterrupted()) {
+                                throw new InterruptedException("cancelled");
+                            }
+                            lock.wait(250L);
+                        }
+                        if ((isCancelled != null && isCancelled.getAsBoolean())
+                                || Thread.currentThread().isInterrupted()) {
+                            throw new InterruptedException("cancelled");
+                        }
+                        if (waitFor.cues != null) {
+                            if (file.exists() && file.length() == waitFor.size
+                                    && file.lastModified() == waitFor.updatedLastModified) {
+                                entries.get(key);
+                                return new LoadResult(new ArrayList<>(waitFor.cues), true);
+                            }
+                        } else if (waitFor.empty) {
+                            if (file.exists() && file.length() == waitFor.size
+                                    && file.lastModified() == waitFor.lastModified) {
+                                return null;
+                            }
+                        }
+                    }
+                    continue;
+                }
+
+                List<Srt.Cue> parsed = null;
+                boolean parsedOk = false;
+                try {
+                    parsed = parser.parse(file);
+                    parsedOk = true;
+                } finally {
+                    synchronized (lock) {
+                        try {
+                            if (inFlight.get(versionKey) == mine) {
+                                inFlight.remove(versionKey);
+                            }
+                            if (parsedOk && parsed != null && !parsed.isEmpty()) {
+                                List<Srt.Cue> snapshot = Collections.unmodifiableList(new ArrayList<>(parsed));
+                                boolean sameFile = file.exists()
+                                        && file.length() == size
+                                        && file.lastModified() == mtime;
+                                if (sameFile) {
+                                    file.setLastModified(System.currentTimeMillis());
+                                    long touchedMtime = file.lastModified();
+                                    mine.updatedLastModified = touchedMtime;
+                                    if (generation == startGen) {
+                                        entries.put(key, new CachedCues(size, touchedMtime, snapshot));
+                                    }
+                                } else {
+                                    mine.updatedLastModified = mtime;
+                                }
+                                mine.cues = snapshot;
+                            } else if (parsedOk) {
+                                mine.empty = true;
+                            }
+                        } finally {
+                            mine.done = true;
+                            lock.notifyAll();
+                        }
+                    }
+                }
+                if (parsed == null || parsed.isEmpty()) return null;
+                if ((isCancelled != null && isCancelled.getAsBoolean()) || Thread.currentThread().isInterrupted()) {
+                    throw new InterruptedException("cancelled");
+                }
+                return new LoadResult(new ArrayList<>(mine.cues), false);
+            }
+        }
+
+        void put(File file, List<Srt.Cue> cues) {
+            if (file == null) return;
+            String key = file.getAbsolutePath();
+            if (cues == null || cues.isEmpty()) {
+                synchronized (lock) {
+                    entries.remove(key);
+                }
+                return;
+            }
+            List<Srt.Cue> snapshot = Collections.unmodifiableList(new ArrayList<>(cues));
+            synchronized (lock) {
+                if (!file.exists()) {
+                    entries.remove(key);
+                    return;
+                }
+                long size = file.length();
+                long mtime = file.lastModified();
+                if (size <= 0L) {
+                    entries.remove(key);
+                    return;
+                }
+                entries.put(key, new CachedCues(size, mtime, snapshot));
+            }
+        }
+
+        /** Updates disk lastModified while keeping a matching memory entry in sync. */
+        void touch(File file, long nowMs) {
+            if (file == null) return;
+            String key = file.getAbsolutePath();
+            synchronized (lock) {
+                if (!file.exists()) {
+                    entries.remove(key);
+                    return;
+                }
+                CachedCues hit = entries.get(key);
+                if (hit != null) {
+                    long curSize = file.length();
+                    long curMtime = file.lastModified();
+                    if (curSize == hit.size && curMtime == hit.lastModified) {
+                        file.setLastModified(nowMs);
+                        hit.lastModified = file.lastModified();
+                        return;
+                    }
+                    entries.remove(key);
+                }
+                file.setLastModified(nowMs);
+            }
+        }
+
+        void invalidate(File file) {
+            if (file == null) return;
+            String key = file.getAbsolutePath();
+            synchronized (lock) {
+                entries.remove(key);
+            }
+        }
+
+        void clear() {
+            synchronized (lock) {
+                entries.clear();
+                generation++;
+                lock.notifyAll();
+            }
+        }
+
+        void wakeWaiters() {
+            synchronized (lock) {
+                lock.notifyAll();
+            }
+        }
+
+        int size() {
+            synchronized (lock) {
+                return entries.size();
+            }
+        }
+    }
+
+    static final SubtitleFileCache SUBTITLE_CACHE = new SubtitleFileCache(SubtitleFileCache.DEFAULT_MAX_ENTRIES);
+
+    /** Deduplicates identical top status notices within a 60-second window. */
+    static final class NoticeGate {
+        static final long DEDUP_WINDOW_MS = 60_000L;
+        private final Map<String, Long> lastShownMs = new HashMap<>();
+
+        synchronized boolean shouldShow(String message, long nowMs) {
+            if (message == null || message.trim().isEmpty()) return false;
+            Long prev = lastShownMs.get(message);
+            if (prev != null && nowMs - prev < DEDUP_WINDOW_MS) return false;
+            lastShownMs.put(message, nowMs);
+            return true;
+        }
+
+        synchronized void reset() {
+            lastShownMs.clear();
+        }
+    }
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private ExecutorService worker;
@@ -49,17 +400,96 @@ public class CaptionService extends NotificationListenerService implements Share
     private MediaController player;
     private String activePkg;                           // package name of the active signed-in media player
     private CaptionView view;
-    private CaptionView subView;                        // independent secondary overlay when sub_pos is top/bottom
+    private CaptionView subView;                        // independent secondary overlay when sub_pos is top/bottom or temp top
+    private CaptionView noticeView;                     // dedicated top status banner (never replaces subtitles)
     private String video;                               // what is playing, as the player describes it
+    private Info activeInfo;                            // current playing video's metadata & subtitle tracks
     private List<Srt.Cue> cues;                         // the original, which the translations follow
     private final Layer[] layers = new Layer[2];        // what is shown: a main line, and maybe a second language
     private final List<Translator> translators = new ArrayList<>();
+    private Translator mainTranslator;
+    private Translator subTranslator;
+    private boolean systemPaused;
+    private boolean suppressMainForImageSub;
+    private boolean subViewTempTop;
+    private int lastPlayerSubtitleIndex = -1;
+    private int lastPokedCurrent = -1;
+    private long lastPokedPosMs = Long.MIN_VALUE;
+    private boolean wasPlayerPaused;
     private volatile int current;                       // the line on screen, for the translator
-    private String notice;                              // a short message in place of the subtitle
+    private final NoticeGate noticeGate = new NoticeGate();
+    private final NoticePolicy.Session noticeSession = new NoticePolicy.Session(noticeGate);
+    private String noticeViewText;
+    private int noticeViewGravity = -1;
+    private int noticeViewMarginY = -1;
+    private Runnable pendingProgressNotice;
+    private Runnable pendingNoticeHide;
+    private OnlineWaitGate activeOnlineWaitGate;
+    private Runnable pendingOnlineWaitTimeout;
+    private volatile Thread activeOnlineUpgradeThread;
     private boolean kept;
     private Front front;
     private final Clock clock = new Clock();
-    private int load;                                   // goes up with every new video: older answers are dropped
+    private volatile int load;                          // goes up with every new video: older answers are dropped
+    private volatile Future<?> activeWorkerTask;
+    private final java.util.concurrent.ConcurrentHashMap<String, Object> onlineDownloadLocks = new java.util.concurrent.ConcurrentHashMap<>();
+    private volatile boolean screenOff;
+    private boolean screenRegistered;
+    private long pausedSince;
+    private boolean serverClockMode;
+    private boolean serverMetaNullMode;
+    private boolean serverClockStopped;
+    private String serverClockStoppedItemId;
+    private boolean serverDiscoveryInFlight;
+    private int serverDiscoveryMisses;
+    private long serverDiscoveryNextMs;
+    private final ServerClock serverClock = new ServerClock();
+    private String serverItemId;
+    private MediaClient serverClient;
+    private AudioManager audioManager;
+    private volatile boolean mediaAudioActive;
+    private final AudioManager.AudioPlaybackCallback audioCallback = new AudioManager.AudioPlaybackCallback() {
+        @Override public void onPlaybackConfigChanged(List<AudioPlaybackConfiguration> configs) {
+            boolean active = hasMediaAudioConfig(configs) || isMusicActiveSafe();
+            boolean prev = mediaAudioActive;
+            mediaAudioActive = active;
+            if (active && !prev) {
+                serverClockStopped = false;
+                serverClockStoppedItemId = null;
+                check();
+            } else if (!active && prev) {
+                if (serverClockMode && serverItemId != null && !screenOff) {
+                    main.removeCallbacks(serverPoll);
+                    main.postDelayed(serverPoll, 600L);
+                }
+            }
+        }
+    };
+    private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            if (i == null) return;
+            String action = i.getAction();
+            if (Intent.ACTION_SCREEN_OFF.equals(action)) {
+                screenOff = true;
+                main.post(() -> {
+                    main.removeCallbacks(watch);
+                    main.removeCallbacks(tick);
+                    main.removeCallbacks(serverPoll);
+                    main.removeCallbacks(imageSubPoll);
+                    cancelNoticeRunnables();
+                    noticeSession.onScreenOff();
+                    hide();
+                    pauseTranslators(true);
+                });
+            } else if (Intent.ACTION_SCREEN_ON.equals(action)) {
+                screenOff = false;
+                main.post(() -> {
+                    check();
+                    scheduleImageSubPollIfNeeded();
+                });
+            }
+        }
+    };
 
     private static final class Layer {
         volatile List<Srt.Cue> cues;
@@ -67,19 +497,33 @@ public class CaptionService extends NotificationListenerService implements Share
         Layer(List<Srt.Cue> cues, boolean translated) { this.cues = cues; this.translated = translated; }
     }
 
+    private static final long[] RESYNC_DELAYS_MS = { 1500L, 3000L, 5000L };
     private final MediaSessionManager.OnActiveSessionsChangedListener changed = this::pick;
     private final Runnable tick = this::show;
     private final Runnable watch = this::check;
-    private final Runnable noticeOver = () -> { notice = null; show(); };
-    private final MediaController.Callback callback = new MediaController.Callback() {
-        @Override public void onPlaybackStateChanged(PlaybackState s) { check(); }
-        @Override public void onMetadataChanged(MediaMetadata m) { check(); }
-        @Override public void onSessionDestroyed() { resyncSessions(); }
+    private final Runnable serverPoll = this::pollServerClock;
+    private final Runnable imageSubPoll = this::pollPlayerImageSub;
+    private final Runnable resync = this::resyncSessions;
+    private Runnable pendingFind;
+    private Runnable pendingAgain;
+    private int resyncRetries;
+    private final Map<MediaSession.Token, MediaController> watched = new LinkedHashMap<>();
+    private final Map<MediaSession.Token, MediaController.Callback> watchedCallbacks = new HashMap<>();
+    // --- Step 2: Local video prototype ---
+    private boolean mediaReceiverRegistered;
+    private volatile AtomicBoolean localProbeCancel;
+    private volatile Silo activeSiloClient;
+    private final BroadcastReceiver mediaReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            LocalVideo.invalidateScanCache();
+        }
     };
+    // --- End Step 2 ---
 
     private static volatile CaptionService running;
 
     @Override public void onListenerConnected() {
+        if (sessions != null || worker != null || screenRegistered) stop();
         prefs = getSharedPreferences("emby", MODE_PRIVATE);
         if (!prefs.getBoolean("on", true)) {
             try { requestUnbind(); } catch (RuntimeException ignored) {}
@@ -92,9 +536,41 @@ public class CaptionService extends NotificationListenerService implements Share
             sessions.addOnActiveSessionsChangedListener(changed, me, main);
             List<MediaController> active = sessions.getActiveSessions(me);
             running = this;
+            keep(false);
             prefs.registerOnSharedPreferenceChangeListener(this);
+            PowerManager pm = getSystemService(PowerManager.class);
+            screenOff = pm != null && !pm.isInteractive();
+            IntentFilter sf = new IntentFilter();
+            sf.addAction(Intent.ACTION_SCREEN_OFF);
+            sf.addAction(Intent.ACTION_SCREEN_ON);
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(screenReceiver, sf, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(screenReceiver, sf);
+            }
+            screenRegistered = true;
+            // --- Step 2: Local video prototype (invalidate USB/storage scan cache on mount/unmount) ---
+            IntentFilter mf = new IntentFilter();
+            mf.addAction(Intent.ACTION_MEDIA_MOUNTED);
+            mf.addAction(Intent.ACTION_MEDIA_UNMOUNTED);
+            mf.addAction(Intent.ACTION_MEDIA_EJECT);
+            mf.addDataScheme("file");
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(mediaReceiver, mf, Context.RECEIVER_EXPORTED);
+            } else {
+                registerReceiver(mediaReceiver, mf);
+            }
+            mediaReceiverRegistered = true;
+            // --- End Step 2 ---
             worker = Executors.newSingleThreadExecutor();
             front = new Front(this);
+            audioManager = getSystemService(AudioManager.class);
+            if (audioManager != null) {
+                try {
+                    mediaAudioActive = isMediaAudioActive();
+                    audioManager.registerAudioPlaybackCallback(audioCallback, main);
+                } catch (RuntimeException ignored) {}
+            }
             worker.execute(() -> clear(this));
             pick(active);
         } catch (SecurityException e) {
@@ -146,6 +622,7 @@ public class CaptionService extends NotificationListenerService implements Share
             hardStop();
             return;
         }
+        keep(false);
         try {
             pick(sessions.getActiveSessions(new ComponentName(this, CaptionService.class)));
         } catch (SecurityException e) {
@@ -159,20 +636,36 @@ public class CaptionService extends NotificationListenerService implements Share
             try { sessions.removeOnActiveSessionsChangedListener(changed); } catch (RuntimeException ignored) {}
             sessions = null;
         }
+        if (screenRegistered) {
+            try { unregisterReceiver(screenReceiver); } catch (RuntimeException ignored) {}
+            screenRegistered = false;
+        }
+        // --- Step 2: Local video prototype ---
+        if (mediaReceiverRegistered) {
+            try { unregisterReceiver(mediaReceiver); } catch (RuntimeException ignored) {}
+            mediaReceiverRegistered = false;
+        }
+        // --- End Step 2 ---
+        if (audioManager != null) {
+            try { audioManager.unregisterAudioPlaybackCallback(audioCallback); } catch (RuntimeException ignored) {}
+            audioManager = null;
+        }
+        mediaAudioActive = false;
         if (prefs != null) {
             try { prefs.unregisterOnSharedPreferenceChangeListener(this); } catch (RuntimeException ignored) {}
         }
-        if (player != null) {
-            try { player.unregisterCallback(callback); } catch (RuntimeException ignored) {}
-            player = null;
-        }
+        unwatchAll();
+        player = null;
         activePkg = null;
+        main.removeCallbacks(resync);
+        resyncRetries = 0;
         forget();
         keep(false);
         if (worker != null) {
             worker.shutdownNow();
             worker = null;
         }
+        SUBTITLE_CACHE.clear();
     }
 
     @Override public void onSharedPreferenceChanged(SharedPreferences p, String key) {
@@ -181,49 +674,200 @@ public class CaptionService extends NotificationListenerService implements Share
             return;
         }
         if (!p.getBoolean("on", true)) return;
-        if (key != null && (key.matches("on|token|show|key|model|pick|online|online_pick|autosync|src_mode|ai_provider|main_lang|sub_lang")
-                || key.startsWith("platform_token_") || key.startsWith("ai_key_") || key.startsWith("ai_model_") || key.startsWith("ai_endpoint_"))) {
+        if (key != null && (key.matches("on|token|show|key|model|pick|online|online_pick|autosync|src_mode|ai_provider|main_lang|sub_lang|other_players_custom|pip_subs")
+                || LocalVideo.PREF_EMBEDDED.equals(key) || LocalVideo.PREF_SIDECAR.equals(key)
+                || key.startsWith("platform_token_") || key.startsWith("other_player_")
+                || key.startsWith("ai_key_") || key.startsWith("ai_model_") || key.startsWith("ai_endpoint_"))) {
             forget();
             if (sessions != null) resyncSessions();
             else check();
         }
-        if (key != null && key.matches("size|place|main_size|sub_size|main_pos|sub_pos")) hide(); // drawn anew when next needed
+        if (key != null && key.matches("size|place|main_size|sub_size|main_scale|sub_scale|main_color|sub_color|main_pos|sub_pos")) hide(); // drawn anew when next needed
     }
 
-    private static int sessionPriority(MediaController c) {
-        PlaybackState s = c.getPlaybackState();
-        if (s == null) return 0;
-        int st = s.getState();
+    @Override public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (view != null || subView != null || noticeView != null) {
+            hide();
+            show();
+        }
+    }
+
+    static boolean shouldClearCacheOnTrimMemory(int level) {
+        return level != TRIM_MEMORY_UI_HIDDEN && level >= TRIM_MEMORY_RUNNING_MODERATE;
+    }
+
+    @Override public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (shouldClearCacheOnTrimMemory(level)) {
+            SUBTITLE_CACHE.clear();
+        }
+    }
+
+    @Override public void onLowMemory() {
+        super.onLowMemory();
+        SUBTITLE_CACHE.clear();
+    }
+
+    static final class SessionCandidate {
+        final String pkg;
+        final int state;
+        final boolean foreground;
+        SessionCandidate(String pkg, int state, boolean foreground) {
+            this.pkg = pkg == null ? "" : pkg;
+            this.state = state;
+            this.foreground = foreground;
+        }
+    }
+
+    static int statePriority(int st) {
         if (st == PlaybackState.STATE_PLAYING) return 3;
         if (st == PlaybackState.STATE_BUFFERING || st == PlaybackState.STATE_FAST_FORWARDING || st == PlaybackState.STATE_REWINDING) return 2;
         if (st == PlaybackState.STATE_PAUSED) return 1;
         return 0;
     }
 
-    private void pick(List<MediaController> active) {
-        if (prefs == null || !prefs.getBoolean("on", true)) { hardStop(); return; }
-        MediaController found = null;
+    /**
+     * Selects the best MediaSession index:
+     * Priority: PLAYING > BUFFERING/FF/RW > PAUSED > NONE/other.
+     * Tie-breaker: prefers the app currently in the foreground.
+     */
+    static int selectBestSessionIndex(List<SessionCandidate> candidates) {
+        if (candidates == null || candidates.isEmpty()) return -1;
+        int bestIdx = -1;
         int bestPri = -1;
+        boolean bestFg = false;
+        for (int i = 0; i < candidates.size(); i++) {
+            SessionCandidate c = candidates.get(i);
+            int pri = statePriority(c.state);
+            if (bestIdx < 0 || pri > bestPri || (pri == bestPri && c.foreground && !bestFg)) {
+                bestIdx = i;
+                bestPri = pri;
+                bestFg = c.foreground;
+            }
+        }
+        return bestIdx;
+    }
+
+    /** True when another supported player (other than selectedIndex) is actively playing or buffering. */
+    static boolean hasOtherActivePlayer(List<SessionCandidate> candidates, int selectedIndex) {
+        if (candidates == null) return false;
+        for (int i = 0; i < candidates.size(); i++) {
+            if (i == selectedIndex) continue;
+            if (statePriority(candidates.get(i).state) >= 2) return true;
+        }
+        return false;
+    }
+
+    static long nextResyncDelay(int attempt) {
+        return attempt >= 0 && attempt < RESYNC_DELAYS_MS.length ? RESYNC_DELAYS_MS[attempt] : -1L;
+    }
+
+    private void unwatchAll() {
+        for (Map.Entry<MediaSession.Token, MediaController> e : watched.entrySet()) {
+            MediaController.Callback cb = watchedCallbacks.get(e.getKey());
+            if (cb != null) {
+                try { e.getValue().unregisterCallback(cb); } catch (RuntimeException ignored) {}
+            }
+        }
+        watched.clear();
+        watchedCallbacks.clear();
+    }
+
+    private void syncWatchedSessions(List<MediaController> active) {
+        Set<MediaSession.Token> keepTokens = new HashSet<>();
         if (active != null) {
             for (MediaController c : active) {
-                if (MediaClient.forPackage(prefs, c.getPackageName()) != null) {
-                    int pri = sessionPriority(c);
-                    if (found == null || pri > bestPri) {
-                        found = c;
-                        bestPri = pri;
-                    }
+                if (c == null || !MediaClient.isSupported(prefs, c.getPackageName())) continue;
+                MediaSession.Token tok = c.getSessionToken();
+                keepTokens.add(tok);
+                if (!watched.containsKey(tok)) {
+                    final MediaSession.Token tokenRef = tok;
+                    MediaController.Callback cb = new MediaController.Callback() {
+                        @Override public void onPlaybackStateChanged(PlaybackState s) { reselectFromWatched(); }
+                        @Override public void onMetadataChanged(MediaMetadata m) { reselectFromWatched(); }
+                        @Override public void onSessionDestroyed() {
+                            MediaController dead = watched.remove(tokenRef);
+                            MediaController.Callback deadCb = watchedCallbacks.remove(tokenRef);
+                            if (dead != null && deadCb != null) {
+                                try { dead.unregisterCallback(deadCb); } catch (RuntimeException ignored) {}
+                            }
+                            resyncRetries = 0;
+                            resyncSessions();
+                        }
+                    };
+                    try {
+                        c.registerCallback(cb, main);
+                        watched.put(tok, c);
+                        watchedCallbacks.put(tok, cb);
+                    } catch (RuntimeException ignored) {}
                 }
+            }
+        }
+        Iterator<Map.Entry<MediaSession.Token, MediaController>> it = watched.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<MediaSession.Token, MediaController> e = it.next();
+            if (!keepTokens.contains(e.getKey())) {
+                MediaController.Callback cb = watchedCallbacks.remove(e.getKey());
+                if (cb != null) {
+                    try { e.getValue().unregisterCallback(cb); } catch (RuntimeException ignored) {}
+                }
+                it.remove();
+            }
+        }
+    }
+
+    private void pick(List<MediaController> active) {
+        if (prefs == null || !prefs.getBoolean("on", true)) { hardStop(); return; }
+        syncWatchedSessions(active);
+        reselectFromWatched();
+    }
+
+    private void reselectFromWatched() {
+        if (prefs == null || !prefs.getBoolean("on", true)) { hardStop(); return; }
+        List<MediaController> list = new ArrayList<>(watched.values());
+        String fgApp = front != null ? front.current() : null;
+        List<SessionCandidate> cands = new ArrayList<>(list.size());
+        for (MediaController c : list) {
+            PlaybackState ps = c.getPlaybackState();
+            int st = ps == null ? PlaybackState.STATE_NONE : ps.getState();
+            boolean fg = fgApp != null && fgApp.equals(c.getPackageName());
+            cands.add(new SessionCandidate(c.getPackageName(), st, fg));
+        }
+        int bestIdx = selectBestSessionIndex(cands);
+        MediaController found = bestIdx >= 0 ? list.get(bestIdx) : null;
+        if (found != null) {
+            resyncRetries = 0;
+            main.removeCallbacks(resync);
+        } else {
+            main.removeCallbacks(resync);
+            long delay = nextResyncDelay(resyncRetries);
+            if (delay > 0) {
+                resyncRetries++;
+                main.postDelayed(resync, delay);
             }
         }
         if (player != null && found != null && player.getSessionToken().equals(found.getSessionToken())) {
             check();
             return;
         }
-        if (player != null) player.unregisterCallback(callback);
+        if (player != null || found == null) {
+            forget();
+        }
         player = found;
         activePkg = found == null ? null : found.getPackageName();
-        if (player != null) player.registerCallback(callback, main);
+        clock.setLateMs(Clock.lateMsForPackage(activePkg));
         check();
+    }
+
+    private boolean hasOtherActiveWatchedPlayer(MediaController exclude) {
+        MediaSession.Token exTok = exclude == null ? null : exclude.getSessionToken();
+        for (Map.Entry<MediaSession.Token, MediaController> e : watched.entrySet()) {
+            if (exTok != null && exTok.equals(e.getKey())) continue;
+            PlaybackState ps = e.getValue().getPlaybackState();
+            if (ps != null && statePriority(ps.getState()) >= 2) return true;
+        }
+        return false;
     }
 
     /** A new video, a stop, or just a new position. */
@@ -231,49 +875,226 @@ public class CaptionService extends NotificationListenerService implements Share
         if (prefs == null || !prefs.getBoolean("on", true)) { hardStop(); return; }
         PlaybackState s = player == null ? null : player.getPlaybackState();
         MediaMetadata m = player == null ? null : player.getMetadata();
-        boolean activeState = s != null && s.getState() != PlaybackState.STATE_STOPPED
+        boolean normalActive = s != null && s.getState() != PlaybackState.STATE_STOPPED
                 && s.getState() != PlaybackState.STATE_NONE && s.getState() != PlaybackState.STATE_ERROR;
-        boolean supported = activePkg != null && MediaClient.forPackage(prefs, activePkg) != null;
+        boolean supportsSessions = activePkg != null && MediaClient.supportsServerSessions(prefs, activePkg);
+        boolean stateNone = s == null || s.getState() == PlaybackState.STATE_NONE;
+        boolean supported = activePkg != null && MediaClient.isSupported(prefs, activePkg);
+
+        if (normalActive) {
+            serverClockStopped = false;
+            serverClockStoppedItemId = null;
+        }
+
+        // Metadata-less STATE_NONE server players (e.g. Jellyfin for Android TV 0.20.3):
+        // Never poll on the home screen or while another supported player is actively playing.
+        if (!normalActive && stateNone && supportsSessions && m == null && !hasOtherActiveWatchedPlayer(player)) {
+            boolean audioOn = isMediaAudioActive();
+            mediaAudioActive = audioOn;
+            boolean haveActiveSession = serverClockMode && serverItemId != null;
+            if ((!audioOn && !haveActiveSession) || (serverClockStopped && !audioOn)) {
+                pausedSince = 0;
+                keep(false);
+                if (serverClockMode || video != null || cues != null) forget();
+                return;
+            }
+            keep(true);
+            if (screenOff) {
+                main.removeCallbacks(watch);
+                main.removeCallbacks(tick);
+                main.removeCallbacks(serverPoll);
+                hide();
+                pauseTranslators(true);
+                return;
+            }
+            serverClockMode = true;
+            serverMetaNullMode = true;
+            boolean isPaused = serverClock.isPaused();
+            long now = SystemClock.elapsedRealtime();
+            if (isPaused) {
+                if (pausedSince == 0) pausedSince = now;
+            } else {
+                if (wasPlayerPaused) {
+                    for (Translator t : translators) t.onUserResume();
+                }
+                pausedSince = 0;
+            }
+            wasPlayerPaused = isPaused;
+            boolean longPaused = isPaused && (now - pausedSince >= LONG_PAUSE_MS);
+            pauseTranslators(longPaused);
+
+            boolean seen = isVisible(s);
+            if (seen && serverItemId == null && !serverDiscoveryInFlight && audioOn && now >= serverDiscoveryNextMs) {
+                discoverDeviceSession(activePkg, load);
+            }
+            main.removeCallbacks(watch);
+            main.postDelayed(watch, longPaused ? 5000 : 2000);
+            if (seen) show(true);
+            else { main.removeCallbacks(tick); hide(); }
+            return;
+        }
+
+        String metaTitle = m != null ? describe(m) : null;
+        boolean serverFallback = !normalActive && stateNone && supportsSessions && m != null && !serverClockStopped;
+        boolean activeState = normalActive || serverFallback;
 
         // Player just started playing/buffering before metadata is populated: wait briefly instead of giving up
-        if (activeState && supported && m == null) {
+        if (normalActive && supported && m == null) {
             keep(true);
             main.removeCallbacks(watch);
             main.postDelayed(watch, 1500);
             return;
         }
 
+        if (m != null && shouldSkipMedia(m)) {
+            keep(false);
+            forget();
+            return;
+        }
         boolean up = activeState && m != null && supported;
         keep(up);
-        if (!up) { forget(); return; }
-        String title = describe(m);
-        boolean seen = front.is(activePkg);
-        if (seen && !title.equals(video)) {
+        if (!up) { pausedSince = 0; forget(); return; }
+        if (screenOff) {
+            main.removeCallbacks(watch);
+            main.removeCallbacks(tick);
+            main.removeCallbacks(serverPoll);
+            hide();
+            pauseTranslators(true);
+            return;
+        }
+        if (normalActive && serverClockMode) {
+            serverClockMode = false;
+            serverMetaNullMode = false;
+            serverClock.reset();
+            main.removeCallbacks(serverPoll);
+        } else if (serverFallback) {
+            serverClockMode = true;
+            serverMetaNullMode = false;
+        }
+        boolean isPaused = serverClockMode ? serverClock.isPaused() : (s != null && s.getState() == PlaybackState.STATE_PAUSED);
+        long now = SystemClock.elapsedRealtime();
+        if (isPaused) {
+            if (pausedSince == 0) pausedSince = now;
+        } else {
+            if (wasPlayerPaused) {
+                for (Translator t : translators) t.onUserResume();
+            }
+            pausedSince = 0;
+        }
+        wasPlayerPaused = isPaused;
+        boolean longPaused = isPaused && (now - pausedSince >= LONG_PAUSE_MS);
+        pauseTranslators(longPaused);
+
+        String title = metaTitle;
+        String mediaId = extractMediaId(m);
+        String videoKey = videoCacheKey(activePkg, title, mediaId);
+        boolean seen = isVisible(s);
+        if (seen && !videoKey.equals(video)) {
+            boolean keepServerMode = serverFallback;
             forget();
-            video = title;
-            if (!title.replace("|", "").isEmpty()) find(activePkg, title, m.getLong(MediaMetadata.METADATA_KEY_DURATION), load, 1, 0);
+            serverClockMode = keepServerMode;
+            video = videoKey;
+            if (!title.replace("|", "").isEmpty() || !mediaId.isEmpty()) {
+                final String pkgSnap = activePkg;
+                final String mediaIdSnap = mediaId;
+                final long durSnap = m.getLong(MediaMetadata.METADATA_KEY_DURATION);
+                final int mineSnap = load;
+                Info cached = Info.read(prefs);
+                boolean known = isCachedInfoMatch(cached, pkgSnap, title, mediaIdSnap);
+                if (known) {
+                    find(pkgSnap, title, mediaIdSnap, durSnap, mineSnap, 1, 0);
+                } else {
+                    if (pendingFind != null) main.removeCallbacks(pendingFind);
+                    pendingFind = () -> {
+                        pendingFind = null;
+                        if (mineSnap != load) return;
+                        if (screenOff) { video = null; return; }
+                        find(pkgSnap, title, mediaIdSnap, durSnap, mineSnap, 1, 0);
+                    };
+                    main.postDelayed(pendingFind, FIND_DEBOUNCE_MS);
+                }
+            }
         }
         main.removeCallbacks(watch);
-        main.postDelayed(watch, 1000);          // Android has no event for "another app came up": look once a second while playing
-        if (seen) show();
+        main.postDelayed(watch, longPaused ? 5000 : 1000);
+        if (seen) show(true);
         else { main.removeCallbacks(tick); hide(); }
     }
 
+    /** Skips short clips (<3 min) and obvious music tracks (artist+album+track# under 10 min). */
+    static boolean shouldSkipMedia(MediaMetadata m) {
+        if (m == null) return false;
+        long dur = m.getLong(MediaMetadata.METADATA_KEY_DURATION);
+        if (dur > 0 && dur < MIN_VIDEO_DURATION_MS) return true;
+        if (dur > 0 && dur < MUSIC_MAX_DURATION_MS && m.getLong(MediaMetadata.METADATA_KEY_TRACK_NUMBER) > 0) {
+            CharSequence artist = m.getText(MediaMetadata.METADATA_KEY_ARTIST);
+            CharSequence album = m.getText(MediaMetadata.METADATA_KEY_ALBUM);
+            if (artist != null && artist.length() > 0 && album != null && album.length() > 0) return true;
+        }
+        return false;
+    }
+
+    static boolean isTelevision(Context c) {
+        if (c == null) return false;
+        UiModeManager ui = c.getSystemService(UiModeManager.class);
+        if (ui != null && ui.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION) return true;
+        PackageManager pm = c.getPackageManager();
+        return pm != null && pm.hasSystemFeature("amazon.hardware.fire_tv");
+    }
+
     /**
-     * A TV short of memory stops a plain listener after a few seconds (seen on a Fire TV with 1.8 GB), and brings it
-     * back 16 s later. In the foreground it is left alone, so it is there for as long as a video is up.
+     * Pure decision for foreground persistence:
+     * - TV (Android TV, Google TV, Fire TV): stay in foreground whenever Floating Subtitles is ON
+     *   and the listener is connected (including idle, stopped, switching video/player, and screen off).
+     * - Phone / tablet: stay in foreground only while a supported video is active.
      */
-    private void keep(boolean up) {
+    static boolean shouldKeepForeground(boolean isTv, boolean enabled, boolean connected, boolean videoActive) {
+        if (!enabled || !connected) return false;
+        return isTv || videoActive;
+    }
+
+    static boolean isPipSubsEnabled(Context c, SharedPreferences p) {
+        boolean def = !isTelevision(c);
+        return p != null ? p.getBoolean(PREF_PIP_SUBS, def) : def;
+    }
+
+    private void pauseTranslators(boolean paused) {
+        systemPaused = paused;
+        applyTranslatorPauseStates(paused ? "playback_or_screen" : "resumed");
+    }
+
+    private void applyTranslatorPauseStates(String reason) {
+        for (Translator t : translators) {
+            boolean shouldPause = systemPaused || (t == mainTranslator && suppressMainForImageSub);
+            String r = (t == mainTranslator && suppressMainForImageSub && !systemPaused) ? "player_image_sub" : reason;
+            t.setPaused(shouldPause, r);
+        }
+    }
+
+    /**
+     * A TV short of memory kills a non-foreground listener within seconds (seen on a 1.8 GB Fire TV)
+     * with exponentially increasing restart delays (16 s -> 64 s). Keeping TV in foreground while
+     * enabled & connected avoids LMK kills between episodes; phone/tablet only enters foreground during playback.
+     */
+    private void keep(boolean videoActive) {
+        boolean enabled = prefs != null && prefs.getBoolean("on", true);
+        boolean connected = sessions != null;
+        boolean up = shouldKeepForeground(isTelevision(this), enabled, connected, videoActive);
         if (up == kept) return;
-        kept = up;
-        if (!up) { stopForeground(true); return; }
+        if (!up) {
+            kept = false;
+            try { stopForeground(true); } catch (RuntimeException ignored) {}
+            return;
+        }
         NotificationManager n = getSystemService(NotificationManager.class);
         if (n == null) return;
-        n.createNotificationChannel(new NotificationChannel("on", "Captions", NotificationManager.IMPORTANCE_MIN));
         try {
+            n.createNotificationChannel(new NotificationChannel("on", "Captions", NotificationManager.IMPORTANCE_MIN));
             startForeground(1, new Notification.Builder(this, "on").setSmallIcon(R.drawable.icon)
                     .setContentTitle("SubOverlay").setContentText("Subtitles active").build());
+            kept = true;
         } catch (RuntimeException e) {
+            kept = false;
             Log.w(TAG, "Not in the foreground: " + e.getClass().getSimpleName());       // still works, just less safely
         }
     }
@@ -289,72 +1110,495 @@ public class CaptionService extends NotificationListenerService implements Share
         return s.toString();
     }
 
+    private static String extractMediaId(MediaMetadata m) {
+        if (m == null) return "";
+        String id = m.getString(MediaMetadata.METADATA_KEY_MEDIA_ID);
+        return id == null ? "" : id.trim();
+    }
+
+    /** For Silo, includes mediaId so two shows with the same episode title never collide. */
+    static String videoCacheKey(String pkg, String title, String mediaId) {
+        String t = title == null ? "" : title;
+        if ("silo".equals(MediaClient.platformForPackage(pkg))) {
+            String mid = mediaId == null ? "" : mediaId.trim();
+            if (!mid.isEmpty()) return t + "##mediaId:" + mid;
+        }
+        return t;
+    }
+
+    /** For Silo, Info cache matches only when both title and mediaId match. */
+    static boolean isCachedInfoMatch(Info cached, String pkg, String title, String mediaId) {
+        if (cached == null || title == null || !title.equals(cached.title)) return false;
+        if ("silo".equals(MediaClient.platformForPackage(pkg))) {
+            String cur = mediaId == null ? "" : mediaId.trim();
+            String old = cached.mediaId == null ? "" : cached.mediaId.trim();
+            return cur.equals(old);
+        }
+        return true;
+    }
+
+    private boolean isMusicActiveSafe() {
+        AudioManager am = audioManager != null ? audioManager : getSystemService(AudioManager.class);
+        if (am == null) return false;
+        try { return am.isMusicActive(); } catch (RuntimeException e) { return false; }
+    }
+
+    private static boolean hasMediaAudioConfig(List<AudioPlaybackConfiguration> configs) {
+        if (configs == null) return false;
+        for (AudioPlaybackConfiguration cfg : configs) {
+            if (cfg == null) continue;
+            AudioAttributes attr = cfg.getAudioAttributes();
+            if (attr == null) continue;
+            int u = attr.getUsage();
+            if (u == AudioAttributes.USAGE_MEDIA || u == AudioAttributes.USAGE_GAME) return true;
+        }
+        return false;
+    }
+
+    private boolean isMediaAudioActive() {
+        AudioManager am = audioManager != null ? audioManager : getSystemService(AudioManager.class);
+        if (am == null) return false;
+        try {
+            if (am.isMusicActive()) return true;
+            return hasMediaAudioConfig(am.getActivePlaybackConfigurations());
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private String globalDeviceName() {
+        try {
+            String n = Settings.Global.getString(getContentResolver(), Settings.Global.DEVICE_NAME);
+            if (n != null && !n.trim().isEmpty()) return n.trim();
+        } catch (RuntimeException ignored) {}
+        try {
+            String n = Settings.Global.getString(getContentResolver(), "device_name");
+            if (n != null && !n.trim().isEmpty()) return n.trim();
+        } catch (RuntimeException ignored) {}
+        return "";
+    }
+
     private void forget() {
         load++;
+        SUBTITLE_CACHE.wakeWaiters();
+        // --- Step 2: Local video prototype ---
+        AtomicBoolean prevCancel = localProbeCancel;
+        if (prevCancel != null) prevCancel.set(true);
+        localProbeCancel = null;
+        Silo prevSilo = activeSiloClient;
+        if (prevSilo != null) prevSilo.cancel();
+        activeSiloClient = null;
+        // --- End Step 2 ---
         clock.reset();
+        serverClockMode = false;
+        serverMetaNullMode = false;
+        serverDiscoveryInFlight = false;
+        serverDiscoveryMisses = 0;
+        serverDiscoveryNextMs = 0L;
+        serverClock.reset();
+        serverItemId = null;
+        serverClient = null;
         video = null;
+        activeInfo = null;
         cues = null;
         layers[0] = layers[1] = null;
         current = 0;
+        lastPokedCurrent = -1;
+        lastPokedPosMs = Long.MIN_VALUE;
+        wasPlayerPaused = false;
+        pausedSince = 0;
         for (Translator t : translators) t.end();
         translators.clear();
-        notice = null;
-        main.removeCallbacksAndMessages(null);
+        mainTranslator = null;
+        subTranslator = null;
+        Future<?> prevTask = activeWorkerTask;
+        activeWorkerTask = null;
+        if (prevTask != null) prevTask.cancel(true);
+        systemPaused = false;
+        suppressMainForImageSub = false;
+        subViewTempTop = false;
+        lastPlayerSubtitleIndex = -1;
+        cancelPendingOnlineWait();
+        cancelNoticeRunnables();
+        noticeSession.reset();
+        // Only cancel our own runnables — NEVER removeCallbacksAndMessages(null),
+        // which also wipes queued MediaSessionManager.OnActiveSessionsChangedListener callbacks on main!
+        main.removeCallbacks(tick);
+        main.removeCallbacks(watch);
+        main.removeCallbacks(serverPoll);
+        main.removeCallbacks(imageSubPoll);
+        if (pendingFind != null) { main.removeCallbacks(pendingFind); pendingFind = null; }
+        if (pendingAgain != null) { main.removeCallbacks(pendingAgain); pendingAgain = null; }
         hide();
     }
 
-    private void find(String pkg, String title, long duration, int mine, int attempt, int offline) {
+    private void cancelPendingOnlineWait() {
+        OnlineWaitGate gate = activeOnlineWaitGate;
+        activeOnlineWaitGate = null;
+        if (gate != null) gate.cancel();
+        if (pendingOnlineWaitTimeout != null) {
+            main.removeCallbacks(pendingOnlineWaitTimeout);
+            pendingOnlineWaitTimeout = null;
+        }
+        Thread t = activeOnlineUpgradeThread;
+        activeOnlineUpgradeThread = null;
+        if (t != null) t.interrupt();
+    }
+
+    private void clearOnlineWait(OnlineWaitGate gate) {
+        if (gate != null && activeOnlineWaitGate == gate) {
+            activeOnlineWaitGate = null;
+            if (pendingOnlineWaitTimeout != null) {
+                main.removeCallbacks(pendingOnlineWaitTimeout);
+                pendingOnlineWaitTimeout = null;
+            }
+            activeOnlineUpgradeThread = null;
+        }
+    }
+
+    /**
+     * Discovers the active video from server /Sessions when MediaSession reports STATE_NONE and metadata == null
+     * (e.g. Jellyfin for Android TV 0.20.3). Requires strict Client + DeviceName match on this exact device.
+     */
+    static long serverDiscoveryBackoffMs(int misses) {
+        if (misses <= 1) return 2_000L;
+        if (misses == 2) return 4_000L;
+        if (misses == 3) return 8_000L;
+        return 10_000L;
+    }
+
+    private void recordServerDiscoveryMiss() {
+        serverDiscoveryInFlight = false;
+        serverDiscoveryMisses++;
+        serverDiscoveryNextMs = SystemClock.elapsedRealtime() + serverDiscoveryBackoffMs(serverDiscoveryMisses);
+    }
+
+    private void discoverDeviceSession(String pkg, int mine) {
+        if (worker == null || worker.isShutdown() || pkg == null) return;
+        serverDiscoveryInFlight = true;
+        final String buildModel = Build.MODEL == null ? "" : Build.MODEL;
+        final String devName = globalDeviceName();
+        activeWorkerTask = worker.submit(() -> {
+            try {
+                if (mine != load) return;
+                MediaClient matchedClient = null;
+                MediaClient.SessionState matchedState = null;
+                boolean sawIoError = false;
+                for (MediaClient cand : MediaClient.signedInServersForPackage(prefs, pkg)) {
+                    if (mine != load) return;
+                    try {
+                        MediaClient.SessionState st = cand.deviceSession(pkg, buildModel, devName);
+                        if (st != null && st.ambiguous) {
+                            post(mine, this::recordServerDiscoveryMiss);
+                            return;
+                        }
+                        if (st != null && st.active && st.playing != null && !st.playing.music) {
+                            matchedClient = cand;
+                            matchedState = st;
+                            break;
+                        }
+                    } catch (IOException ioe) {
+                        if (!(ioe instanceof Emby.Failure)) sawIoError = true;
+                    } catch (Exception ignored) {}
+                }
+                if (mine != load) return;
+                if (matchedClient == null || matchedState == null) {
+                    if (NoticePolicy.shouldShowNoNetworkOnFindRetry(sawIoError, isNetworkAvailable())) {
+                        post(mine, () -> showImmediateNotice(NoticePolicy.KEY_NO_NETWORK, tr(R.string.notice_no_network)));
+                    }
+                    post(mine, this::recordServerDiscoveryMiss);
+                    return;
+                }
+                final MediaClient client = matchedClient;
+                final MediaClient.SessionState st = matchedState;
+                final String itemId = st.playing.itemId;
+                if (itemId == null || itemId.isEmpty()) {
+                    post(mine, this::recordServerDiscoveryMiss);
+                    return;
+                }
+                // Reuse cached Info if same itemId; otherwise fetch from server
+                Info info = Info.read(prefs);
+                boolean known = info != null && itemId.equals(info.itemId);
+                if (!known) {
+                    info = client.info(st.playing);
+                    if (mine != load) return;
+                    info.title = st.title;
+                    info.save(prefs);
+                }
+                final Info resolvedInfo = info;
+                post(mine, () -> {
+                    serverDiscoveryInFlight = false;
+                    serverDiscoveryMisses = 0;
+                    serverDiscoveryNextMs = 0L;
+                    serverClockMode = true;
+                    serverMetaNullMode = true;
+                    serverClockStopped = false;
+                    serverClockStoppedItemId = null;
+                    serverClient = client;
+                    serverItemId = itemId;
+                    video = "server:" + itemId;
+                    long nowRt = SystemClock.elapsedRealtime();
+                    serverClock.reset();
+                    serverClock.onPoll(st.positionMs, st.paused, nowRt);
+                    main.removeCallbacks(serverPoll);
+                    if (!screenOff) main.postDelayed(serverPoll, serverClock.nextPollDelayMs(nowRt));
+                });
+                if (mine != load) return;
+                prepare(client, resolvedInfo, mine, known);
+                if (known && mine == load) {
+                    refreshCachedInfoInBackground(client, resolvedInfo, st.playing, mine);
+                }
+            } catch (Exception e) {
+                boolean ioRetry = e instanceof IOException && !(e instanceof Emby.Failure);
+                if (NoticePolicy.shouldShowNoNetworkOnFindRetry(ioRetry, isNetworkAvailable())) {
+                    post(mine, () -> showImmediateNotice(NoticePolicy.KEY_NO_NETWORK, tr(R.string.notice_no_network)));
+                }
+                post(mine, () -> {
+                    recordServerDiscoveryMiss();
+                    serverItemId = null;
+                    serverClient = null;
+                    video = null;
+                    if (!screenOff) {
+                        main.removeCallbacks(watch);
+                        main.postDelayed(watch, 4000L);
+                    }
+                });
+            }
+        });
+    }
+
+    private void pollServerClock() {
+        if (!serverClockMode || serverClockStopped || screenOff || serverClient == null || serverItemId == null) return;
         if (worker == null || worker.isShutdown()) return;
-        MediaClient client = MediaClient.forPackage(prefs, pkg);
-        if (client == null) return;
+        final int mine = load;
+        final MediaClient c = serverClient;
+        final String id = serverItemId;
+        final boolean metaNull = serverMetaNullMode;
+        final String pkgSnap = activePkg;
+        final String buildModel = Build.MODEL == null ? "" : Build.MODEL;
+        final String devName = globalDeviceName();
         worker.execute(() -> {
             try {
+                MediaClient.SessionState st = metaNull
+                        ? c.deviceSession(pkgSnap, buildModel, devName)
+                        : c.sessionState(id);
+                post(mine, () -> {
+                    if (!serverClockMode || screenOff) return;
+                    if (st == null || !st.active || st.ambiguous) {
+                        serverClockStopped = true;
+                        serverClockStoppedItemId = id;
+                        keep(false);
+                        forget();
+                        return;
+                    }
+                    // Next episode / switched video while metadata remains null
+                    if (metaNull && st.playing != null && st.playing.itemId != null
+                            && !st.playing.itemId.isEmpty() && !st.playing.itemId.equals(id)) {
+                        forget();
+                        serverClockMode = true;
+                        serverMetaNullMode = true;
+                        discoverDeviceSession(pkgSnap, load);
+                        return;
+                    }
+                    long nowRt = SystemClock.elapsedRealtime();
+                    serverClock.onPoll(st.positionMs, st.paused, nowRt);
+                    updatePlayerImageSubState(st.subtitleIndex);
+                    show(isVisible(player == null ? null : player.getPlaybackState()));
+                    main.removeCallbacks(serverPoll);
+                    if (!screenOff) main.postDelayed(serverPoll, serverClock.nextPollDelayMs(nowRt));
+                });
+            } catch (Exception e) {
+                post(mine, () -> {
+                    if (serverClockMode && !serverClockStopped && !screenOff) {
+                        main.removeCallbacks(serverPoll);
+                        main.postDelayed(serverPoll, serverClock.nextPollDelayMs(SystemClock.elapsedRealtime()));
+                    }
+                });
+            }
+        });
+    }
+
+    private void find(String pkg, String title, String mediaId, long duration, int mine, int attempt, int offline) {
+        if (worker == null || worker.isShutdown()) return;
+        MediaClient initialClient = MediaClient.forPackage(this, prefs, pkg);
+        if (initialClient == null) return;
+        final boolean hybrid = MediaClient.isHybridAddonPlayer(pkg);
+        final AtomicBoolean cancel = new AtomicBoolean(false);
+        localProbeCancel = cancel;
+        if (initialClient instanceof Silo) {
+            Silo siloClient = (Silo) initialClient;
+            siloClient.setCancelFlag(cancel);
+            activeSiloClient = siloClient;
+        }
+        activeWorkerTask = worker.submit(() -> {
+            try {
+                if (mine != load || cancel.get()) return;
+                MediaClient client = initialClient;
+                if (client instanceof GenericMediaClient) {
+                    ((GenericMediaClient) client).setCancelFlag(cancel);
+                }
                 // The same video as last time (this service was restarted, or it was paused for long): all known already
                 Info info = Info.read(prefs);
-                boolean known = info != null && info.title.equals(title);
+                boolean known = isCachedInfoMatch(info, pkg, title, mediaId);
+                if (known && info.itemId != null && info.itemId.startsWith("local_")
+                        && !(client instanceof GenericMediaClient) && OtherPlayersConfig.isEnabled(prefs, pkg)) {
+                    GenericMediaClient gc = new GenericMediaClient(pkg, this, prefs);
+                    gc.setCancelFlag(cancel);
+                    client = gc;
+                }
+                if (known && client instanceof GenericMediaClient) {
+                    // Always re-check local files & toggles for Other Players so edited/added sidecars or toggle flips take effect
+                    String curSig = ((GenericMediaClient) client).checkLocalSignature(title, duration);
+                    if (mine != load || cancel.get()) return;
+                    if (curSig == null || !curSig.equals(info.localSig)) {
+                        known = false;
+                    } else if (((GenericMediaClient) client).refreshSavedLocalTracks(info)) {
+                        try { info.save(prefs); } catch (Exception ignored) {}
+                    }
+                }
                 if (!known) {
-                    Emby.Playing p = client.playing(title, duration, attempt == TRIES);
-                    if (p == null && attempt > 1) p = client.recent(title, duration);
+                    long qStart = SystemClock.elapsedRealtime();
+                    Emby.Playing p = null;
+                    if (client instanceof Silo) {
+                        p = ((Silo) client).findVideo(title, mediaId, duration);
+                    } else if (hybrid && !"other".equals(client.platformId())) {
+                        // Hybrid app (e.g. Nuvio): check signed-in Emby/Jellyfin /Sessions with strict title match ONLY
+                        // (never duration-only lastTry or recent() guesses), then fall back to GenericMediaClient.
+                        for (MediaClient cand : MediaClient.signedInServersForPackage(prefs, pkg)) {
+                            try {
+                                Emby.Playing match = cand.playing(title, duration, false);
+                                if (match != null) {
+                                    client = cand;
+                                    p = match;
+                                    break;
+                                }
+                            } catch (Exception ignored) {}
+                        }
+                        if (p == null && OtherPlayersConfig.isEnabled(prefs, pkg)) {
+                            GenericMediaClient gc = new GenericMediaClient(pkg, this, prefs);
+                            localProbeCancel = cancel;
+                            gc.setCancelFlag(cancel);
+                            client = gc;
+                            p = client.playing(title, duration, false);
+                        }
+                    } else {
+                        p = client.playing(title, duration, attempt == TRIES);
+                        if (p == null && attempt > 1) p = client.recent(title, duration);
+                    }
+                    if (mine != load || cancel.get()) return;
                     if (p == null) {
-                        if (attempt < TRIES) again(pkg, title, duration, mine, attempt + 1, 0);
-                        else post(mine, () -> say("找不到影片資料"));
+                        Log.i(TAG, "platform query platform=" + client.platformId()
+                                + " ms=" + (SystemClock.elapsedRealtime() - qStart) + " result=not_found");
+                        // For Other Players, null means neither local subtitles nor Cinemeta matched: stop silently.
+                        if ("other".equals(client.platformId())) return;
+                        if (attempt < TRIES) again(pkg, title, mediaId, duration, mine, attempt + 1, 0);
+                        else post(mine, () -> showImmediateNotice(NoticePolicy.KEY_NO_VIDEO, tr(R.string.notice_no_video)));
                         return;
                     }
                     if (p.music) return;
                     info = client.info(p);
                     info.title = title;
+                    info.mediaId = mediaId == null ? "" : mediaId;
                     info.save(prefs);
+                    Log.i(TAG, "platform query platform=" + client.platformId()
+                            + " ms=" + (SystemClock.elapsedRealtime() - qStart)
+                            + " result=ok tracks=" + info.tracks.size() + " img=" + info.imageTracks.size());
                 }
-                prepare(client, info, mine);
-                if (known) choiceInPlayer(client, info, duration, mine);
+                if (mine != load || cancel.get()) return;
+                boolean skipServerSessions = "other".equals(client.platformId()) || "silo".equals(client.platformId());
+                if (!skipServerSessions && info.itemId != null && !info.itemId.isEmpty()) {
+                    final MediaClient sc = client;
+                    final String sid = info.itemId;
+                    post(mine, () -> {
+                        serverClient = sc;
+                        serverItemId = sid;
+                        if (serverClockMode && !serverClockStopped && !screenOff) {
+                            main.removeCallbacks(serverPoll);
+                            pollServerClock();
+                        }
+                    });
+                }
+                prepare(client, info, mine, known);
+                if (known && !skipServerSessions && mine == load) choiceInPlayer(client, info, duration, mine);
+            } catch (MkvSubtitles.CancelledException ignored) {
+                // Playback stopped or switched while scanning local subtitles or waiting on Silo: abort silently.
             } catch (Exception e) {
+                if (mine != load) return;
                 // No way to the server at all: right after the TV starts, the network may still be coming up
                 // or it broke off half way
                 boolean away = e instanceof SocketException || e instanceof UnknownHostException;
                 if (e instanceof IOException && !(e instanceof Emby.Failure) && offline < (away ? 20 : 3)) {
-                    again(pkg, title, duration, mine, attempt, offline + 1);
+                    if (NoticePolicy.shouldShowNoNetworkOnFindRetry(true, isNetworkAvailable())) {
+                        post(mine, () -> showImmediateNotice(NoticePolicy.KEY_NO_NETWORK, tr(R.string.notice_no_network)));
+                    }
+                    again(pkg, title, mediaId, duration, mine, attempt, offline + 1);
                     return;
                 }
                 int code = e instanceof Emby.Failure ? ((Emby.Failure) e).code : 0;
                 Log.w(TAG, "No subtitle: " + e.getClass().getSimpleName() + " " + code);   // never the address
-                post(mine, () -> say(code == 401 ? "登入已失效，請重新登入" : "取得字幕失敗" + (code > 0 ? "（" + code + "）" : "")));
+                post(mine, () -> {
+                    if (code == 401) {
+                        showImmediateNotice(NoticePolicy.KEY_AUTH_EXPIRED, tr(R.string.notice_auth_expired));
+                    } else if (code > 0) {
+                        showImmediateNotice(NoticePolicy.KEY_SUB_FAILED_CODE, tr(R.string.notice_sub_failed_code, code));
+                    } else {
+                        showImmediateNotice(NoticePolicy.KEY_SUB_FAILED, tr(R.string.notice_sub_failed));
+                    }
+                });
             }
         });
     }
 
-    /** Another subtitle or version may have been picked in the player app since. No answer changes nothing. */
+    /** Returns true when refreshed server Info differs in item, source, picked track, or available tracks. */
+    static boolean infoTracksChanged(Info oldInfo, Info newInfo) {
+        if (oldInfo == null || newInfo == null) return true;
+        if (!String.valueOf(oldInfo.itemId).equals(String.valueOf(newInfo.itemId))) return true;
+        if (!String.valueOf(oldInfo.sourceId).equals(String.valueOf(newInfo.sourceId))) return true;
+        if (oldInfo.picked != newInfo.picked) return true;
+        if (oldInfo.tracks.size() != newInfo.tracks.size()) return true;
+        for (int i = 0; i < oldInfo.tracks.size(); i++) {
+            Emby.Subtitle a = oldInfo.tracks.get(i);
+            Emby.Subtitle b = newInfo.tracks.get(i);
+            if (a.index != b.index || !String.valueOf(a.sourceId).equals(String.valueOf(b.sourceId))
+                    || !String.valueOf(a.language).equals(String.valueOf(b.language))
+                    || !String.valueOf(a.codec).equals(String.valueOf(b.codec))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Refreshes cached Info in background without clearing or flickering currently displayed subtitles. */
+    private void refreshCachedInfoInBackground(MediaClient client, Info info, Emby.Playing p, int mine) {
+        try {
+            if (mine != load || p == null || p.music) return;
+            Info fresh = client.info(p);
+            if (mine != load) return;
+            fresh.title = info.title;
+            fresh.mediaId = info.mediaId;
+            if (p.subtitle >= 0) fresh.picked = p.subtitle;
+            if (!infoTracksChanged(info, fresh)) return;
+            fresh.save(prefs);
+            prepare(client, fresh, mine, false);
+        } catch (Exception ignored) {
+            // Already showing cached subtitles; keep them undisturbed
+        }
+    }
+
+    /** Another subtitle or version may have been picked in the player app since. Updates seamlessly only if changed. */
     private void choiceInPlayer(MediaClient client, Info info, long duration, int mine) {
         try {
+            if (mine != load) return;
             Emby.Playing p = client.playing(info.title, duration, false);
-            if (p == null || p.music) return;
-            boolean another = !p.itemId.equals(info.itemId)
-                    || (p.sourceId != null && !p.sourceId.isEmpty() && !p.sourceId.equals(info.sourceId));
-            if (!another && p.subtitle == info.picked) return;
-            Info now = another ? client.info(p) : info;
-            now.title = info.title;
-            now.picked = p.subtitle;
-            now.save(prefs);
-            post(mine, () -> { forget(); check(); });
+            if (mine != load || p == null || p.music) return;
+            Info fresh = client.info(p);
+            if (mine != load) return;
+            fresh.title = info.title;
+            fresh.mediaId = info.mediaId;
+            fresh.picked = p.subtitle;
+            if (!infoTracksChanged(info, fresh)) return;
+            fresh.save(prefs);
+            prepare(client, fresh, mine, false);
         } catch (Exception ignored) {
             // what is shown already is fine
         }
@@ -379,6 +1623,13 @@ public class CaptionService extends NotificationListenerService implements Share
         return "zh-TW".equals(code) || "zh".equals(code);
     }
 
+    static List<Srt.Cue> convertZhScript(String langCode, List<Srt.Cue> cues) {
+        if (cues == null) return null;
+        if (isTradZh(langCode)) return Traditional.all(cues);
+        if ("zh-CN".equals(langCode)) return Traditional.allSimplified(cues);
+        return cues;
+    }
+
     private static Emby.Subtitle trackForLang(List<Emby.Subtitle> tracks, String langCode, Pick pick) {
         String fam = langFamily(langCode);
         if ("zh".equals(fam)) return pick.chinese;
@@ -396,7 +1647,12 @@ public class CaptionService extends NotificationListenerService implements Share
     }
 
     private void prepare(MediaClient client, Info info, int mine) throws Exception {
-        String mainLang = prefs.getString("main_lang", "zh-TW");
+        prepare(client, info, mine, false);
+    }
+
+    private void prepare(MediaClient client, Info info, int mine, boolean fromCache) throws Exception {
+        boolean allowStaleRefresh = fromCache;
+        String mainLang = Lang.mainSubtitleLang(prefs);
         String subLang = prefs.getString("sub_lang", "off");
         String mainFam = langFamily(mainLang);
         boolean autoSync = prefs.getBoolean("autosync", true);
@@ -405,45 +1661,197 @@ public class CaptionService extends NotificationListenerService implements Share
         if (manual != null) {
             Pick basePick = Pick.choose(tracks, info.audio, null);
             Emby.Subtitle refTrack = autoSync ? referenceTrack(info, basePick, subLang) : null;
-            if (arrangeOnline(client, info, refTrack, java.util.Collections.singletonList(manual), false, mine)) return;
-            post(mine, () -> say("Online subtitle download failed"));
+            if (arrangeOnline(client, info, refTrack, java.util.Collections.singletonList(manual), false, true, mine)) return;
+            post(mine, () -> showImmediateNotice(NoticePolicy.KEY_ONLINE_DOWNLOAD_FAILED, tr(R.string.notice_online_download_failed)));
             return;
         }
         String srcMode = prefs.getString("src_mode", "auto");
-        boolean online = prefs.getBoolean("online", true);
-        boolean onlineBeforeAi = !"ai_first".equals(srcMode);
-        boolean forceOnlineFirst = "online_first".equals(srcMode);
+        boolean isLocal = info.itemId != null && info.itemId.startsWith("local_");
+        boolean prefOnline = prefs.getBoolean("online", true);
         Emby.Failure last = null;
         while (true) {
             Emby.Subtitle wanted = info.wanted(prefs);
             Pick pick = Pick.choose(tracks, info.audio, tracks.contains(wanted) ? wanted : null);
             if (pick.other == null) pick.other = pick.chinese;
             boolean bilingual = !"off".equals(subLang);
-            boolean hasKey = AiConfig.hasKey(prefs, AiConfig.active(prefs).id);
+            AiConfig.Provider activeAi = AiConfig.active(prefs);
+            boolean hasKey = activeAi != null && AiConfig.hasKey(prefs, activeAi.id);
             Emby.Subtitle refTrack = autoSync ? referenceTrack(info, pick, subLang) : null;
             Emby.Subtitle mainTrack = trackForLang(tracks, mainLang, pick);
-            boolean tryOnline = !"src".equals(mainLang) && (!bilingual || !hasKey || refTrack != null);
+            boolean wantOnline = shouldTryOnlineBeforeLocal(srcMode, prefOnline, mainTrack != null, !tracks.isEmpty(),
+                    hasKey, "src".equals(mainLang), info.own(prefs) != null);
+            boolean tryOnline = wantOnline && (!bilingual || !hasKey || refTrack != null || isLocal);
             boolean requireSync = bilingual && hasKey;
-            if (online && onlineBeforeAi && (forceOnlineFirst || mainTrack == null) && tryOnline && info.own(prefs) == null) {
-                post(mine, () -> say("Searching online subtitles…"));
-                List<OnlineSubtitles.Result> found = OnlineSubtitles.search(info, mainLang, false);
-                List<OnlineSubtitles.Result> matched = new ArrayList<>();
-                for (OnlineSubtitles.Result r : found) if (mainFam.equals(r.lang)) matched.add(r);
-                if (!matched.isEmpty() && arrangeOnline(client, info, refTrack, matched, requireSync, mine)) return;
+            boolean canSearchOnline = tryOnline;
+            if (tryOnline) {
+                if (isLocal) {
+                    boolean resolved = (client instanceof GenericMediaClient)
+                            ? ((GenericMediaClient) client).ensureOnlineMetadata(info)
+                            : GenericMediaClient.resolveCinemetaInto(info);
+                    if (resolved) {
+                        try { info.save(prefs); } catch (Exception ignored) {}
+                    } else {
+                        canSearchOnline = false;
+                    }
+                }
+                if (canSearchOnline && pick.other == null) {
+                    // No embedded/local track at all: search online directly
+                    long sStart = SystemClock.elapsedRealtime();
+                    post(mine, () -> startProgressNotice(NoticePolicy.KEY_SEARCHING_ONLINE, tr(R.string.notice_searching_online)));
+                    List<OnlineSubtitles.Result> found;
+                    try {
+                        found = OnlineSubtitles.search(info, mainLang, false, OnlineSubtitles.Keys.from(prefs));
+                    } catch (Exception ignored) {
+                        Log.i(TAG, "online search results=0 ms=" + (SystemClock.elapsedRealtime() - sStart) + " status=error");
+                        throw ignored;
+                    } finally {
+                        post(mine, () -> endProgressNotice(NoticePolicy.KEY_SEARCHING_ONLINE));
+                    }
+                    if (mine != load) return;
+                    List<OnlineSubtitles.Result> matched = new ArrayList<>();
+                    for (OnlineSubtitles.Result r : found) if (mainFam.equals(r.lang)) matched.add(r);
+                    Log.i(TAG, "online search results=" + matched.size() + " ms=" + (SystemClock.elapsedRealtime() - sStart) + " status=ok");
+                    if (!matched.isEmpty() && arrangeOnline(client, info, refTrack, matched, requireSync, false, mine)) return;
+                }
             }
             if (pick.other == null) {
-                if (online) {
-                    post(mine, () -> say("Searching online subtitles…"));
-                    List<OnlineSubtitles.Result> found = OnlineSubtitles.search(info, mainLang, false);
-                    if (!found.isEmpty() && arrangeOnline(client, info, null, found, false, mine)) return;
+                boolean onlineFallback = shouldUseOnline(srcMode, prefOnline);
+                if (onlineFallback) {
+                    boolean canSearch = true;
+                    if (isLocal) {
+                        canSearch = (client instanceof GenericMediaClient)
+                                ? ((GenericMediaClient) client).ensureOnlineMetadata(info)
+                                : GenericMediaClient.resolveCinemetaInto(info);
+                    }
+                    if (canSearch && mine == load) {
+                        post(mine, () -> startProgressNotice(NoticePolicy.KEY_SEARCHING_ONLINE, tr(R.string.notice_searching_online)));
+                        List<OnlineSubtitles.Result> found;
+                        try {
+                            found = OnlineSubtitles.search(info, mainLang, false, OnlineSubtitles.Keys.from(prefs));
+                        } finally {
+                            post(mine, () -> endProgressNotice(NoticePolicy.KEY_SEARCHING_ONLINE));
+                        }
+                        if (mine != load) return;
+                        if (!found.isEmpty() && arrangeOnline(client, info, null, found, false, false, mine)) return;
+                    }
                 }
                 if (last != null) throw last;
-                post(mine, () -> say("No text subtitles found"));
+                post(mine, () -> showImmediateNotice(NoticePolicy.KEY_NO_TEXT_SUBS, tr(R.string.notice_no_text_subs)));
                 return;
             }
-            try { arrange(client, info, tracks, pick, mine); return; }
-            catch (Refused r) { tracks.remove(r.track); last = r.why; }
+            try {
+                // Show original/embedded subtitles immediately; wait for online search before starting AI when eligible
+                arrange(client, info, tracks, pick, refTrack, canSearchOnline, requireSync, mine);
+                return;
+            } catch (Refused r) {
+                if (allowStaleRefresh && (r.why == null || r.why.code == 404 || r.why.code == 0)
+                        && !"other".equals(client.platformId())) {
+                    // A7: Stale cached Info returned 404 or empty subtitle: re-query server tracks immediately
+                    allowStaleRefresh = false;
+                    try {
+                        Emby.Playing curP = client.playing(info.title, info.duration, false);
+                        if (curP != null && !curP.music && mine == load) {
+                            Info fresh = client.info(curP);
+                            fresh.title = info.title;
+                            fresh.mediaId = info.mediaId;
+                            fresh.save(prefs);
+                            info = fresh;
+                            tracks = new ArrayList<>(fresh.tracks);
+                            last = null;
+                            continue;
+                        }
+                    } catch (Exception ignored) {}
+                }
+                tracks.remove(r.track);
+                last = r.why;
+            }
         }
+    }
+
+    /** Searches and syncs online subtitles in background while original subtitles are visible; swaps seamlessly or falls back to deferred AI. */
+    private void upgradeToOnlineInBackground(MediaClient client, Info info, Emby.Subtitle refTrack,
+            List<Srt.Cue> preloadedRef, String mainLang, String mainFam, boolean requireSync,
+            int mine, OnlineWaitGate gate, Runnable startDeferredAi) {
+        Thread t = new Thread(() -> {
+            boolean adopted = false;
+            try {
+                if (isOnlineAborted(mine, gate)) return;
+                if (info.itemId != null && info.itemId.startsWith("local_")) {
+                    boolean resolved = (client instanceof GenericMediaClient)
+                            ? ((GenericMediaClient) client).ensureOnlineMetadata(info)
+                            : GenericMediaClient.resolveCinemetaInto(info);
+                    if (!resolved || isOnlineAborted(mine, gate)) return;
+                    try { info.save(prefs); } catch (Exception ignored) {}
+                }
+                List<OnlineSubtitles.Result> found = OnlineSubtitles.search(info, mainLang, false, OnlineSubtitles.Keys.from(prefs));
+                if (isOnlineAborted(mine, gate)) return;
+                List<OnlineSubtitles.Result> matched = new ArrayList<>();
+                for (OnlineSubtitles.Result r : found) if (mainFam.equals(r.lang)) matched.add(r);
+                if (matched.isEmpty() || isOnlineAborted(mine, gate)) return;
+                adopted = arrangeOnline(client, info, refTrack, preloadedRef, matched, requireSync, false, mine, gate, true);
+            } catch (Exception ignored) {
+                // Original subtitles are already displayed; fall back to deferred AI if waiting
+            } finally {
+                if (activeOnlineUpgradeThread == Thread.currentThread()) {
+                    activeOnlineUpgradeThread = null;
+                }
+                if (!adopted && gate != null) {
+                    post(mine, () -> {
+                        if (gate.onOnlineFailed(load)) {
+                            clearOnlineWait(gate);
+                            endProgressNotice(NoticePolicy.KEY_SEARCHING_ONLINE);
+                            if (startDeferredAi != null) startDeferredAi.run();
+                        }
+                    });
+                }
+            }
+        }, "online-upgrade");
+        if (gate != null) activeOnlineUpgradeThread = t;
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /**
+     * Decides whether online subtitle search should be attempted before using local/embedded tracks.
+     * - "online_first": always try online first (unless mainLang is "src" or user manually picked a track).
+     * - "auto": skip online when a track already matches mainLang; otherwise try online if enabled.
+     * - "ai_first": when tracks exist and an AI key is configured, translate directly without online search;
+     *   without an AI key, behave like "auto".
+     */
+    static boolean shouldTryOnlineBeforeLocal(String srcMode, boolean prefOnline, boolean hasMainTrack,
+            boolean hasAnyTrack, boolean hasAiKey, boolean isSrcMain, boolean hasManualTrackPick) {
+        if (isSrcMain || hasManualTrackPick) return false;
+        if ("online_first".equals(srcMode)) return true;
+        if ("ai_first".equals(srcMode)) {
+            if (hasAnyTrack && hasAiKey) return false;
+            return !hasMainTrack && (prefOnline || !hasAnyTrack);
+        }
+        return !hasMainTrack && prefOnline;
+    }
+
+    /**
+     * "ai_first" prefers AI translation when an embedded text track exists, but still falls back
+     * to online search when no embedded text track is available (including legacy prefs where online=false).
+     */
+    static boolean shouldUseOnline(String srcMode, boolean prefOnline) {
+        return "ai_first".equals(srcMode) || prefOnline;
+    }
+
+    /** Rejects auto-picked online subtitles whose cue span wildly disagrees with the video duration. */
+    static boolean cueSpanPlausible(long videoDurationMs, List<Srt.Cue> cues) {
+        if (videoDurationMs < 600_000L || cues == null || cues.isEmpty()) return true;
+        long lastEnd = 0;
+        for (Srt.Cue c : cues) if (c.end > lastEnd) lastEnd = c.end;
+        if (lastEnd <= 0) return false;
+        return lastEnd >= Math.round(videoDurationMs * 0.40) && lastEnd <= Math.round(videoDurationMs * 1.50);
+    }
+
+    /** Whether an online candidate should be accepted given optional FFsubsync reference alignment. */
+    static boolean acceptOnlineCandidate(boolean manualPick, boolean requireSync, boolean hasRefCues, boolean synced) {
+        if (manualPick) return true;
+        if (requireSync && !synced) return false;
+        if (hasRefCues && !synced) return false;
+        return true;
     }
 
     /** Picks a non-forced platform text track to serve as the FFsubsync timing reference. */
@@ -454,24 +1862,124 @@ public class CaptionService extends NotificationListenerService implements Share
         return null;
     }
 
+    /**
+     * Pure-Java decision: whether AI translation should wait for an online subtitle search
+     * before starting, so online hits incur 0 AI calls while cached AI translations still show immediately.
+     */
+    static boolean shouldDeferAiForOnlineSearch(boolean canSearchOnline, boolean needMainAi,
+            boolean hasMainAiCache, boolean networkAvailable) {
+        return canSearchOnline && needMainAi && !hasMainAiCache && networkAvailable;
+    }
+
+    /** Returns true if a local AI translation cache file exists and contains at least one line for this cue count. */
+    static boolean hasValidAiCache(File cacheFile, int cueCount) {
+        if (cacheFile == null || cueCount <= 0 || !cacheFile.isFile() || cacheFile.length() <= 2L) return false;
+        try {
+            JSONObject o = new JSONObject(new String(Files.readAllBytes(cacheFile.toPath()), StandardCharsets.UTF_8));
+            if (o.optInt("count", -1) != cueCount) return false;
+            JSONObject lines = o.optJSONObject("lines");
+            return lines != null && lines.length() > 0;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    /**
+     * Pure-Java state machine coordinating a single load's wait-for-online-before-AI window.
+     * Ensures mutual exclusion between adopting an online subtitle and starting deferred AI:
+     * online hit -> 0 AI calls; online failure or 20s timeout -> immediate AI; late online result
+     * after timeout or cancel (video switch, stop, manual pick, settings change) -> discarded.
+     */
+    static final class OnlineWaitGate {
+        enum State { WAITING, ADOPTED_ONLINE, STARTED_AI, CANCELLED }
+
+        final int loadGeneration;
+        final long budgetMs;
+        private State state = State.WAITING;
+
+        OnlineWaitGate(int loadGeneration) {
+            this(loadGeneration, AUTO_ONLINE_BUDGET_MS);
+        }
+
+        OnlineWaitGate(int loadGeneration, long budgetMs) {
+            this.loadGeneration = loadGeneration;
+            this.budgetMs = budgetMs;
+        }
+
+        synchronized State state() {
+            return state;
+        }
+
+        synchronized boolean isWaiting(int currentLoad) {
+            return state == State.WAITING && currentLoad == loadGeneration;
+        }
+
+        synchronized boolean tryAdoptOnline(int currentLoad) {
+            if (state != State.WAITING || currentLoad != loadGeneration) return false;
+            state = State.ADOPTED_ONLINE;
+            return true;
+        }
+
+        synchronized boolean onOnlineFailed(int currentLoad) {
+            if (state != State.WAITING || currentLoad != loadGeneration) return false;
+            state = State.STARTED_AI;
+            return true;
+        }
+
+        synchronized boolean onTimeout(int currentLoad) {
+            if (state != State.WAITING || currentLoad != loadGeneration) return false;
+            state = State.STARTED_AI;
+            return true;
+        }
+
+        synchronized void cancel() {
+            if (state == State.WAITING) {
+                state = State.CANCELLED;
+            }
+        }
+    }
+
+    private boolean isOnlineAborted(int mine, OnlineWaitGate gate) {
+        return mine != load || (gate != null && !gate.isWaiting(load));
+    }
+
     /** Tries up to three online candidates until one downloads, parses, and (when available) syncs cleanly. */
     private boolean arrangeOnline(MediaClient client, Info info, Emby.Subtitle refTrack,
-            List<OnlineSubtitles.Result> candidates, boolean requireSync, int mine) throws Exception {
-        List<Srt.Cue> refCues = null;
-        if (refTrack != null) {
+            List<OnlineSubtitles.Result> candidates, boolean requireSync, boolean manualPick, int mine) throws Exception {
+        return arrangeOnline(client, info, refTrack, null, candidates, requireSync, manualPick, mine, null, false);
+    }
+
+    private boolean arrangeOnline(MediaClient client, Info info, Emby.Subtitle refTrack, List<Srt.Cue> preloadedRef,
+            List<OnlineSubtitles.Result> candidates, boolean requireSync, boolean manualPick, int mine, OnlineWaitGate gate, boolean silentUpgrade) throws Exception {
+        if (isOnlineAborted(mine, gate)) return false;
+        List<Srt.Cue> refCues = preloadedRef;
+        if (refCues == null && refTrack != null) {
             try { refCues = get(client, info, refTrack, mine); }
             catch (Exception ignored) { refCues = null; }
         }
-        if (requireSync && (refCues == null || refCues.size() < 8)) return false;
+        if (isOnlineAborted(mine, gate)) return false;
+        boolean hasRef = refCues != null && refCues.size() >= 8;
+        if (requireSync && !hasRef) return false;
         int tried = 0;
         for (OnlineSubtitles.Result r : candidates) {
+            if (isOnlineAborted(mine, gate)) return false;
             if (tried++ >= 3) break;
-            List<Srt.Cue> loaded = getOnline(info, r, mine);
+            List<Srt.Cue> loaded = getOnline(info, r, mine, gate, silentUpgrade);
+            if (isOnlineAborted(mine, gate)) return false;
             if (loaded == null || loaded.isEmpty()) continue;
+            if (!manualPick && !cueSpanPlausible(info.duration, loaded)) continue;
             boolean synced = false;
-            if (refCues != null && refCues.size() >= 8) {
-                post(mine, () -> say("正在對齊字幕時間軸…"));
-                SubtitleSync.Result sync = SubtitleSync.align(refCues, loaded);
+            if (hasRef) {
+                if (!silentUpgrade) {
+                    post(mine, () -> startProgressNotice(NoticePolicy.KEY_SYNCING_SUBS, tr(R.string.notice_syncing_subs)));
+                }
+                SubtitleSync.Result sync;
+                try {
+                    sync = SubtitleSync.align(refCues, loaded);
+                } finally {
+                    if (!silentUpgrade) post(mine, () -> endProgressNotice(NoticePolicy.KEY_SYNCING_SUBS));
+                }
+                if (isOnlineAborted(mine, gate)) return false;
                 double minConf = requireSync ? 0.65 : 0.55;
                 if (sync != null && sync.confidence >= minConf) {
                     List<Srt.Cue> aligned = sync.apply(loaded);
@@ -483,9 +1991,9 @@ public class CaptionService extends NotificationListenerService implements Share
                     }
                 }
             }
-            if (requireSync && !synced) continue;
+            if (!acceptOnlineCandidate(manualPick, requireSync, hasRef, synced)) continue;
             final List<Srt.Cue> ready = loaded;
-            String mainLang = prefs.getString("main_lang", "zh-TW");
+            String mainLang = Lang.mainSubtitleLang(prefs);
             String subLang = prefs.getString("sub_lang", "off");
             String mainFam = langFamily(mainLang);
             String subFam = langFamily(subLang);
@@ -497,8 +2005,8 @@ public class CaptionService extends NotificationListenerService implements Share
 
             List<Srt.Cue> mainReady = null;
             if ("src".equals(mainLang)) mainReady = ready;
-            else if (mainFam.equals(onlineFam)) mainReady = isTradZh(mainLang) ? Traditional.all(ready) : ready;
-            else if (!refFam.isEmpty() && mainFam.equals(refFam)) mainReady = isTradZh(mainLang) ? Traditional.all(refCues) : refCues;
+            else if (mainFam.equals(onlineFam)) mainReady = convertZhScript(mainLang, ready);
+            else if (!refFam.isEmpty() && mainFam.equals(refFam)) mainReady = convertZhScript(mainLang, refCues);
             boolean needMainAi = mainReady == null;
             Layer a = new Layer(needMainAi ? blank : mainReady, needMainAi);
 
@@ -510,9 +2018,9 @@ public class CaptionService extends NotificationListenerService implements Share
                     if (synced && refCues != null && mainFam.equals(onlineFam)) subReady = refCues;
                     else if (!mainFam.equals(onlineFam)) subReady = ready;
                 } else if (subFam.equals(onlineFam)) {
-                    subReady = isTradZh(subLang) ? Traditional.all(ready) : ready;
+                    subReady = convertZhScript(subLang, ready);
                 } else if (!refFam.isEmpty() && subFam.equals(refFam)) {
-                    subReady = isTradZh(subLang) ? Traditional.all(refCues) : refCues;
+                    subReady = convertZhScript(subLang, refCues);
                 }
                 if (subReady != null) {
                     b = new Layer(subReady, false);
@@ -526,14 +2034,38 @@ public class CaptionService extends NotificationListenerService implements Share
             File cached = onlineFile(info, r);
             String name = cached.getName();
             if (cached.exists()) cached.setLastModified(System.currentTimeMillis());
+            if (isOnlineAborted(mine, gate)) return false;
             post(mine, () -> {
+                if (gate != null) {
+                    if (!gate.tryAdoptOnline(load)) return;
+                    clearOnlineWait(gate);
+                    endProgressNotice(NoticePolicy.KEY_SEARCHING_ONLINE);
+                }
+                // End any running translators before swapping in upgraded online layers
+                for (Translator tr : translators) tr.end();
+                translators.clear();
+                mainTranslator = null;
+                subTranslator = null;
+                activeInfo = info;
+                lastPlayerSubtitleIndex = info.picked;
+                suppressMainForImageSub = shouldSuppressMainForPlayerImageSub(info, info.picked, mainLang);
                 cues = ready;
                 layers[0] = topLayer;
                 layers[1] = subLayer;
-                notice = null;
-                show();
-                if (translateMain) translate(mainLang, name, info, ready, topLayer, mine);
-                if (translateSub && subLayer != null) translate(subLang, name, info, ready, subLayer, mine);
+                if (silentUpgrade) {
+                    cancelNoticeRunnables();
+                    putNoticeOverlay(null);
+                    NoticePolicy.DisplayEvent ev = screenOff ? null : noticeSession.onSilentOnlineUpgrade(
+                            formatNoticeText(tr(R.string.notice_switched_online)), SystemClock.elapsedRealtime());
+                    if (ev != null) applyDisplayEvent(ev);
+                    else show();
+                } else {
+                    handleSubtitlesLoaded();
+                    show();
+                }
+                if (translateMain) translate(mainLang, name, info, ready, topLayer, mine, true);
+                if (translateSub && subLayer != null) translate(subLang, name, info, ready, subLayer, mine, false);
+                scheduleImageSubPollIfNeeded();
             });
             return true;
         }
@@ -545,30 +2077,52 @@ public class CaptionService extends NotificationListenerService implements Share
         return new File(getCacheDir(), key + ".srt");
     }
 
-    private List<Srt.Cue> getOnline(Info info, OnlineSubtitles.Result r, int mine) {
+    private List<Srt.Cue> getOnline(Info info, OnlineSubtitles.Result r, int mine, OnlineWaitGate gate, boolean silent) {
+        if (isOnlineAborted(mine, gate)) return null;
         File kept = onlineFile(info, r);
-        try {
-            if (kept.exists()) {
-                List<Srt.Cue> before = Srt.parse(new String(Files.readAllBytes(kept.toPath()), StandardCharsets.UTF_8));
-                if (!before.isEmpty()) return before;
+        Object lock = onlineDownloadLocks.computeIfAbsent(kept.getPath(), k -> new Object());
+        synchronized (lock) {
+            File half = null;
+            try {
+                if (isOnlineAborted(mine, gate)) return null;
+                if (kept.exists()) {
+                    List<Srt.Cue> before = Srt.parse(new String(Files.readAllBytes(kept.toPath()), StandardCharsets.UTF_8));
+                    if (!before.isEmpty()) {
+                        kept.setLastModified(System.currentTimeMillis());
+                        return before;
+                    }
+                }
+                if (!silent) {
+                    post(mine, () -> startProgressNotice(NoticePolicy.KEY_DOWNLOADING_ONLINE, tr(R.string.notice_downloading_online)));
+                }
+                String text;
+                try {
+                    text = OnlineSubtitles.download(r, OnlineSubtitles.Keys.from(prefs), info.season, info.episode, getCacheDir());
+                } finally {
+                    if (!silent) post(mine, () -> endProgressNotice(NoticePolicy.KEY_DOWNLOADING_ONLINE));
+                }
+                if (isOnlineAborted(mine, gate)) return null;
+                List<Srt.Cue> read = Srt.parse(text);
+                if (read.isEmpty()) return null;
+                half = new File(kept.getPath() + "." + Thread.currentThread().getId() + "." + System.nanoTime() + ".tmp");
+                Files.write(half.toPath(), text.getBytes(StandardCharsets.UTF_8));
+                Files.move(half.toPath(), kept.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                half = null;
+                clear(this);
+                return read;
+            } catch (Exception e) {
+                Log.w(TAG, "Online subtitle failed: " + e.getClass().getSimpleName());
+                return null;
+            } finally {
+                if (half != null) half.delete();
             }
-            post(mine, () -> say("正在下載線上字幕…"));
-            String text = OnlineSubtitles.download(r);
-            List<Srt.Cue> read = Srt.parse(text);
-            if (read.isEmpty()) return null;
-            File half = new File(kept.getPath() + ".new");
-            Files.write(half.toPath(), text.getBytes(StandardCharsets.UTF_8));
-            Files.move(half.toPath(), kept.toPath(), StandardCopyOption.REPLACE_EXISTING);
-            return read;
-        } catch (Exception e) {
-            Log.w(TAG, "Online subtitle failed: " + e.getClass().getSimpleName());
-            return null;
         }
     }
 
     /** Gets the subtitles this way of showing needs, and has the rest translated. */
-    private void arrange(MediaClient client, Info info, List<Emby.Subtitle> tracks, Pick pick, int mine) throws Exception {
-        String mainLang = prefs.getString("main_lang", "zh-TW");
+    private void arrange(MediaClient client, Info info, List<Emby.Subtitle> tracks, Pick pick,
+            Emby.Subtitle refTrack, boolean canSearchOnline, boolean requireSync, int mine) throws Exception {
+        String mainLang = Lang.mainSubtitleLang(prefs);
         String subLang = prefs.getString("sub_lang", "off");
         Emby.Subtitle mainTrack = trackForLang(tracks, mainLang, pick);
         Emby.Subtitle subTrack = trackForLang(tracks, subLang, pick);
@@ -576,12 +2130,12 @@ public class CaptionService extends NotificationListenerService implements Share
         List<Srt.Cue> mainReady = null;
         if (mainTrack != null) {
             List<Srt.Cue> got = get(client, info, mainTrack, mine);
-            mainReady = isTradZh(mainLang) ? Traditional.all(got) : got;
+            mainReady = convertZhScript(mainLang, got);
         }
         List<Srt.Cue> subReady = null;
         if (subTrack != null) {
             List<Srt.Cue> got = (subTrack == mainTrack && mainReady != null) ? mainReady : get(client, info, subTrack, mine);
-            subReady = isTradZh(subLang) ? Traditional.all(got) : got;
+            subReady = convertZhScript(subLang, got);
         }
 
         boolean needOriginal = "src".equals(mainLang) || "src".equals(subLang)
@@ -590,18 +2144,39 @@ public class CaptionService extends NotificationListenerService implements Share
                 ? get(client, info, pick.other, mine)
                 : (mainReady != null ? mainReady : subReady);
 
-        if ("src".equals(mainLang)) mainReady = original;
-        else if (mainReady == null && "zh".equals(langFamily(mainLang)) && Plan.chinese(original)) {
-            mainReady = isTradZh(mainLang) ? Traditional.all(original) : original;
+        // Post-load language detection (e.g. MKV without Cues): avoid wasting AI translating same language
+        if (SubtitleLang.needsDetection(pick.other.language)) {
+            String detected = SubtitleLang.detectFromCues(original);
+            if (!detected.isEmpty()) {
+                pick.other.language = detected;
+                try { info.save(prefs); } catch (Exception ignored) {}
+            }
         }
-        if ("src".equals(subLang) && pick.other != mainTrack && !("zh".equals(langFamily(mainLang)) && Plan.chinese(original))) {
+        String mainFam = langFamily(mainLang);
+        String subFam = langFamily(subLang);
+        String origFam = Pick.lang(pick.other.language);
+
+        if ("src".equals(mainLang)) mainReady = original;
+        else if (mainReady == null && !mainFam.isEmpty() && mainFam.equals(origFam)) {
+            mainReady = convertZhScript(mainLang, original);
+        } else if (mainReady == null && "zh".equals(mainFam) && Plan.chinese(original)) {
+            mainReady = convertZhScript(mainLang, original);
+        }
+        if ("src".equals(subLang) && pick.other != mainTrack && !("zh".equals(mainFam) && Plan.chinese(original))) {
             subReady = original;
-        } else if (subReady == null && "zh".equals(langFamily(subLang)) && Plan.chinese(original)) {
-            subReady = isTradZh(subLang) ? Traditional.all(original) : original;
+        } else if (subReady == null && !subFam.isEmpty() && subFam.equals(origFam)) {
+            subReady = convertZhScript(subLang, original);
+        } else if (subReady == null && "zh".equals(subFam) && Plan.chinese(original)) {
+            subReady = convertZhScript(subLang, original);
         }
 
+        AiConfig.Provider activeAi = AiConfig.active(prefs);
+        boolean hasKey = activeAi != null && AiConfig.hasKey(prefs, activeAi.id);
+        // Without an AI key, show the local/original subtitle directly instead of leaving the screen blank
+        if (mainReady == null && !hasKey) mainReady = original;
+
         boolean needMainAi = mainReady == null;
-        boolean needSubAi = !"off".equals(subLang) && !"src".equals(subLang) && subReady == null;
+        boolean needSubAi = !"off".equals(subLang) && !"src".equals(subLang) && subReady == null && hasKey;
 
         List<Srt.Cue> blank = new ArrayList<>();
         for (Srt.Cue c : original) blank.add(new Srt.Cue(c.start, c.end, ""));
@@ -615,67 +2190,251 @@ public class CaptionService extends NotificationListenerService implements Share
 
         final Layer a = top, b = under;
         String name = file(info, pick.other).getName();
+        File mainCacheFile = new File(getFilesDir(), mainLang + "/" + name + ".json");
         long nowMs = System.currentTimeMillis();
         for (File f : new File[] {file(info, pick.other),
                 mainTrack == null ? null : file(info, mainTrack),
                 subTrack == null ? null : file(info, subTrack),
-                new File(getFilesDir(), mainLang + "/" + name + ".json"),
+                mainCacheFile,
                 "off".equals(subLang) ? null : new File(getFilesDir(), subLang + "/" + name + ".json")}) {
-            if (f != null && f.exists()) f.setLastModified(nowMs);
+            if (f != null && f.exists()) {
+                if (f.getName().endsWith(".srt")) SUBTITLE_CACHE.touch(f, nowMs);
+                else f.setLastModified(nowMs);
+            }
         }
+        boolean hasMainAiCache = needMainAi && hasValidAiCache(mainCacheFile, original.size());
+        boolean netAvailable = !canSearchOnline || isNetworkAvailable();
+        boolean deferAi = shouldDeferAiForOnlineSearch(canSearchOnline, needMainAi, hasMainAiCache, netAvailable);
+        List<Srt.Cue> preloadedRef = (refTrack != null && refTrack == pick.other) ? original : null;
         post(mine, () -> {
+            activeInfo = info;
+            lastPlayerSubtitleIndex = info.picked;
+            suppressMainForImageSub = shouldSuppressMainForPlayerImageSub(info, info.picked, mainLang);
             cues = original;
             layers[0] = a;
             layers[1] = b;
-            notice = null;
+            handleSubtitlesLoaded();
             show();
-            if (needMainAi) translate(mainLang, name, info, original, a, mine);
-            if (needSubAi && b != null) translate(subLang, name, info, original, b, mine);
+            Runnable startAi = () -> {
+                if (needMainAi) translate(mainLang, name, info, original, a, mine, true);
+                if (needSubAi && b != null) translate(subLang, name, info, original, b, mine, false);
+            };
+            if (deferAi) {
+                cancelPendingOnlineWait();
+                OnlineWaitGate gate = new OnlineWaitGate(mine, AUTO_ONLINE_BUDGET_MS);
+                activeOnlineWaitGate = gate;
+                startProgressNotice(NoticePolicy.KEY_SEARCHING_ONLINE, tr(R.string.notice_searching_online));
+                pendingOnlineWaitTimeout = () -> {
+                    if (gate.onTimeout(load)) {
+                        clearOnlineWait(gate);
+                        endProgressNotice(NoticePolicy.KEY_SEARCHING_ONLINE);
+                        Log.i(TAG, "online wait timed out after " + AUTO_ONLINE_BUDGET_MS + "ms; starting AI");
+                        startAi.run();
+                    }
+                };
+                main.postDelayed(pendingOnlineWaitTimeout, AUTO_ONLINE_BUDGET_MS);
+                upgradeToOnlineInBackground(client, info, refTrack, preloadedRef, mainLang, mainFam, requireSync, mine, gate, startAi);
+            } else {
+                startAi.run();
+                if (canSearchOnline && netAvailable) {
+                    upgradeToOnlineInBackground(client, info, refTrack, preloadedRef, mainLang, mainFam, requireSync, mine, null, null);
+                }
+            }
+            scheduleImageSubPollIfNeeded();
         });
     }
 
-    /** Subtitles and translations of videos not played for a week go. */
-    static void clear(Context c) {
-        long week = System.currentTimeMillis() - 7 * 24 * 3600_000L;
+    static final String PREF_CACHE_DAYS = "cache_days";
+    static final String PREF_CACHE_MAX_MB = "cache_max_mb";
+
+    private static List<File> cacheFiles(Context c) {
         List<File> dirs = new ArrayList<>();
         dirs.add(c.getCacheDir());
         dirs.add(new File(c.getFilesDir(), "zh"));
         for (String[] lang : Lang.LANGUAGES) dirs.add(new File(c.getFilesDir(), lang[0]));
+        List<File> all = new ArrayList<>();
         for (File dir : dirs) {
-            File[] files = dir.listFiles((d, name) -> name.endsWith(".srt") || name.endsWith(".json") || name.endsWith(".new"));
-            if (files != null) for (File f : files) if (f.lastModified() < week) f.delete();
+            File[] files = dir.listFiles((d, name) ->
+                    name.endsWith(".srt") || name.endsWith(".json") || name.endsWith(".zip")
+                            || name.endsWith(".new") || name.endsWith(".tmp"));
+            if (files != null) all.addAll(Arrays.asList(files));
         }
+        return all;
+    }
+
+    /** Total bytes used by cached subtitles, translations, and season-pack ZIPs. */
+    static long cacheSizeBytes(Context c) {
+        long total = 0;
+        for (File f : cacheFiles(c)) total += f.length();
+        return total;
+    }
+
+    /** Deletes all cached subtitles, translations, season-pack ZIPs, and interrupted .tmp files. */
+    static void clearAllCache(Context c) {
+        SUBTITLE_CACHE.clear();
+        for (File f : cacheFiles(c)) f.delete();
+        SUBTITLE_CACHE.clear();
+    }
+
+    private static int parsePrefInt(SharedPreferences p, String key, int def) {
+        try { return Integer.parseInt(p.getString(key, String.valueOf(def))); }
+        catch (Exception e) { return def; }
+    }
+
+    /**
+     * Enforces user-configured cache retention days (default 7d) and max cache size (default 100 MB).
+     * Also cleans stale .tmp files left behind by interrupted downloads.
+     */
+    static void clear(Context c) {
+        SharedPreferences p = c.getSharedPreferences("emby", MODE_PRIVATE);
+        int days = parsePrefInt(p, PREF_CACHE_DAYS, 7);
+        int maxMb = parsePrefInt(p, PREF_CACHE_MAX_MB, 100);
+        List<File> files = cacheFiles(c);
+        long now = System.currentTimeMillis();
+        long cutoff = days > 0 ? now - days * 24L * 3600_000L : 0L;
+        long staleTmpCutoff = now - 60_000L;
+        long totalBytes = 0;
+        List<File> kept = new ArrayList<>(files.size());
+        for (File f : files) {
+            boolean staleTmp = f.getName().endsWith(".tmp") && f.lastModified() < staleTmpCutoff;
+            if (staleTmp || (cutoff > 0 && f.lastModified() < cutoff)) {
+                if (f.delete()) SUBTITLE_CACHE.invalidate(f);
+            } else {
+                totalBytes += f.length();
+                kept.add(f);
+            }
+        }
+        long maxBytes = maxMb > 0 ? maxMb * 1024L * 1024L : 0L;
+        if (maxBytes > 0 && totalBytes > maxBytes) {
+            kept.sort((a, b) -> Long.compare(a.lastModified(), b.lastModified()));
+            long targetBytes = (maxBytes * 4L) / 5L;
+            long recentGuard = System.currentTimeMillis() - 60_000L;
+            for (File f : kept) {
+                if (totalBytes <= targetBytes) break;
+                if (f.lastModified() >= recentGuard) continue;
+                long len = f.length();
+                if (f.delete()) {
+                    SUBTITLE_CACHE.invalidate(f);
+                    totalBytes -= len;
+                }
+            }
+        }
+    }
+
+    static String trackCacheName(Info info, Emby.Subtitle t) {
+        String suffix = (t.cacheTag != null && !t.cacheTag.isEmpty()) ? t.cacheTag : String.valueOf(t.index);
+        return (info.itemId + "_" + t.sourceId + "_" + suffix).replaceAll("[^A-Za-z0-9_-]", "") + ".srt";
+    }
+
+    /** Privacy gate for AI translation: omit title/filename for Cinemeta-unmatched local/home videos. */
+    static String aiShowTitle(Info info) {
+        if (info == null) return "";
+        if (info.itemId != null && info.itemId.startsWith("local_")) {
+            if (info.imdb == null || info.imdb.isEmpty()) return "";
+            return info.name == null ? "" : info.name;
+        }
+        return Info.plain(info.title);
     }
 
     private File file(Info info, Emby.Subtitle t) {
-        return new File(getCacheDir(), (info.itemId + "_" + t.sourceId + "_" + t.index).replaceAll("[^A-Za-z0-9_-]", "") + ".srt");
+        return new File(getCacheDir(), trackCacheName(info, t));
+    }
+
+    private long currentPlaybackPositionMs() {
+        try {
+            if (serverClockMode && serverClock.isInitialized()) {
+                long pos = serverClock.positionMs(SystemClock.elapsedRealtime());
+                return Math.max(0L, pos);
+            }
+            MediaController p = player;
+            PlaybackState s = p == null ? null : p.getPlaybackState();
+            if (s != null) {
+                boolean moving = s.getState() == PlaybackState.STATE_PLAYING && s.getPlaybackSpeed() > 0;
+                long pos = clock.now(moving, s.getPosition(), s.getLastPositionUpdateTime(),
+                        s.getPlaybackSpeed(), SystemClock.elapsedRealtime());
+                return Math.max(0L, pos);
+            }
+        } catch (Throwable ignored) {}
+        return 0L;
     }
 
     private List<Srt.Cue> get(MediaClient client, Info info, Emby.Subtitle t, int mine) throws Exception {
+        long startMs = SystemClock.elapsedRealtime();
         File kept = file(info, t);
-        if (kept.exists()) {
-            List<Srt.Cue> before = Srt.parse(new String(Files.readAllBytes(kept.toPath()), StandardCharsets.UTF_8));
-            if (!before.isEmpty()) return before;       // else the TV went off while it was being written: get it again
+        try {
+            SubtitleFileCache.LoadResult cached = SUBTITLE_CACHE.load(kept, () -> mine != load);
+            if (cached != null) {
+                Log.i(TAG, "load original source=" + (t != null ? t.sourceId : "") + " cues=" + cached.cues.size()
+                        + " ms=" + (SystemClock.elapsedRealtime() - startMs)
+                        + " cached=" + (cached.fromMemory ? "memory" : "true"));
+                return cached.cues;       // else the TV went off while it was being written: get it again
+            }
+        } catch (InterruptedException ie) {
+            if (mine != load) throw new MkvSubtitles.CancelledException();
+            Thread.currentThread().interrupt();
+            throw new MkvSubtitles.CancelledException();
+        } catch (IOException ioe) {
+            if (mine != load) throw new MkvSubtitles.CancelledException();
+            throw ioe;
         }
-        post(mine, () -> say("正在取得字幕…"));
+        post(mine, () -> startProgressNotice(NoticePolicy.KEY_LOADING_SUBS, tr(R.string.notice_loading_subs)));
         String srt;
-        try { srt = client.download(info.itemId, t); }
-        catch (Emby.Failure e) { if (e.code == 401) throw e; throw new Refused(t, e); }
+        GenericMediaClient gc = (client instanceof GenericMediaClient && t != null && "local_mkv".equals(t.sourceId))
+                ? (GenericMediaClient) client : null;
+        if (gc != null) {
+            final String mainLang = Lang.mainSubtitleLang(prefs);
+            gc.setPlaybackHintPositionMs(currentPlaybackPositionMs());
+            gc.setMkvProgressListener(partialSrt -> {
+                if (mine != load) return;
+                List<Srt.Cue> partial = Srt.parse(partialSrt);
+                if (partial.isEmpty()) return;
+                List<Srt.Cue> display = convertZhScript(mainLang, partial);
+                post(mine, () -> {
+                    cues = partial;
+                    layers[0] = new Layer(display, false);
+                    layers[1] = null;
+                    handleSubtitlesLoaded();
+                    show();
+                });
+            });
+        }
+        try {
+            srt = client.download(info.itemId, t);
+        } catch (MkvSubtitles.CancelledException ce) {
+            throw ce;
+        } catch (Emby.Failure e) {
+            if (e.code == 401) throw e;
+            throw new Refused(t, e);
+        } finally {
+            if (gc != null) gc.setMkvProgressListener(null);
+            post(mine, () -> endProgressNotice(NoticePolicy.KEY_LOADING_SUBS));
+        }
+        if (mine != load) throw new MkvSubtitles.CancelledException();
         List<Srt.Cue> read = Srt.parse(srt);
         if (read.isEmpty()) throw new Refused(t, new Emby.Failure(0, ""));
-        File half = new File(kept.getPath() + ".new");
-        Files.write(half.toPath(), srt.getBytes(StandardCharsets.UTF_8));
-        Files.move(half.toPath(), kept.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        if (mine != load) throw new MkvSubtitles.CancelledException();
+        File half = new File(kept.getPath() + "." + Thread.currentThread().getId() + "." + System.nanoTime() + ".tmp");
+        try {
+            Files.write(half.toPath(), srt.getBytes(StandardCharsets.UTF_8));
+            Files.move(half.toPath(), kept.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            if (half.exists()) half.delete();
+        }
+        clear(this);
+        SUBTITLE_CACHE.put(kept, read);
+        Log.i(TAG, "load original source=" + (t != null ? t.sourceId : "") + " cues=" + read.size()
+                + " ms=" + (SystemClock.elapsedRealtime() - startMs) + " cached=false");
         return read;
     }
 
-    private void translate(String targetLang, String name, Info info, List<Srt.Cue> original, Layer layer, int mine) {
+    private void translate(String targetLang, String name, Info info, List<Srt.Cue> original, Layer layer, int mine, boolean isMain) {
         AiConfig.Provider ai = AiConfig.active(prefs);
+        if (ai == null) return;
         String apiKey = AiConfig.apiKey(prefs, ai.id);
         String aiModel = AiConfig.model(prefs, ai.id);
         String endpoint = AiConfig.endpoint(prefs, ai.id);
         Translator t = new Translator(new File(getFilesDir(), targetLang + "/" + name + ".json"),
-                ai.id, apiKey, aiModel, endpoint, targetLang, Info.plain(info.title), original, new Translator.Host() {
+                ai.id, apiKey, aiModel, endpoint, targetLang, aiShowTitle(info), original, new Translator.Host() {
             @Override public int current() { return current; }
             @Override public void translated(Map<Integer, String> all) {
                 List<Srt.Cue> now = new ArrayList<>(layer.cues);
@@ -686,50 +2445,460 @@ public class CaptionService extends NotificationListenerService implements Share
                         now.set(idx, new Srt.Cue(c.start, c.end, e.getValue()));
                     }
                 }
-                post(mine, () -> { layer.cues = now; show(); });
+                post(mine, () -> {
+                    layer.cues = now;
+                    if (!isMain && current >= 0 && current < now.size() && !now.get(current).text.isEmpty()) {
+                        endProgressNotice(NoticePolicy.KEY_AI_TRANSLATING);
+                    }
+                    show();
+                });
             }
-            @Override public void stopped(String why) { post(mine, () -> say(why)); }
+            @Override public void stopped(String why) {
+                post(mine, () -> showImmediateNotice(NoticePolicy.KEY_AI_ERR_FAILED, why));
+            }
+            @Override public void stopped(Translator.StopReason reason, String providerName, String detail, String fallback) {
+                String key = NoticePolicy.stopReasonKey(reason, detail != null && !detail.isEmpty());
+                post(mine, () -> showImmediateNotice(key, formatTranslatorStop(reason, providerName, detail)));
+            }
+            @Override public void status(Translator.StatusEvent event, String providerName) {
+                if (event == Translator.StatusEvent.TRANSLATING) {
+                    post(mine, () -> startTranslatingNotice(providerName));
+                } else if (event == Translator.StatusEvent.WAITING_ORIGINAL) {
+                    post(mine, () -> {
+                        boolean mainTranslated = layers[0] != null && layers[0].translated;
+                        String key = NoticePolicy.resolveSlowTranslationNoticeKey(isMain, suppressMainForImageSub, mainTranslated);
+                        if (NoticePolicy.KEY_AI_SLOW.equals(key)) {
+                            showImmediateNotice(NoticePolicy.KEY_AI_SLOW, tr(R.string.notice_ai_slow));
+                        } else {
+                            showImmediateNotice(NoticePolicy.KEY_AI_TRANSLATING,
+                                    tr(R.string.notice_ai_translating, providerName), NoticePolicy.Priority.INFO);
+                        }
+                    });
+                } else if (event == Translator.StatusEvent.SPARE_MODEL) {
+                    post(mine, () -> showImmediateNotice(
+                            NoticePolicy.KEY_AI_SPARE_MODEL, tr(R.string.notice_ai_spare_model, providerName)));
+                } else if (event == Translator.StatusEvent.RETRYING) {
+                    final boolean netOk = isNetworkAvailable();
+                    post(mine, () -> {
+                        String key = NoticePolicy.resolveRetryNoticeKey(netOk);
+                        if (NoticePolicy.KEY_NO_NETWORK.equals(key)) {
+                            showImmediateNotice(NoticePolicy.KEY_NO_NETWORK, tr(R.string.notice_no_network));
+                        } else {
+                            showImmediateNotice(NoticePolicy.KEY_AI_RETRYING, tr(R.string.notice_ai_retrying, providerName));
+                        }
+                    });
+                }
+            }
+            @Override public void switched(String fromProviderName, String toProviderName) {
+                post(mine, () -> showImmediateNotice(
+                        NoticePolicy.KEY_AI_SWITCHED, tr(R.string.notice_ai_switched, fromProviderName, toProviderName)));
+            }
         });
+        t.setFallbackTargets(AiConfig.fallbackTargets(prefs));
+        t.setNetworkCheck(this::isNetworkAvailable);
+        t.setWarmupMs(TRANSLATE_WARMUP_MS);
+        if (isMain) mainTranslator = t;
+        else subTranslator = t;
+        if (systemPaused || (isMain && suppressMainForImageSub)) {
+            t.setPaused(true, isMain && suppressMainForImageSub ? "player_image_sub" : "playback_or_screen");
+        }
         translators.add(t);
         t.start();
     }
 
-    private void again(String pkg, String title, long duration, int mine, int attempt, int offline) {
-        post(mine, () -> main.postDelayed(() -> { if (mine == load) find(pkg, title, duration, mine, attempt, offline); }, 4000));
+    private boolean isNetworkAvailable() {
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return true;
+            if (android.os.Build.VERSION.SDK_INT >= 23) {
+                android.net.Network net = cm.getActiveNetwork();
+                if (net == null) return false;
+                android.net.NetworkCapabilities caps = cm.getNetworkCapabilities(net);
+                return caps != null && caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
+            }
+            android.net.NetworkInfo info = cm.getActiveNetworkInfo();
+            return info != null && info.isConnected();
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    private String formatTranslatorStop(Translator.StopReason reason, String name, String detail) {
+        if (reason == Translator.StopReason.BAD_KEY) return tr(R.string.ai_err_bad_key, name);
+        if (reason == Translator.StopReason.QUOTA_EXCEEDED) return tr(R.string.ai_err_quota, name);
+        if (reason == Translator.StopReason.REGION_BLOCKED) return tr(R.string.ai_err_region, name);
+        if (reason == Translator.StopReason.BILLING_REQUIRED) return tr(R.string.ai_err_billing, name);
+        if (reason == Translator.StopReason.RATE_LIMITED) return tr(R.string.ai_err_rate_limit, name);
+        if (reason == Translator.StopReason.UNREACHABLE) return tr(R.string.ai_err_unreachable, name);
+        if (detail != null && !detail.isEmpty()) return tr(R.string.ai_err_failed_detail, name, detail);
+        return tr(R.string.ai_err_failed, name);
+    }
+
+    private void again(String pkg, String title, String mediaId, long duration, int mine, int attempt, int offline) {
+        post(mine, () -> {
+            if (pendingAgain != null) main.removeCallbacks(pendingAgain);
+            pendingAgain = () -> {
+                pendingAgain = null;
+                if (mine == load) find(pkg, title, mediaId, duration, mine, attempt, offline);
+            };
+            main.postDelayed(pendingAgain, 4000);
+        });
     }
 
     private void post(int mine, Runnable r) { main.post(() -> { if (mine == load) r.run(); }); }
 
-    private void say(String s) {
-        notice = s;
-        main.removeCallbacks(noticeOver);
-        main.postDelayed(noticeOver, 5000);
+    private String tr(int resId) {
+        return Lang.wrap(this).getString(resId);
+    }
+
+    private String tr(int resId, Object... args) {
+        return Lang.wrap(this).getString(resId, args);
+    }
+
+    static boolean isImageSubtitleCodec(String codec) {
+        if (codec == null) return false;
+        String c = codec.toLowerCase(Locale.ROOT);
+        return c.contains("pgs") || c.contains("vobsub") || c.contains("dvd") || c.contains("dvb") || c.contains("xsub");
+    }
+
+    static boolean isImageSubtitleTrack(Emby.Subtitle t) {
+        if (t == null) return false;
+        return !t.text || isImageSubtitleCodec(t.codec);
+    }
+
+    static boolean hasImageSubtitleTrack(Info info) {
+        if (info == null) return false;
+        for (Emby.Subtitle t : info.allSubtitleTracks()) {
+            if (isImageSubtitleTrack(t)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Returns true when the player (Emby/Jellyfin) has an active image subtitle (PGS/VobSub/DVB)
+     * whose language matches SubOverlay's main subtitle language (Traditional & Simplified Chinese both match "zh").
+     */
+    static boolean shouldSuppressMainForPlayerImageSub(Info info, int activeSubIndex, String mainLang) {
+        if (info == null || activeSubIndex < 0) return false;
+        String mainFam = langFamily(mainLang);
+        if (mainFam.isEmpty() || "off".equals(mainFam) || "src".equals(mainFam)) return false;
+        for (Emby.Subtitle t : info.allSubtitleTracks()) {
+            if (t.index != activeSubIndex) continue;
+            if (!isImageSubtitleTrack(t)) return false;
+            String trackFam = langFamily(Pick.lang(t.language));
+            if (trackFam.isEmpty() && t.title != null) {
+                String lower = t.title.toLowerCase(Locale.ROOT);
+                if (lower.contains("chinese") || lower.contains("中文") || lower.contains("繁") || lower.contains("简")
+                        || lower.contains("簡") || lower.contains("chi") || lower.contains("zho")) {
+                    trackFam = "zh";
+                }
+            }
+            return mainFam.equals(trackFam);
+        }
+        return false;
+    }
+
+    static boolean supportsPlayerImageSubDetection(String platformId) {
+        return "emby".equals(platformId) || "jellyfin".equals(platformId);
+    }
+
+    private void scheduleImageSubPollIfNeeded() {
+        main.removeCallbacks(imageSubPoll);
+        if (serverClockMode || screenOff || serverClient == null || serverItemId == null || activeInfo == null) return;
+        if (!supportsPlayerImageSubDetection(serverClient.platformId())) return;
+        if (!hasImageSubtitleTrack(activeInfo)) return;
+        main.postDelayed(imageSubPoll, IMAGE_SUB_POLL_MS);
+    }
+
+    private void pollPlayerImageSub() {
+        if (serverClockMode || screenOff || serverClient == null || serverItemId == null || activeInfo == null) return;
+        if (!supportsPlayerImageSubDetection(serverClient.platformId()) || !hasImageSubtitleTrack(activeInfo)) return;
+        if (systemPaused || worker == null || worker.isShutdown()) {
+            main.postDelayed(imageSubPoll, IMAGE_SUB_POLL_MS);
+            return;
+        }
+        final int mine = load;
+        final MediaClient c = serverClient;
+        final String id = serverItemId;
+        worker.execute(() -> {
+            try {
+                MediaClient.SessionState st = c.sessionState(id);
+                post(mine, () -> {
+                    if (st != null && st.active) {
+                        updatePlayerImageSubState(st.subtitleIndex);
+                    }
+                    scheduleImageSubPollIfNeeded();
+                });
+            } catch (Exception ignored) {
+                post(mine, this::scheduleImageSubPollIfNeeded);
+            }
+        });
+    }
+
+    private void updatePlayerImageSubState(int subIdx) {
+        if (activeInfo == null || prefs == null) return;
+        if (subIdx == lastPlayerSubtitleIndex) return;
+        lastPlayerSubtitleIndex = subIdx;
+        String mainLang = Lang.mainSubtitleLang(prefs);
+        boolean suppress = shouldSuppressMainForPlayerImageSub(activeInfo, subIdx, mainLang);
+        if (suppress == suppressMainForImageSub) return;
+        suppressMainForImageSub = suppress;
+        Log.i(TAG, "image sub suppress=" + suppress + " reason=" + (suppress ? "player_image_sub" : "player_sub_changed"));
+        applyTranslatorPauseStates(suppress ? "player_image_sub" : "player_sub_changed");
+        removeSubtitleViewsOnly();
         show();
+    }
+
+    private String formatNoticeText(String body) {
+        if (body == null || body.trim().isEmpty()) return "";
+        return tr(R.string.notice_prefix, body);
+    }
+
+    private void cancelNoticeRunnables() {
+        if (pendingProgressNotice != null) {
+            main.removeCallbacks(pendingProgressNotice);
+            pendingProgressNotice = null;
+        }
+        if (pendingNoticeHide != null) {
+            main.removeCallbacks(pendingNoticeHide);
+            pendingNoticeHide = null;
+        }
+    }
+
+    private void scheduleProgressSchedule(NoticePolicy.ProgressSchedule sched) {
+        if (sched == null) return;
+        if (pendingProgressNotice != null) {
+            main.removeCallbacks(pendingProgressNotice);
+            pendingProgressNotice = null;
+        }
+        if (sched.immediateDisplay != null) {
+            applyDisplayEvent(sched.immediateDisplay);
+            return;
+        }
+        if (sched.clearedPreviousActive) {
+            if (pendingNoticeHide != null) {
+                main.removeCallbacks(pendingNoticeHide);
+                pendingNoticeHide = null;
+            }
+            putNoticeOverlay(null);
+        }
+        final int token = sched.pendingToken;
+        pendingProgressNotice = () -> {
+            pendingProgressNotice = null;
+            if (screenOff) return;
+            NoticePolicy.DisplayEvent ev = noticeSession.onProgressDelayElapsed(token, SystemClock.elapsedRealtime());
+            applyDisplayEvent(ev);
+        };
+        main.postDelayed(pendingProgressNotice, NoticePolicy.PROGRESS_DELAY_MS);
+    }
+
+    private void startProgressNotice(String key, String body) {
+        if (screenOff) return;
+        String formatted = formatNoticeText(body);
+        if (formatted.isEmpty()) return;
+        scheduleProgressSchedule(noticeSession.requestProgress(key, formatted, SystemClock.elapsedRealtime()));
+    }
+
+    private void startTranslatingNotice(String providerName) {
+        if (screenOff) return;
+        String formatted = formatNoticeText(tr(R.string.notice_ai_translating, providerName));
+        if (formatted.isEmpty()) return;
+        scheduleProgressSchedule(noticeSession.requestTranslatingStart(formatted, SystemClock.elapsedRealtime()));
+    }
+
+    private void endProgressNotice(String expectedKey) {
+        String prevPending = noticeSession.pendingKey();
+        boolean clearedActive = noticeSession.cancelProgress(expectedKey, SystemClock.elapsedRealtime());
+        if (prevPending != null && !noticeSession.hasPending() && pendingProgressNotice != null) {
+            main.removeCallbacks(pendingProgressNotice);
+            pendingProgressNotice = null;
+        }
+        if (clearedActive) {
+            if (pendingNoticeHide != null) {
+                main.removeCallbacks(pendingNoticeHide);
+                pendingNoticeHide = null;
+            }
+            putNoticeOverlay(null);
+        }
+    }
+
+    private void showImmediateNotice(String key, String body) {
+        showImmediateNotice(key, body, NoticePolicy.priorityForKey(key));
+    }
+
+    private void showImmediateNotice(String key, String body, NoticePolicy.Priority priority) {
+        if (screenOff) return;
+        String formatted = formatNoticeText(body);
+        if (formatted.isEmpty()) return;
+        String prevPending = noticeSession.pendingKey();
+        NoticePolicy.DisplayEvent ev = noticeSession.requestImmediate(key, formatted, priority, SystemClock.elapsedRealtime());
+        if (prevPending != null && !noticeSession.hasPending() && pendingProgressNotice != null) {
+            main.removeCallbacks(pendingProgressNotice);
+            pendingProgressNotice = null;
+        }
+        applyDisplayEvent(ev);
+    }
+
+    private void handleSubtitlesLoaded() {
+        String prevPending = noticeSession.pendingKey();
+        NoticePolicy.SubtitlesArrivalEffect effect = noticeSession.onSubtitlesAvailable(SystemClock.elapsedRealtime());
+        if (prevPending != null && !noticeSession.hasPending() && pendingProgressNotice != null) {
+            main.removeCallbacks(pendingProgressNotice);
+            pendingProgressNotice = null;
+        }
+        if (effect == NoticePolicy.SubtitlesArrivalEffect.CLEARED) {
+            if (pendingNoticeHide != null) {
+                main.removeCallbacks(pendingNoticeHide);
+                pendingNoticeHide = null;
+            }
+            putNoticeOverlay(null);
+        } else if (effect == NoticePolicy.SubtitlesArrivalEffect.MOVED_TO_TOP) {
+            putNoticeOverlay(noticeSession.activeMessage(SystemClock.elapsedRealtime()));
+        }
+    }
+
+    private void recordAndScheduleDisplay(NoticePolicy.DisplayEvent ev) {
+        if (ev == null) return;
+        if (pendingNoticeHide != null) {
+            main.removeCallbacks(pendingNoticeHide);
+            pendingNoticeHide = null;
+        }
+        Log.i(TAG, NoticePolicy.formatLogLine(ev.key, ev.logicalPos));
+        if (!ev.sticky) {
+            final int token = ev.activeToken;
+            pendingNoticeHide = () -> {
+                pendingNoticeHide = null;
+                if (screenOff) return;
+                handleTimeoutResult(noticeSession.onDisplayTimeout(token, SystemClock.elapsedRealtime()));
+            };
+            main.postDelayed(pendingNoticeHide, NoticePolicy.DISPLAY_DURATION_MS);
+        }
+    }
+
+    private void handleTimeoutResult(NoticePolicy.TimeoutResult res) {
+        if (res == null || !res.expired) return;
+        if (res.restored != null) {
+            applyDisplayEvent(res.restored);
+        } else {
+            putNoticeOverlay(null);
+        }
+    }
+
+    private void syncNoticeOverlay(long nowRt) {
+        if (!screenOff) {
+            NoticePolicy.TimeoutResult expired = noticeSession.expireIfDue(nowRt);
+            if (expired.expired) {
+                if (expired.restored != null) {
+                    recordAndScheduleDisplay(expired.restored);
+                } else if (pendingNoticeHide != null) {
+                    main.removeCallbacks(pendingNoticeHide);
+                    pendingNoticeHide = null;
+                }
+            }
+        }
+        putNoticeOverlay(noticeSession.activeMessage(nowRt));
+    }
+
+    private void applyDisplayEvent(NoticePolicy.DisplayEvent ev) {
+        if (ev == null) return;
+        recordAndScheduleDisplay(ev);
+        show();
+    }
+
+    private boolean isMainSubtitleReadyAt(int cur) {
+        if (cues == null || cues.isEmpty() || layers[0] == null || suppressMainForImageSub) return false;
+        List<Srt.Cue> mainCues = layers[0].cues;
+        if (mainCues == null || mainCues.isEmpty()) return false;
+        if (!layers[0].translated) return true;
+        int idx = Math.max(0, Math.min(cur, mainCues.size() - 1));
+        String t = mainCues.get(idx).text;
+        return t != null && !t.isEmpty();
+    }
+
+    private boolean isVisible(PlaybackState s) {
+        if (activePkg == null) return false;
+        if (front.is(activePkg)) return true;
+        return isPipSubsEnabled(this, prefs) && s != null && s.getState() == PlaybackState.STATE_PLAYING;
     }
 
     /** Shows what belongs to this moment, and comes back exactly when that changes: nothing runs in between. */
     private void show() {
-        main.removeCallbacks(tick);
-        if (activePkg == null || !front.is(activePkg)) { hide(); return; }
-        if (notice != null) { put(notice, "", false); return; }
         PlaybackState s = player == null ? null : player.getPlaybackState();
-        if (cues == null || s == null) { hide(); return; }
-        boolean moving = s.getState() == PlaybackState.STATE_PLAYING && s.getPlaybackSpeed() > 0;
-        long now = clock.now(moving, s.getPosition(), s.getLastPositionUpdateTime(), s.getPlaybackSpeed(), SystemClock.elapsedRealtime())
-                - prefs.getInt("shift", 0);
-        current = Plan.current(cues, now);
+        show(isVisible(s));
+    }
+
+    private void show(boolean seen) {
+        main.removeCallbacks(tick);
+        if (!seen) { hide(); return; }
+        long nowRt = SystemClock.elapsedRealtime();
+        if (cues == null) {
+            removeSubtitleViewsOnly();
+            syncNoticeOverlay(nowRt);
+            return;
+        }
+        boolean moving;
+        long now;
+        float speed;
+        if (serverClockMode) {
+            if (!serverClock.isInitialized()) {
+                removeSubtitleViewsOnly();
+                syncNoticeOverlay(nowRt);
+                return;
+            }
+            moving = !serverClock.isPaused();
+            speed = moving ? serverClock.effectiveSpeed() : 1f;
+            long base = serverClock.positionMs(nowRt);
+            if (base < 0L) {
+                removeSubtitleViewsOnly();
+                syncNoticeOverlay(nowRt);
+                return;
+            }
+            now = base - prefs.getInt("shift", 0);
+        } else {
+            PlaybackState s = player == null ? null : player.getPlaybackState();
+            if (s == null) {
+                removeSubtitleViewsOnly();
+                syncNoticeOverlay(nowRt);
+                return;
+            }
+            moving = s.getState() == PlaybackState.STATE_PLAYING && s.getPlaybackSpeed() > 0;
+            speed = s.getPlaybackSpeed();
+            now = clock.now(moving, s.getPosition(), s.getLastPositionUpdateTime(), speed, nowRt)
+                    - prefs.getInt("shift", 0);
+        }
+        int cur = Plan.current(cues, now);
+        current = cur;
+        if (cur != lastPokedCurrent || lastPokedPosMs == Long.MIN_VALUE || Math.abs(now - lastPokedPosMs) > 5_000L) {
+            lastPokedCurrent = cur;
+            lastPokedPosMs = now;
+            for (Translator t : translators) t.poke(cur, now, speed, moving);
+        }
         boolean two = layers[1] != null;
-        String text = Timeline.at(layers[0].cues, now), under = two ? Timeline.at(layers[1].cues, now) : "";
-        String original = Timeline.at(cues, now);
-        if (text.isEmpty() && layers[0].translated && !original.isEmpty()) { text = original; under = ""; }     // not translated yet
-        put(text, under, two);
+        String text = suppressMainForImageSub ? "" : Timeline.at(layers[0].cues, now);
+        String under = two ? Timeline.at(layers[1].cues, now) : "";
+        if (!suppressMainForImageSub) {
+            String original = Timeline.at(cues, now);
+            if (text.isEmpty() && layers[0].translated && !original.isEmpty()) { text = original; under = ""; }     // not translated yet
+        }
+        put(text, under, two, suppressMainForImageSub);
+        if (!screenOff && isMainSubtitleReadyAt(cur)) {
+            String prevPending = noticeSession.pendingKey();
+            NoticePolicy.DisplayEvent readyEv = noticeSession.onMainSubtitleReady(
+                    formatNoticeText(tr(R.string.notice_subs_ready)), nowRt);
+            if (prevPending != null && !noticeSession.hasPending() && pendingProgressNotice != null) {
+                main.removeCallbacks(pendingProgressNotice);
+                pendingProgressNotice = null;
+            }
+            recordAndScheduleDisplay(readyEv);
+        }
+        syncNoticeOverlay(nowRt);
         long next = Long.MAX_VALUE;
         if (moving) for (List<Srt.Cue> c : Arrays.asList(cues, layers[0].cues, two ? layers[1].cues : cues)) {
             long n = Timeline.next(c, now);
             if (n >= 0) next = Math.min(next, n);
         }
         if (next == Long.MAX_VALUE) next = -1;
-        if (next >= 0) main.postDelayed(tick, (long) Math.ceil((next - now) / s.getPlaybackSpeed()));
+        if (next >= 0) main.postDelayed(tick, Math.max(16L, (long) Math.ceil((next - now) / speed)));
     }
 
     private WindowManager.LayoutParams overlayParams(boolean top, int marginPx) {
@@ -743,36 +2912,164 @@ public class CaptionService extends NotificationListenerService implements Share
         return p;
     }
 
-    private void put(String text, String under, boolean two) {
-        boolean split = two && CaptionView.isSubSplit(prefs);
+    private NoticePolicy.Placement computeNoticePlacement() {
+        int[] screen = CaptionView.realScreenSize(this);
+        int width = screen[0];
+        int height = screen[1];
+        boolean portrait = width < height;
+        boolean hasSubs = noticeSession.hasSubtitles() || (cues != null && !cues.isEmpty());
+        boolean mainTop = CaptionView.isTop(prefs);
+        int mainMarginPx = CaptionView.mainMargin(this, prefs);
+
+        boolean two = layers[1] != null;
+        boolean split = two && (CaptionView.isSubSplit(prefs) || suppressMainForImageSub);
+        boolean mainOccupiesTop = hasSubs && !suppressMainForImageSub && mainTop;
+        boolean mainOccupiesBottom = hasSubs && (suppressMainForImageSub || !mainTop);
+        boolean subOccupiesTop = hasSubs && split && (suppressMainForImageSub || CaptionView.isSubTop(prefs));
+        boolean subOccupiesBottom = hasSubs && split && !suppressMainForImageSub && !CaptionView.isSubTop(prefs);
+
+        boolean topOccupied = mainOccupiesTop || subOccupiesTop;
+        boolean bottomOccupied = mainOccupiesBottom || subOccupiesBottom;
+
+        int topSubtitleBottomPx = 0;
+        if (mainOccupiesTop) {
+            int estH = Math.round(CaptionView.textSizePx(width, height, CaptionView.mainScale(prefs), false) * (two && !split ? 3.8f : 2.5f));
+            int measuredH = view != null ? view.getHeight() : 0;
+            topSubtitleBottomPx = Math.max(topSubtitleBottomPx, mainMarginPx + Math.max(measuredH, estH));
+        }
+        if (subOccupiesTop) {
+            int subMarginPx = suppressMainForImageSub
+                    ? CaptionView.marginFor(this, "top")
+                    : CaptionView.subMargin(this, prefs);
+            int estH = Math.round(CaptionView.textSizePx(width, height, CaptionView.subScale(prefs), true) * 1.8f);
+            int measuredH = subView != null ? subView.getHeight() : 0;
+            topSubtitleBottomPx = Math.max(topSubtitleBottomPx, subMarginPx + Math.max(measuredH, estH));
+        }
+
+        return NoticePolicy.resolvePlacement(
+                hasSubs,
+                mainTop,
+                mainMarginPx,
+                topOccupied,
+                bottomOccupied,
+                CaptionView.marginFor(this, "top_edge"),
+                CaptionView.marginFor(this, "bottom_edge"),
+                topSubtitleBottomPx,
+                height,
+                portrait,
+                CaptionView.portraitTopSafeMarginPx(width, height));
+    }
+
+    /** Status banner positioned at main subtitle area before subtitles exist, or non-overlapping top/safe area after. */
+    private void putNoticeOverlay(String text) {
+        if (text == null || text.isEmpty()) {
+            noticeViewText = null;
+            if (noticeView != null) noticeView.setVisibility(android.view.View.INVISIBLE);
+            return;
+        }
+        if (!Settings.canDrawOverlays(this)) return;
+        NoticePolicy.Placement pl = computeNoticePlacement();
+        boolean top = pl.gravity == NoticePolicy.PhysicalGravity.TOP;
+        int gravity = top ? Gravity.TOP : Gravity.BOTTOM;
+        int marginY = pl.marginPx;
+        if (noticeView != null
+                && noticeViewGravity == gravity
+                && noticeViewMarginY == marginY
+                && noticeView.getVisibility() == android.view.View.VISIBLE
+                && text.equals(noticeViewText)) {
+            return;
+        }
+        WindowManager wm = getSystemService(WindowManager.class);
+        if (wm == null) return;
+        if (noticeView == null) {
+            noticeView = new CaptionView(this, prefs, CaptionView.MODE_NOTICE);
+            try {
+                wm.addView(noticeView, overlayParams(top, marginY));
+                noticeViewGravity = gravity;
+                noticeViewMarginY = marginY;
+            } catch (RuntimeException e) {
+                noticeView = null;
+                noticeViewText = null;
+                noticeViewGravity = -1;
+                noticeViewMarginY = -1;
+                Log.w(TAG, "No notice overlay: " + e.getClass().getSimpleName());
+                return;
+            }
+        } else if (noticeViewGravity != gravity || noticeViewMarginY != marginY) {
+            try {
+                wm.updateViewLayout(noticeView, overlayParams(top, marginY));
+                noticeViewGravity = gravity;
+                noticeViewMarginY = marginY;
+            } catch (RuntimeException e) {
+                Log.w(TAG, "Notice reposition failed: " + e.getClass().getSimpleName());
+            }
+        }
+        noticeView.setNotice(text);
+        noticeViewText = text;
+        noticeView.setVisibility(android.view.View.VISIBLE);
+    }
+
+    private void put(String text, String under, boolean two, boolean tempSubTop) {
+        boolean split = two && (CaptionView.isSubSplit(prefs) || tempSubTop);
+        if (subView != null && subViewTempTop != tempSubTop) {
+            WindowManager wm = getSystemService(WindowManager.class);
+            try { if (wm != null) wm.removeView(subView); } catch (IllegalArgumentException ignored) {}
+            subView = null;
+            subViewTempTop = false;
+        }
         if (text.isEmpty() && under.isEmpty()) {
             if (view != null) view.setVisibility(android.view.View.INVISIBLE);
             if (subView != null) subView.setVisibility(android.view.View.INVISIBLE);
             return;
         }
         if (!Settings.canDrawOverlays(this)) return;
-        if (view == null) {
-            view = new CaptionView(this, prefs, split ? CaptionView.MODE_MAIN_ONLY : CaptionView.MODE_BOTH);
-            try { getSystemService(WindowManager.class).addView(view, overlayParams(CaptionView.isTop(prefs), CaptionView.mainMargin(this, prefs))); }
-            catch (RuntimeException e) { view = null; Log.w(TAG, "No overlay: " + e.getClass().getSimpleName()); return; }
+        String displayedMain = "";
+        String displayedSub = "";
+        if (!tempSubTop) {
+            if (view == null) {
+                view = new CaptionView(this, prefs, split ? CaptionView.MODE_MAIN_ONLY : CaptionView.MODE_BOTH);
+                try { getSystemService(WindowManager.class).addView(view, overlayParams(CaptionView.isTop(prefs), CaptionView.mainMargin(this, prefs))); }
+                catch (RuntimeException e) { view = null; Log.w(TAG, "No overlay: " + e.getClass().getSimpleName()); return; }
+            }
+            view.set(text, split ? "" : under, !split && two);
+            boolean mainVisible = !(text.isEmpty() && split);
+            view.setVisibility(mainVisible ? android.view.View.VISIBLE : android.view.View.INVISIBLE);
+            if (mainVisible) {
+                displayedMain = text;
+                if (!split && two) displayedSub = under;
+            }
+        } else if (view != null) {
+            view.setVisibility(android.view.View.INVISIBLE);
         }
-        view.set(text, split ? "" : under, !split && two);
-        view.setVisibility(text.isEmpty() && split ? android.view.View.INVISIBLE : android.view.View.VISIBLE);
 
         if (split) {
             if (subView == null) {
                 subView = new CaptionView(this, prefs, CaptionView.MODE_SUB_ONLY);
-                try { getSystemService(WindowManager.class).addView(subView, overlayParams(CaptionView.isSubTop(prefs), CaptionView.subMargin(this, prefs))); }
-                catch (RuntimeException e) { subView = null; return; }
+                boolean top = tempSubTop || CaptionView.isSubTop(prefs);
+                int margin = tempSubTop ? CaptionView.marginFor(this, "top") : CaptionView.subMargin(this, prefs);
+                try {
+                    getSystemService(WindowManager.class).addView(subView, overlayParams(top, margin));
+                    subViewTempTop = tempSubTop;
+                } catch (RuntimeException e) {
+                    subView = null;
+                    subViewTempTop = false;
+                    if (!screenOff) noticeSession.onSubtitleDisplayed(displayedMain, displayedSub);
+                    return;
+                }
             }
             subView.set("", under, true);
-            subView.setVisibility(under.isEmpty() ? android.view.View.INVISIBLE : android.view.View.VISIBLE);
+            boolean subVisible = !under.isEmpty();
+            subView.setVisibility(subVisible ? android.view.View.VISIBLE : android.view.View.INVISIBLE);
+            if (subVisible) {
+                displayedSub = under;
+            }
         } else if (subView != null) {
             subView.setVisibility(android.view.View.INVISIBLE);
         }
+        if (!screenOff) noticeSession.onSubtitleDisplayed(displayedMain, displayedSub);
     }
 
-    private void hide() {
+    private void removeSubtitleViewsOnly() {
         WindowManager wm = getSystemService(WindowManager.class);
         if (view != null) {
             try { if (wm != null) wm.removeView(view); } catch (IllegalArgumentException ignored) {}
@@ -781,6 +3078,19 @@ public class CaptionService extends NotificationListenerService implements Share
         if (subView != null) {
             try { if (wm != null) wm.removeView(subView); } catch (IllegalArgumentException ignored) {}
             subView = null;
+            subViewTempTop = false;
+        }
+    }
+
+    private void hide() {
+        removeSubtitleViewsOnly();
+        WindowManager wm = getSystemService(WindowManager.class);
+        if (noticeView != null) {
+            try { if (wm != null) wm.removeView(noticeView); } catch (IllegalArgumentException ignored) {}
+            noticeView = null;
+            noticeViewText = null;
+            noticeViewGravity = -1;
+            noticeViewMarginY = -1;
         }
     }
 }

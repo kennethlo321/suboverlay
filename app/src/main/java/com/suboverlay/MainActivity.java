@@ -1,15 +1,22 @@
 package com.suboverlay;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.text.InputType;
 import android.text.TextUtils;
@@ -31,7 +38,9 @@ import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -41,14 +50,16 @@ import javax.net.ssl.SSLException;
  * SubOverlay v1.0 — Glass Pro Launcher-style Android TV settings & onboarding framework.
  */
 public class MainActivity extends Activity {
-    private interface Work<T> { T run() throws Exception; }
-    private interface Done<T> { void with(T result); }
-    private interface Getter { String get(); }
-    private interface Setter { void set(String value); }
-    private interface Formatter { String format(String value); }
-    private interface KeyTrap { boolean handle(KeyEvent event); }
+    interface Work<T> { T run() throws Exception; }
+    interface Done<T> { void with(T result); }
+    interface Getter { String get(); }
+    interface Setter { void set(String value); }
+    interface Formatter { String format(String value); }
+    interface KeyTrap { boolean handle(KeyEvent event); }
 
     private static final int CENTER_PANEL_DP = 640;
+    private static final String BUY_ME_A_COFFEE_LABEL = "☕ Buy Me a Coffee";
+    private static final String BUY_ME_A_COFFEE_URL = "https://buymeacoffee.com/kennethlo1w";
     private static final int PICKER_ROWS = 5;
     private static final int PICKER_CHROME_DP = 180;
     private static final int CENTER_CHROME_DP = 230;
@@ -70,32 +81,254 @@ public class MainActivity extends Activity {
     private static final String[] BOOL_STATES = {"on", "off"};
     private static final String[] UPDATE_MODES = {Updater.MODE_AUTO_CHECK, Updater.MODE_AUTO_UPDATE, Updater.MODE_OFF};
 
-    private final ExecutorService worker = Executors.newCachedThreadPool();
-    private SharedPreferences prefs;
-    private Emby emby;
-    private LinearLayout page;
-    private ScrollView scroll;
-    private TextView status;
-    private boolean busy;
-    private volatile boolean installingUpdate;
-    private Runnable back;
-    private String typed;
-    private KeyPage keyPage;
-    private boolean keepKeyPageInBackground;
-    private AdbSetup adbSetup;
-    private boolean onPermissionsPage;
+    final ExecutorService worker = Executors.newCachedThreadPool();
+    SharedPreferences prefs;
+    Emby emby;
+    LinearLayout page;
+    PageScrollView scroll;
+    String currentPageKey;
+    TextView status;
+    boolean busy;
+    volatile boolean installingUpdate;
+    Runnable back;
+    String typed;
+    KeyPage keyPage;
+    boolean keepKeyPageInBackground;
+    enum PermissionsOrigin { MAIN, ABOUT }
+    static final String ABOUT_PERM_FOCUS_TAG = "about_perm";
+    static final String ABOUT_GUIDE_FOCUS_TAG = "about_guide";
+    static final long BATTERY_QUICK_RETURN_MS = 1_000L;
+    AdbSetup adbSetup;
+    boolean onPermissionsPage;
+    PermissionsOrigin permissionsOrigin = PermissionsOrigin.MAIN;
+    boolean permissionsPairCardOpen;
+    enum PairCardLocation { NONE, UNDER_PAIR_ROW, UNDER_BATTERY_ROW }
+    PairCardLocation permPairCardLocation = PairCardLocation.NONE;
+    long batterySettingsLaunchedAtMs;
+    String pendingPermReturnTag;
+    static final long PERM_POLL_INTERVAL_MS = 2_000L;
+    final android.os.Handler permPollHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    Runnable permPollRunnable;
+    String lastPermSnapshot = "";
+    boolean permAllDoneLockTop;
+    TextView permStatusBanner;
+    LinearLayout permOverlayRow, permNotifRow, permUsageRow, permBatteryRow, permDirectRow, permPairRow, permBackRow;
+    View permPairCardView;
+    // --- Step 2: Local video prototype ---
+    static final int REQ_LOCAL_VIDEO_PERM = 4302;
+    static final int REQ_LOCAL_SIDECAR_PERM = 4303;
+    boolean pendingManageStorageCheck;
+    boolean sidecarAdbDeclinedThisAttempt;
+    AlertDialog sidecarAdbDialog;
+    boolean onOtherPlayersPane;
+    LinearLayout otherPlayersRightPane;
+    LinearLayout otherPlayersCardRef;
+    TextView otherPlayersCountView;
+    int platBackBtnId = View.NO_ID;
+    // --- End Step 2 ---
+
+    // TV two-pane layout constants (1920x1080 TV = 960x540dp at density 2.0, fontScale 1.0)
+    static final int TV_PLAT_CARD_PAD_V_DP = 5;      // ~44dp = 88px per card (fits 7 rows + full red warning)
+    static final int TV_PLAT_CARD_GAP_DP = 4;        // 4dp = 8px between cards
+    static final int TV_PLAT_BADGE_DP = 26;
+    static final float TV_PLAT_NAME_SP = 15.0f;
+    static final float TV_PLAT_SUB_SP = 10.5f;
+    static final int TV_AI_RIGHT_PAD_V_DP = 10;
+    static final int TV_AI_BADGE_DP = 32;
+    static final float TV_AI_TITLE_SP = 19f;
+    static final int TV_AI_ROW_PAD_V_DP = 7;
+    static final int TV_AI_ROW_GAP_DP = 5;
+    static final float TV_AI_ROW_TITLE_SP = 15f;
+    static final float TV_AI_ROW_VALUE_SP = 13.5f;
+    static final int TV_WARN_TOP_PAD_DP = 8;
+    static final float WARN_DEFAULT_SP = 12.5f;
+    static final float WARN_MIN_SP = 11.0f;
+
+    /** Combines "No Sign-in" and enabled count into a single compact 2nd line without new translations. */
+    static String formatOtherCardSubtitle(String noSignInLabel, String countSummary) {
+        String a = noSignInLabel == null ? "" : noSignInLabel.trim();
+        String b = countSummary == null ? "" : countSummary.trim();
+        if (a.isEmpty()) return b;
+        if (b.isEmpty()) return a;
+        return a + " · " + b;
+    }
+
+    /** Estimated single platform card height in dp on TV two-pane (fontScale 1.0). */
+    static float tvPlatformCardHeightDp() {
+        return TV_PLAT_CARD_PAD_V_DP * 2f + TV_PLAT_NAME_SP * 1.32f + TV_PLAT_SUB_SP * 1.32f;
+    }
+
+    /** Actual number of rows in the TV Platforms left column (all server platforms + Other Players). */
+    static int tvPlatformLeftColumnRowCount() {
+        return PlatformConfig.PLATFORMS.length + 1;
+    }
+
+    /** Total height of the TV Platforms left column in dp for the given row count. */
+    static float tvPlatformLeftColumnHeightDp(int rowCount) {
+        if (rowCount <= 0) return 0f;
+        return rowCount * tvPlatformCardHeightDp() + (rowCount - 1) * TV_PLAT_CARD_GAP_DP;
+    }
+
+    /** Total height of the TV Platforms left column in dp using actual platform count + Other Players. */
+    static float tvPlatformLeftColumnHeightDp() {
+        return tvPlatformLeftColumnHeightDp(tvPlatformLeftColumnRowCount());
+    }
+
+    /** Top chrome height above split (page top padding 26 + title margin 6 + 28sp title ~37 + split margin 8). */
+    static float tvHeaderAboveSplitDp() {
+        return 26f + 6f + 28f * 1.32f + 8f;
+    }
+
+    /** Available height in dp for full-width platWarn below split on TV without scrolling. */
+    static float tvPlatformWarnAvailableHeightDp(int screenHeightDp) {
+        return Math.max(0f, screenHeightDp - tvHeaderAboveSplitDp() - tvPlatformLeftColumnHeightDp() - TV_WARN_TOP_PAD_DP);
+    }
+
+    /** Available width in dp for full-width platWarn on TV. */
+    static float tvPlatformWarnWidthDp(int screenWidthDp) {
+        return Math.max(240f, screenWidthDp - pageHorizontalPaddingDp(true, screenWidthDp) * 2f - 12f);
+    }
+
+    /** Worst-case TV AI API right card height in dp (6 rows: Use, QR, TV, Endpoint, Model, Clear Key). */
+    static float tvAiRightCardHeightDp(int rowCount) {
+        float headerH = TV_AI_BADGE_DP;
+        float keyLabelH = 4f + 13f * 1.32f;
+        float rowH = TV_AI_ROW_PAD_V_DP * 2f + TV_AI_ROW_TITLE_SP * 1.32f;
+        return TV_AI_RIGHT_PAD_V_DP * 2f + headerH + keyLabelH + rowCount * (rowH + TV_AI_ROW_GAP_DP);
+    }
+
+    /** Available height in dp for aiWarn below the right card on TV (worst-case 6 rows). */
+    static float tvAiWarnAvailableHeightDp(int screenHeightDp, int maxRows) {
+        return tvAiWarnAvailableHeightDp(screenHeightDp, maxRows, false);
+    }
+
+    /** Available height in dp for aiWarn below the right card on TV, accounting for the 2-AI auto-fallback switch. */
+    static float tvAiWarnAvailableHeightDp(int screenHeightDp, int maxRows, boolean hasFallbackToggle) {
+        float extra = hasFallbackToggle ? 18f : 0f;
+        return Math.max(40f, screenHeightDp - tvHeaderAboveSplitDp() - tvAiRightCardHeightDp(maxRows) - TV_WARN_TOP_PAD_DP - extra);
+    }
+
+    /** Available width in dp for aiWarn inside the 60% right column on TV. */
+    static float tvAiWarnWidthDp(int screenWidthDp) {
+        float contentW = screenWidthDp - pageHorizontalPaddingDp(true, screenWidthDp) * 2f;
+        return Math.max(200f, (contentW - 16f) * 0.60f - 12f);
+    }
+
+    static int warnMinPx(float scaledDensity) {
+        return Math.max(1, Math.round(WARN_MIN_SP * scaledDensity));
+    }
+
+    static int warnMaxPx(float scaledDensity) {
+        return Math.max(warnMinPx(scaledDensity), Math.round(WARN_DEFAULT_SP * scaledDensity));
+    }
+
+    void applyTvWarnAutoSize(TextView warn) {
+        float sd = getResources().getDisplayMetrics().scaledDensity;
+        warn.setGravity(Gravity.TOP);
+        warn.setMaxLines(Integer.MAX_VALUE);
+        warn.setAutoSizeTextTypeUniformWithConfiguration(
+                warnMinPx(sd), warnMaxPx(sd), 1, android.util.TypedValue.COMPLEX_UNIT_PX);
+    }
+
+    void compactTvSettingRow(LinearLayout row) {
+        if (row == null) return;
+        row.setPadding(dp(16), dp(TV_AI_ROW_PAD_V_DP), dp(16), dp(TV_AI_ROW_PAD_V_DP));
+        if (row.getChildCount() >= 1 && row.getChildAt(0) instanceof TextView) {
+            ((TextView) row.getChildAt(0)).setTextSize(TV_AI_ROW_TITLE_SP);
+        }
+        if (row.getChildCount() >= 2 && row.getChildAt(1) instanceof TextView) {
+            ((TextView) row.getChildAt(1)).setTextSize(TV_AI_ROW_VALUE_SP);
+        }
+    }
+
+    static void wireLastFocusableDown(ViewGroup container, int targetDownId) {
+        if (container == null || targetDownId == View.NO_ID) return;
+        View last = findLastFocusable(container);
+        if (last != null) last.setNextFocusDownId(targetDownId);
+    }
+
+    private static View findLastFocusable(ViewGroup container) {
+        if (container == null || container.getDescendantFocusability() == ViewGroup.FOCUS_BLOCK_DESCENDANTS) return null;
+        for (int i = container.getChildCount() - 1; i >= 0; i--) {
+            View child = container.getChildAt(i);
+            if (child.getVisibility() != View.VISIBLE) continue;
+            if (child.isFocusable()) return child;
+            if (child instanceof ViewGroup) {
+                View inner = findLastFocusable((ViewGroup) child);
+                if (inner != null) return inner;
+            }
+        }
+        return null;
+    }
     private FrameLayout root;
     private FrameLayout onboardingOverlay;
     private KeyTrap onboardingKeyTrap;
     private CaptionView preview;
     private CaptionView subPreview;
-    private volatile boolean pinPolling;
+    private LinearLayout previewDock;
+    private int previewGen;
+    private View.OnLayoutChangeListener previewLayoutListener;
+    private boolean previewSubPage;
+    volatile boolean pinPolling;
+    volatile int pinPollGen;
+    private boolean lastSingleColPhone;
+    Runnable pageRebuilder;
     private String lastMainFocus = "hero";
+    final Map<String, Integer> savedPageScrollY = new HashMap<>();
+    int pendingRestoreScrollY = -1;
     private static java.lang.ref.WeakReference<MainActivity> activeInstance;
 
     static void notifyUpdateError(int msgRes) {
         MainActivity a = activeInstance != null ? activeInstance.get() : null;
         if (a != null) a.ui(() -> a.say(a.getString(msgRes), false));
+    }
+
+    /** Narrow portrait phone screen where 2-column QR layouts would squash the QR and URL. */
+    static boolean isNarrowScreen(int screenWidthDp) {
+        return screenWidthDp > 0 && screenWidthDp < 600;
+    }
+
+    boolean isNarrowScreen() {
+        return isNarrowScreen(getResources().getConfiguration().screenWidthDp);
+    }
+
+    /** True only on portrait phones (<600dp and not TV); TV and >=600dp tablets/landscape stay 2-column. */
+    static boolean useSingleColumnPhone(boolean isTv, int screenWidthDp) {
+        return !isTv && isNarrowScreen(screenWidthDp);
+    }
+
+    boolean useSingleColumnPhone() {
+        return useSingleColumnPhone(CaptionService.isTelevision(this),
+                getResources().getConfiguration().screenWidthDp);
+    }
+
+    static int pageHorizontalPaddingDp(boolean isTv, int screenWidthDp) {
+        return useSingleColumnPhone(isTv, screenWidthDp) ? 16 : 56;
+    }
+
+    /** Responsive width for centered overlay dialogs (language picker, welcome, What's New). */
+    static int centerPanelWidth(int screenWidthPx, int maxPanelPx, int minPanelPx, int marginPx) {
+        return Math.min(maxPanelPx, Math.max(minPanelPx, screenWidthPx - marginPx));
+    }
+
+    private int centerPanelWidth() {
+        return centerPanelWidth(
+                getResources().getDisplayMetrics().widthPixels,
+                dp(CENTER_PANEL_DP),
+                dp(280),
+                dp(32));
+    }
+
+    String deviceLoc() {
+        return getString(CaptionService.isTelevision(this) ? R.string.device_loc_tv : R.string.device_loc_mobile);
+    }
+
+    int loginOnDeviceRes() {
+        return CaptionService.isTelevision(this) ? R.string.plat_login_tv : R.string.plat_login_device;
+    }
+
+    int enterOnDeviceRes() {
+        return CaptionService.isTelevision(this) ? R.string.ai_input_tv : R.string.ai_input_device;
     }
 
     @Override protected void attachBaseContext(Context base) {
@@ -129,8 +362,10 @@ public class MainActivity extends Activity {
 
         page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(56), dp(26), dp(56), dp(26));
-        scroll = new ScrollView(this);
+        int hPad = dp(pageHorizontalPaddingDp(CaptionService.isTelevision(this),
+                getResources().getConfiguration().screenWidthDp));
+        page.setPadding(hPad, dp(26), hPad, dp(26));
+        scroll = new PageScrollView(this);
         scroll.setBackgroundColor(GlassUi.BG);
         scroll.setFillViewport(true);
         scroll.addView(page);
@@ -155,8 +390,133 @@ public class MainActivity extends Activity {
         }
         if (missingPermissions().isEmpty() && prefs.getBoolean("on", true)) CaptionService.wake(this);
         else CaptionService.shutdown(this);
-        if (onPermissionsPage && missingPermissions().isEmpty()) {
-            showPermissions(false, "perm_refresh");
+        String returnedPermTag = pendingPermReturnTag;
+        pendingPermReturnTag = null;
+        boolean returnedFromBattery = batterySettingsLaunchedAtMs > 0L;
+        if (returnedFromBattery) batterySettingsLaunchedAtMs = 0L;
+        if (onPermissionsPage) {
+            refreshPermissionsInPlaceIfChanged();
+            if (returnedPermTag != null && page != null) {
+                View v = page.findViewWithTag(returnedPermTag);
+                if (v != null && v.isFocusable()) v.requestFocus();
+            }
+            permissionsPage.startPermissionsPoller();
+        }
+        // --- Step 2: Local video prototype (re-check All Files Access on return from Settings) ---
+        if (pendingManageStorageCheck) {
+            pendingManageStorageCheck = false;
+            boolean granted = LocalVideo.hasManageStoragePermission(this);
+            prefs.edit().putBoolean(LocalVideo.PREF_SIDECAR, granted).apply();
+            if (granted) LocalVideo.invalidateScanCache();
+            if (onOtherPlayersPane) {
+                syncOtherLocalSwitchesInPlace();
+                focusOtherRow("other_local_sidecar");
+            }
+            if (!sidecarAdbDeclinedThisAttempt && Build.VERSION.SDK_INT >= 30) {
+                SidecarReturnAction action = resolveSidecarReturnAction(granted, platformsPage.isFireTvAllFilesAccess(), false);
+                if (action == SidecarReturnAction.SHOW_ADB_FALLBACK) {
+                    platformsPage.showSidecarAdbFallbackDialog();
+                } else if (action == SidecarReturnAction.SHOW_FIND_APP_RETRY) {
+                    platformsPage.showSidecarFindAppDialog();
+                }
+            }
+        } else if (onOtherPlayersPane) {
+            syncOtherLocalSwitchesInPlace();
+        }
+        // --- End Step 2 ---
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        // --- Step 2: Local video prototype ---
+        boolean granted = grantResults != null && grantResults.length > 0
+                && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+        if (requestCode == REQ_LOCAL_VIDEO_PERM) {
+            boolean fullGranted = granted && LocalVideo.hasVideoPermission(this);
+            prefs.edit().putBoolean(LocalVideo.PREF_EMBEDDED, fullGranted).apply();
+            if (!fullGranted && LocalVideo.hasPartialVideoPermission(this)) {
+                new AlertDialog.Builder(this)
+                        .setTitle(R.string.local_sub_embedded_title)
+                        .setMessage(R.string.local_sub_partial_video_msg)
+                        .setPositiveButton(R.string.local_sub_open_settings, (d, w) -> {
+                            try {
+                                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        Uri.parse("package:" + getPackageName())));
+                            } catch (Exception ignored) {}
+                        })
+                        .setNegativeButton(R.string.btn_cancel, null)
+                        .show();
+            }
+            if (onOtherPlayersPane) {
+                syncOtherLocalSwitchesInPlace();
+                focusOtherRow("other_local_embedded");
+            } else {
+                showPlatforms("other", false, "other_local_embedded");
+            }
+        } else if (requestCode == REQ_LOCAL_SIDECAR_PERM) {
+            prefs.edit().putBoolean(LocalVideo.PREF_SIDECAR, granted).apply();
+            if (granted) LocalVideo.invalidateScanCache();
+            if (onOtherPlayersPane) {
+                syncOtherLocalSwitchesInPlace();
+                focusOtherRow("other_local_sidecar");
+            } else {
+                showPlatforms("other", false, "other_local_sidecar");
+            }
+        }
+        // --- End Step 2 ---
+    }
+
+    @Override public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        boolean nowSingleCol = useSingleColumnPhone(CaptionService.isTelevision(this), newConfig.screenWidthDp);
+        if (page != null) {
+            int hPad = dp(pageHorizontalPaddingDp(CaptionService.isTelevision(this), newConfig.screenWidthDp));
+            page.setPadding(hPad, dp(26), hPad, dp(26));
+        }
+        if (nowSingleCol != lastSingleColPhone && pageRebuilder != null) {
+            View focused = getCurrentFocus();
+            Object focusTag = focused != null ? focused.getTag() : null;
+            List<String> savedInputs = new ArrayList<>();
+            collectEditTexts(page, savedInputs);
+            lastSingleColPhone = nowSingleCol;
+            Runnable rebuild = pageRebuilder;
+            rebuild.run();
+            restoreEditTexts(page, savedInputs, new int[]{0});
+            if (focusTag != null && page != null) {
+                View target = page.findViewWithTag(focusTag);
+                if (target != null) target.requestFocus();
+            }
+            return;
+        }
+        lastSingleColPhone = nowSingleCol;
+        if (preview != null || subPreview != null || previewDock != null) {
+            final boolean sub = previewSubPage;
+            root.post(() -> {
+                if (preview != null || subPreview != null || previewDock != null) {
+                    sample(sub);
+                }
+            });
+        }
+    }
+
+    private static void collectEditTexts(View root, List<String> out) {
+        if (root instanceof EditText) {
+            CharSequence cs = ((EditText) root).getText();
+            out.add(cs == null ? "" : cs.toString());
+        } else if (root instanceof ViewGroup) {
+            ViewGroup vg = (ViewGroup) root;
+            for (int i = 0; i < vg.getChildCount(); i++) collectEditTexts(vg.getChildAt(i), out);
+        }
+    }
+
+    private static void restoreEditTexts(View root, List<String> saved, int[] idx) {
+        if (idx[0] >= saved.size()) return;
+        if (root instanceof EditText) {
+            String val = saved.get(idx[0]++);
+            if (val != null && !val.isEmpty()) ((EditText) root).setText(val);
+        } else if (root instanceof ViewGroup) {
+            ViewGroup vg = (ViewGroup) root;
+            for (int i = 0; i < vg.getChildCount(); i++) restoreEditTexts(vg.getChildAt(i), saved, idx);
         }
     }
 
@@ -168,16 +528,28 @@ public class MainActivity extends Activity {
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        int code = event.getKeyCode();
+        if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN
+                || code == KeyEvent.KEYCODE_VOLUME_MUTE) {
+            return super.dispatchKeyEvent(event);
+        }
         if (onboardingKeyTrap != null && onboardingKeyTrap.handle(event)) return true;
         return super.dispatchKeyEvent(event);
     }
 
+    @Override protected void onPause() {
+        stopPermissionsPoller();
+        super.onPause();
+    }
+
     @Override protected void onStop() {
+        stopPermissionsPoller();
         super.onStop();
         if (keyPage != null && !keepKeyPageInBackground) closeKeyPage();
     }
 
     @Override protected void onDestroy() {
+        stopPermissionsPoller();
         closeKeyPage();
         worker.shutdownNow();
         super.onDestroy();
@@ -208,12 +580,8 @@ public class MainActivity extends Activity {
         scroll.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
     }
 
-    private android.graphics.drawable.GradientDrawable frostedCardBg() {
-        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-        g.setCornerRadius(dp(24));
-        g.setColor(Color.argb(68, 255, 255, 255));
-        g.setStroke(Math.max(1, dp(1)), Color.argb(140, 255, 255, 255));
-        return g;
+    static int modalCardHorizontalPaddingDp(boolean narrow) {
+        return narrow ? 22 : 36;
     }
 
     /** Centered 640dp frosted language picker shared by fresh-install onboarding (non-skippable) and in-app Language setting (Back returns). */
@@ -237,6 +605,7 @@ public class MainActivity extends Activity {
                 chosen -> {
                     Lang.set(MainActivity.this, chosen);
                     if (onboarding) {
+                        Lang.initMainSubtitleLangIfUnset(prefs, chosen);
                         OnboardingFlow.markLanguagePicked(MainActivity.this);
                     } else {
                         clearOnboardingOverlay();
@@ -267,15 +636,17 @@ public class MainActivity extends Activity {
         scroll.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
 
         FrameLayout overlay = new FrameLayout(this);
-        overlay.setBackgroundColor(onboarding ? Color.rgb(122, 127, 134) : GlassUi.BG);
+        overlay.setBackgroundColor(GlassUi.BG);
         overlay.setClickable(true);
         overlay.setElevation(dp(100));
 
+        final int panelW = centerPanelWidth();
+        final int cardPadH = dp(isNarrowScreen() ? 20 : 36);
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
-        card.setPadding(dp(36), dp(28), dp(36), dp(28));
-        card.setBackground(onboarding ? frostedCardBg() : GlassUi.rounded(this, GlassUi.CARD, GlassUi.CARD_BORDER, 24, 1));
+        card.setPadding(cardPadH, dp(28), cardPadH, dp(28));
+        card.setBackground(GlassUi.rounded(this, GlassUi.CARD, GlassUi.CARD_BORDER, 24, 1));
 
         TextView title = new TextView(this);
         title.setText(titleText);
@@ -287,7 +658,7 @@ public class MainActivity extends Activity {
 
         TextView subtitle = new TextView(this);
         subtitle.setText(initialSubtitle);
-        subtitle.setTextColor(onboarding ? Color.argb(220, 255, 255, 255) : GlassUi.MUTED);
+        subtitle.setTextColor(GlassUi.MUTED);
         subtitle.setTextSize(15);
         subtitle.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -298,9 +669,10 @@ public class MainActivity extends Activity {
         final int count = codes.length;
         final TextView[] pillsArr = new TextView[count];
 
-        final int focusTextColor = onboarding ? Color.rgb(22, 26, 34) : Color.WHITE;
+        final int focusTextColor = Color.WHITE;
 
-        final int pillW = dp(244), pillH = dp(44), gapX = dp(14), gapY = dp(10);
+        final int pillH = dp(44), gapX = dp(14), gapY = dp(10);
+        final int pillW = Math.min(dp(244), Math.max(dp(110), (panelW - 2 * cardPadH - dp(20) - gapX) / 2));
         final int listPad = dp(4), rowStep = pillH + gapY;
 
         LinearLayout list = new LinearLayout(this);
@@ -460,7 +832,7 @@ public class MainActivity extends Activity {
         };
 
         FrameLayout.LayoutParams cardLp = new FrameLayout.LayoutParams(
-                dp(CENTER_PANEL_DP), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+                panelW, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
         overlay.addView(card, cardLp);
         onboardingOverlay = overlay;
         root.addView(overlay, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -468,21 +840,30 @@ public class MainActivity extends Activity {
         renderSel.run();
     }
 
-    /** Step 2: Glass Pro Launcher centered 640dp frosted Welcome panel (non-skippable, requires D-pad before OK). */
+    static String buildWelcomeText(String intro, String steps, String lastStep, String footer) {
+        return intro + "\n\n" + steps + "\n\n" + lastStep + "\n\n" + footer;
+    }
+
+    /** Step 2: Centered 640dp dark glass Welcome panel (non-skippable on fresh install; replayable from About). */
     private void showOnboardingWelcome() {
+        showOnboardingWelcome(false);
+    }
+
+    private void showOnboardingWelcome(boolean replayFromAbout) {
         clearOnboardingOverlay();
         scroll.setAlpha(0f);
         scroll.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
 
         FrameLayout overlay = new FrameLayout(this);
-        overlay.setBackgroundColor(Color.rgb(122, 127, 134));
+        overlay.setBackgroundColor(GlassUi.BG);
         overlay.setClickable(true);
         overlay.setElevation(dp(100));
 
+        final int cardPadH = dp(modalCardHorizontalPaddingDp(isNarrowScreen()));
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(36), dp(28), dp(36), dp(28));
-        card.setBackground(frostedCardBg());
+        card.setPadding(cardPadH, dp(28), cardPadH, dp(28));
+        card.setBackground(GlassUi.rounded(this, GlassUi.CARD, GlassUi.CARD_BORDER, 24, 1));
 
         TextView title = new TextView(this);
         title.setText(getString(R.string.welcome_title));
@@ -498,8 +879,14 @@ public class MainActivity extends Activity {
         bodyScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
 
         final TextView body = new TextView(this);
-        body.setText(ReleaseNotes.render(this, getString(R.string.welcome_body)));
-        body.setTextColor(Color.argb(235, 255, 255, 255));
+        int stepsRes = CaptionService.isTelevision(this) ? R.string.welcome_body : R.string.welcome_body_mobile;
+        String welcomeText = buildWelcomeText(
+                getString(R.string.welcome_intro),
+                getString(stepsRes),
+                getString(R.string.welcome_last_step),
+                getString(R.string.welcome_footer));
+        body.setText(ReleaseNotes.render(this, welcomeText));
+        body.setTextColor(GlassUi.WELCOME_BODY_TEXT);
         body.setTextSize(16);
         body.setLineSpacing(dp(5), 1f);
         body.setPadding(0, dp(14), 0, dp(14));
@@ -507,32 +894,47 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams bslp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         bslp.topMargin = dp(6);
         card.addView(bodyScroll, bslp);
+
+        final TextView scrollHint = new TextView(this);
+        scrollHint.setText(getString(R.string.welcome_scroll_hint));
+        scrollHint.setTextColor(GlassUi.WELCOME_SCROLL_HINT);
+        scrollHint.setTextSize(13);
+        scrollHint.setGravity(Gravity.CENTER);
+        scrollHint.setVisibility(View.GONE);
+        LinearLayout.LayoutParams shlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        shlp.topMargin = dp(6);
+        card.addView(scrollHint, shlp);
+
+        final Runnable updateScrollHint = () -> {
+            int remaining = body.getHeight() - bodyScroll.getHeight() - bodyScroll.getScrollY();
+            scrollHint.setVisibility(remaining > dp(4) ? View.VISIBLE : View.GONE);
+        };
+        bodyScroll.setOnScrollChangeListener((v, sx, sy, osx, osy) -> updateScrollHint.run());
         bodyScroll.post(() -> {
             if (bodyScroll.getHeight() > bodyMaxH) {
                 ViewGroup.LayoutParams lp = bodyScroll.getLayoutParams();
                 lp.height = bodyMaxH;
                 bodyScroll.setLayoutParams(lp);
+                bodyScroll.post(updateScrollHint);
+            } else {
+                updateScrollHint.run();
             }
         });
 
         View div = new View(this);
-        div.setBackgroundColor(Color.argb(80, 255, 255, 255));
+        div.setBackgroundColor(GlassUi.CARD_BORDER);
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1)));
         dlp.topMargin = dp(14);
         dlp.bottomMargin = dp(16);
         card.addView(div, dlp);
 
-        final android.graphics.drawable.GradientDrawable btnIdle = new android.graphics.drawable.GradientDrawable();
-        btnIdle.setCornerRadius(dp(22));
-        btnIdle.setColor(Color.argb(30, 255, 255, 255));
-        btnIdle.setStroke(Math.max(1, dp(1)), Color.argb(90, 255, 255, 255));
-
-        final android.graphics.drawable.GradientDrawable btnFocus = new android.graphics.drawable.GradientDrawable();
-        btnFocus.setCornerRadius(dp(22));
-        btnFocus.setColor(Color.argb(245, 255, 255, 255));
+        final android.graphics.drawable.GradientDrawable btnIdle =
+                GlassUi.rounded(this, 0xFF24262B, GlassUi.CARD_BORDER, 22, 1);
+        final android.graphics.drawable.GradientDrawable btnFocus =
+                GlassUi.rounded(this, GlassUi.CARD_FOCUS, GlassUi.FOCUS_BORDER, 22, 2);
 
         final TextView startBtn = new TextView(this);
-        startBtn.setText(getString(R.string.welcome_start));
+        startBtn.setText(getString(replayFromAbout ? R.string.adb_help_close : R.string.welcome_start));
         startBtn.setGravity(Gravity.CENTER);
         startBtn.setTextSize(16);
         startBtn.setTextColor(Color.WHITE);
@@ -540,25 +942,26 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
         card.addView(startBtn, blp);
 
-        final boolean[] btnSelected = {false}; // require D-pad before confirming (Glass Pro guard)
+        final boolean[] btnSelected = {replayFromAbout}; // fresh install requires D-pad before confirming
         final Runnable renderBtn = () -> {
             if (btnSelected[0]) {
                 startBtn.setBackground(btnFocus);
-                startBtn.setTextColor(Color.rgb(22, 26, 34));
+                startBtn.setTextColor(Color.WHITE);
                 startBtn.setTypeface(null, Typeface.BOLD);
-                startBtn.animate().scaleX(1.02f).scaleY(1.02f).setDuration(120).start();
             } else {
                 startBtn.setBackground(btnIdle);
                 startBtn.setTextColor(Color.WHITE);
                 startBtn.setTypeface(null, Typeface.NORMAL);
-                startBtn.animate().scaleX(1f).scaleY(1f).setDuration(120).start();
             }
         };
 
         final Runnable finishWelcome = () -> {
-            OnboardingFlow.markDone(MainActivity.this);
+            if (!replayFromAbout) {
+                OnboardingFlow.markDone(MainActivity.this);
+            }
             clearOnboardingOverlay();
-            showMain();
+            if (replayFromAbout) showAbout(ABOUT_GUIDE_FOCUS_TAG);
+            else showMain();
         };
 
         startBtn.setOnClickListener(v -> finishWelcome.run());
@@ -566,6 +969,10 @@ public class MainActivity extends Activity {
         onboardingKeyTrap = ev -> {
             int code = ev.getKeyCode();
             if (ev.getAction() != KeyEvent.ACTION_DOWN) return true;
+            if (replayFromAbout && code == KeyEvent.KEYCODE_BACK) {
+                finishWelcome.run();
+                return true;
+            }
             if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
                 int maxScroll = Math.max(0, body.getHeight() - bodyScroll.getHeight());
                 if (bodyScroll.getScrollY() < maxScroll) {
@@ -590,16 +997,16 @@ public class MainActivity extends Activity {
             }
             if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
                     || code == KeyEvent.KEYCODE_NUMPAD_ENTER || code == KeyEvent.KEYCODE_BUTTON_A) {
-                if (!btnSelected[0]) return true; // require D-pad before confirming
+                if (!btnSelected[0]) return true; // require D-pad before confirming on fresh install
                 finishWelcome.run();
                 return true;
             }
-            // Swallow BACK, LEFT, RIGHT, MENU so Step 2 can never be skipped
+            // Swallow BACK (on fresh install), LEFT, RIGHT, MENU
             return true;
         };
 
         FrameLayout.LayoutParams cardLp = new FrameLayout.LayoutParams(
-                dp(CENTER_PANEL_DP), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+                centerPanelWidth(), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
         overlay.addView(card, cardLp);
         onboardingOverlay = overlay;
         root.addView(overlay, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -608,8 +1015,8 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * Post-update What's New changelog modal: exact same centered 640dp frosted glass card and
-     * onboarding palette, smoothly fading out the entire main screen while visible.
+     * Post-update What's New changelog modal: centered 640dp dark glass card matching the
+     * Welcome overlay palette, smoothly fading out the entire main screen while visible.
      */
     private void showWhatsNewOverlay() {
         clearOnboardingOverlay();
@@ -619,15 +1026,16 @@ public class MainActivity extends Activity {
         final String curVer = Updater.currentVersion(this);
 
         FrameLayout overlay = new FrameLayout(this);
-        overlay.setBackgroundColor(Color.rgb(122, 127, 134));
+        overlay.setBackgroundColor(GlassUi.BG);
         overlay.setClickable(true);
         overlay.setElevation(dp(100));
         overlay.setAlpha(0f);
 
+        final int cardPadH = dp(modalCardHorizontalPaddingDp(isNarrowScreen()));
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(36), dp(28), dp(36), dp(28));
-        card.setBackground(frostedCardBg());
+        card.setPadding(cardPadH, dp(28), cardPadH, dp(28));
+        card.setBackground(GlassUi.rounded(this, GlassUi.CARD, GlassUi.CARD_BORDER, 24, 1));
 
         TextView title = new TextView(this);
         title.setText(getString(R.string.whats_new_title, curVer));
@@ -643,7 +1051,7 @@ public class MainActivity extends Activity {
         bodyScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
 
         final TextView body = new TextView(this);
-        body.setTextColor(Color.argb(235, 255, 255, 255));
+        body.setTextColor(GlassUi.WELCOME_BODY_TEXT);
         body.setTextSize(16);
         body.setLineSpacing(dp(5), 1f);
         body.setPadding(0, dp(14), 0, dp(14));
@@ -686,22 +1094,21 @@ public class MainActivity extends Activity {
         });
 
         View div = new View(this);
-        div.setBackgroundColor(Color.argb(80, 255, 255, 255));
+        div.setBackgroundColor(GlassUi.CARD_BORDER);
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1)));
         dlp.topMargin = dp(14);
         dlp.bottomMargin = dp(16);
         card.addView(div, dlp);
 
-        android.graphics.drawable.GradientDrawable btnFocus = new android.graphics.drawable.GradientDrawable();
-        btnFocus.setCornerRadius(dp(22));
-        btnFocus.setColor(Color.argb(245, 255, 255, 255));
+        android.graphics.drawable.GradientDrawable btnFocus =
+                GlassUi.rounded(this, GlassUi.CARD_FOCUS, GlassUi.FOCUS_BORDER, 22, 2);
 
         TextView okBtn = new TextView(this);
         okBtn.setText(getString(R.string.whats_new_ok));
         okBtn.setGravity(Gravity.CENTER);
         okBtn.setTextSize(16);
         okBtn.setTypeface(null, Typeface.BOLD);
-        okBtn.setTextColor(Color.rgb(22, 26, 34));
+        okBtn.setTextColor(Color.WHITE);
         okBtn.setBackground(btnFocus);
         card.addView(okBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
 
@@ -740,7 +1147,7 @@ public class MainActivity extends Activity {
         };
 
         FrameLayout.LayoutParams cardLp = new FrameLayout.LayoutParams(
-                dp(CENTER_PANEL_DP), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+                centerPanelWidth(), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
         overlay.addView(card, cardLp);
         onboardingOverlay = overlay;
         root.addView(overlay, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -749,17 +1156,6 @@ public class MainActivity extends Activity {
     }
 
     private android.graphics.drawable.GradientDrawable pillBg(boolean onboarding, boolean focused) {
-        if (onboarding) {
-            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-            g.setCornerRadius(dp(22));
-            if (focused) {
-                g.setColor(Color.argb(245, 255, 255, 255));
-            } else {
-                g.setColor(Color.argb(30, 255, 255, 255));
-                g.setStroke(Math.max(1, dp(1)), Color.argb(75, 255, 255, 255));
-            }
-            return g;
-        }
         return focused
                 ? GlassUi.rounded(this, GlassUi.CARD_FOCUS, GlassUi.FOCUS_BORDER, 22, 2)
                 : GlassUi.rounded(this, 0xFF24262B, GlassUi.CARD_BORDER, 22, 1);
@@ -769,7 +1165,7 @@ public class MainActivity extends Activity {
     // Main Screen (Exact 1 -> 8 Order)
     // =========================================================================
 
-    private List<String> missingPermissions() {
+    List<String> missingPermissions() {
         List<String> miss = new ArrayList<>();
         if (!Settings.canDrawOverlays(this)) miss.add(getString(R.string.perm_overlay));
         String listeners = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
@@ -778,7 +1174,7 @@ public class MainActivity extends Activity {
         return miss;
     }
 
-    private void showMain() {
+    void showMain() {
         start(getString(R.string.app_name), null);
         List<String> missing = missingPermissions();
         boolean ready = missing.isEmpty();
@@ -840,6 +1236,7 @@ public class MainActivity extends Activity {
         hero.setOnClickListener(v -> {
             lastMainFocus = "hero";
             if (!ready) {
+                permissionsOrigin = PermissionsOrigin.MAIN;
                 showPermissions();
                 return;
             }
@@ -852,9 +1249,9 @@ public class MainActivity extends Activity {
         page.addView(hero, row(10));
 
         // 2. Main Subtitle
-        String mainSummary = subLangName(prefs.getString("main_lang", "zh-TW"))
+        String mainSummary = subLangName(Lang.mainSubtitleLang(prefs))
                 + " · " + posName(prefs.getString("main_pos", "bottom"))
-                + " · " + sizeName(prefs.getString("main_size", prefs.getString("size", "m")));
+                + " · " + CaptionView.mainScale(prefs) + "%";
         LinearLayout rMain = GlassUi.settingRow(this, getString(R.string.menu_main_sub), mainSummary, v -> {
             lastMainFocus = "main_sub";
             showMainSub();
@@ -867,7 +1264,7 @@ public class MainActivity extends Activity {
         String subSummary = "off".equals(subLang)
                 ? getString(R.string.lang_off)
                 : subLangName(subLang) + " · " + posName(prefs.getString("sub_pos", "follow"))
-                + " · " + sizeName(prefs.getString("sub_size", prefs.getString("size", "m")));
+                + " · " + CaptionView.subScale(prefs) + "%";
         LinearLayout rSub = GlassUi.settingRow(this, getString(R.string.menu_sub_sub), subSummary, v -> {
             lastMainFocus = "sub_sub";
             showSubSub();
@@ -885,23 +1282,36 @@ public class MainActivity extends Activity {
 
         // 5. AI API
         AiConfig.Provider activeAi = AiConfig.active(prefs);
-        String aiSummary = activeAi.displayName + " · " + (AiConfig.hasKey(prefs, activeAi.id)
-                ? getString(R.string.ai_configured) : getString(R.string.ai_not_set));
+        String aiSummary = activeAi == null
+                ? getString(R.string.ai_not_set)
+                : activeAi.displayName + " · " + (AiConfig.hasKey(prefs, activeAi.id)
+                        ? getString(R.string.ai_configured) : getString(R.string.ai_not_set));
         LinearLayout rAi = GlassUi.settingRow(this, getString(R.string.menu_ai_api), aiSummary, v -> {
             lastMainFocus = "ai_api";
-            showAiApi(activeAi.id, "menu", null);
+            if (useSingleColumnPhone()) aiApiPage.showAiApiListPhone(null);
+            else showAiApi(activeAi != null ? activeAi.id : null, "menu", null);
         });
         rAi.setTag("ai_api");
         page.addView(rAi, row(8));
 
         // 6. Platforms
         int connected = PlatformConfig.signedInCount(prefs);
-        String platSummary = connected > 0
-                ? getString(R.string.plat_signed_count, connected)
-                : getString(R.string.plat_none_connected);
+        int otherEnabled = OtherPlayersConfig.enabledCount(prefs);
+        String platSummary;
+        if (connected > 0 && otherEnabled > 0) {
+            platSummary = getResources().getQuantityString(R.plurals.plat_signed_count, connected, connected)
+                    + " · " + getResources().getQuantityString(R.plurals.plat_main_other_count, otherEnabled, otherEnabled);
+        } else if (connected > 0) {
+            platSummary = getResources().getQuantityString(R.plurals.plat_signed_count, connected, connected);
+        } else if (otherEnabled > 0) {
+            platSummary = getResources().getQuantityString(R.plurals.plat_main_other_count, otherEnabled, otherEnabled);
+        } else {
+            platSummary = getString(R.string.plat_none_connected);
+        }
         LinearLayout rPlat = GlassUi.settingRow(this, getString(R.string.menu_platforms), platSummary, v -> {
             lastMainFocus = "platforms";
-            showPlatforms(PlatformConfig.orderedPlatforms(prefs)[0].id, false, null);
+            if (useSingleColumnPhone()) platformsPage.showPlatformsListPhone(null);
+            else showPlatforms(PlatformConfig.orderedPlatforms(prefs)[0].id, false, null);
         });
         rPlat.setTag("platforms");
         page.addView(rPlat, row(8));
@@ -926,7 +1336,7 @@ public class MainActivity extends Activity {
         rAbout.setTag("about");
         page.addView(rAbout, row(8));
 
-        status = text("", 15, GlassUi.MUTED);
+        status = createStatusText(page, "", 15, GlassUi.MUTED, 6);
         View restore = page.findViewWithTag(lastMainFocus);
         (restore != null ? restore : hero).requestFocus();
     }
@@ -935,197 +1345,249 @@ public class MainActivity extends Activity {
     // 1b. Permissions & ADB Setup
     // =========================================================================
 
-    private void showPermissions() {
-        showPermissions(false, null);
+    static final class PermRowState {
+        final String label;
+        final boolean green;
+        final boolean showChevron;
+        PermRowState(String label, boolean green, boolean showChevron) {
+            this.label = label;
+            this.green = green;
+            this.showChevron = showChevron;
+        }
     }
 
-    private void showPermissions(boolean showPairCard, String focusTag) {
-        start(getString(R.string.perm_page_title), this::showMain);
-        onPermissionsPage = true;
-        List<String> miss = missingPermissions();
-        if (miss.isEmpty()) {
-            text(getString(R.string.perm_all_granted), 18, GlassUi.GREEN);
-        } else {
-            text(getString(R.string.perm_missing_prefix) + String.join(getString(R.string.perm_list_sep), miss), 17, GlassUi.RED_TEXT);
-        }
+    static String aboutPermissionsBadge(boolean requiredAllGranted, String configuredLabel, String notSetLabel) {
+        return requiredAllGranted ? configuredLabel : notSetLabel;
+    }
 
-        // No-Computer ADB Auto-Setup section
-        TextView adbHeader = text(getString(R.string.adb_nocomp_title), 17, Color.WHITE);
-        adbHeader.setTypeface(Typeface.DEFAULT_BOLD);
-        ((LinearLayout.LayoutParams) adbHeader.getLayoutParams()).topMargin = dp(10);
-        text(getString(R.string.adb_nocomp_desc), 14, GlassUi.MUTED);
+    static PermRowState aboutPermissionsRowState(boolean requiredAllGranted, String configuredLabel, String notSetLabel) {
+        return new PermRowState(
+                aboutPermissionsBadge(requiredAllGranted, configuredLabel, notSetLabel),
+                requiredAllGranted,
+                true);
+    }
 
-        final TextView adbStatus = new TextView(this);
-        adbStatus.setTextSize(15);
-        adbStatus.setTextColor(Color.WHITE);
-        adbStatus.setBackground(GlassUi.rounded(this, GlassUi.CARD, GlassUi.FOCUS_BORDER, 12, 1));
-        adbStatus.setPadding(dp(16), dp(12), dp(16), dp(12));
-        adbStatus.setVisibility(View.GONE);
+    static PermRowState permissionActionRowState(boolean completed, String configuredLabel, String pendingLabel) {
+        return new PermRowState(
+                completed ? configuredLabel : pendingLabel,
+                completed,
+                !completed);
+    }
 
-        AdbSetup.Listener setupListener = new AdbSetup.Listener() {
-            @Override public void onProgress(String msg) {
-                adbStatus.setVisibility(View.VISIBLE);
-                adbStatus.setTextColor(Color.WHITE);
-                adbStatus.setText(msg);
-            }
-            @Override public void onDone(boolean ok, String msg, boolean promptStuck) {
-                adbStatus.setVisibility(View.VISIBLE);
-                adbStatus.setTextColor(ok ? GlassUi.GREEN : GlassUi.RED_TEXT);
-                adbStatus.setText(msg);
-                if (ok) {
-                    closeKeyPage();
-                    if (prefs.getBoolean("on", true)) CaptionService.wake(MainActivity.this);
-                    page.postDelayed(() -> {
-                        if (onPermissionsPage && !isDestroyed()) showPermissions(false, "perm_refresh");
-                    }, 900);
-                } else if (promptStuck && !isFinishing() && !isDestroyed()) {
-                    new AlertDialog.Builder(MainActivity.this)
-                            .setTitle(R.string.adb_direct_title)
-                            .setMessage(msg)
-                            .setPositiveButton(R.string.adb_open_dev_options, (d, w) -> {
-                                try { startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)); }
-                                catch (Exception e) {
-                                    try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Exception ignored) {}
-                                }
-                            })
-                            .setNegativeButton(R.string.btn_back, null)
-                            .show();
-                }
-            }
-        };
-
-        boolean allGranted = miss.isEmpty();
-        LinearLayout directRow = GlassUi.settingRow(this, getString(R.string.adb_direct_title),
-                allGranted ? "✓" : getString(R.string.adb_direct_badge), v -> adbSetup.runDirect(setupListener));
-        directRow.setTag("perm_direct");
-        GlassUi.setRowEnabled(directRow, !allGranted);
-        page.addView(directRow, row(8));
-        page.addView(adbStatus, row(8));
-
-        LinearLayout pairRow = null;
-        if (android.os.Build.VERSION.SDK_INT >= 30) {
-            pairRow = GlassUi.settingRow(this, getString(R.string.adb_pair_title),
-                    allGranted ? "✓" : " ", v -> showPermissions(!showPairCard, "perm_pair"));
-            pairRow.setTag("perm_pair");
-            GlassUi.setRowEnabled(pairRow, !allGranted);
-            page.addView(pairRow, row(8));
-
-            if (!allGranted && showPairCard) {
-                LinearLayout pairCard = new LinearLayout(this);
-                pairCard.setOrientation(LinearLayout.VERTICAL);
-                pairCard.setBackground(GlassUi.rounded(this, GlassUi.CARD, GlassUi.CARD_BORDER, 16, 1));
-                pairCard.setPadding(dp(20), dp(16), dp(20), dp(16));
-
-                TextView steps = new TextView(this);
-                steps.setText(getString(R.string.adb_pair_steps));
-                steps.setTextColor(0xFFE0E5EE);
-                steps.setTextSize(14);
-                steps.setLineSpacing(dp(4), 1f);
-                pairCard.addView(steps, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-                try {
-                    KeyPage.PageTexts pairTexts = new KeyPage.PageTexts(
-                            Lang.get(this),
-                            getString(R.string.phone_sent_pair),
-                            getString(R.string.phone_bad_key),
-                            getString(R.string.phone_project_id),
-                            getString(R.string.phone_not_found),
-                            getString(R.string.phone_too_large));
-                    keyPage = KeyPage.forAdbPair(
-                            getString(R.string.adb_pair_title),
-                            getString(R.string.adb_pair_code_hint),
-                            getString(R.string.adb_pair_port_hint),
-                            getString(R.string.adb_pair_submit),
-                            getString(R.string.adb_nocomp_desc),
-                            getString(R.string.adb_help_btn),
-                            getString(R.string.adb_help_title),
-                            getString(R.string.adb_help_sub),
-                            getString(R.string.adb_help_steps),
-                            getString(R.string.adb_help_note),
-                            getString(R.string.adb_help_close),
-                            pairTexts,
-                            fields -> {
-                                String code = fields.getOrDefault("code", "").trim();
-                                String portStr = fields.getOrDefault("port", "").trim();
-                                int manualPort = 0;
-                                try { if (!portStr.isEmpty()) manualPort = Integer.parseInt(portStr); }
-                                catch (NumberFormatException ignored) {}
-                                final int p = manualPort;
-                                ui(() -> adbSetup.pairAndSetUp(code, p, setupListener));
-                            });
-                    keepKeyPageInBackground = true;
-                    keyPage.start();
-
-                    LinearLayout qrRow = new LinearLayout(this);
-                    qrRow.setOrientation(LinearLayout.HORIZONTAL);
-                    qrRow.setGravity(Gravity.CENTER_VERTICAL);
-                    LinearLayout.LayoutParams qrRowLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    qrRowLp.topMargin = dp(12);
-                    qrRowLp.bottomMargin = dp(12);
-
-                    ImageView qrImg = new ImageView(this);
-                    qrImg.setImageBitmap(picture(QrCode.encode(keyPage.address(), QrCode.ECC_M)));
-                    qrRow.addView(qrImg, new LinearLayout.LayoutParams(dp(150), dp(150)));
-
-                    TextView urlTv = new TextView(this);
-                    urlTv.setText(keyPage.address());
-                    urlTv.setTextColor(0xFF7FE0B8);
-                    urlTv.setTextSize(14);
-                    urlTv.setTypeface(Typeface.MONOSPACE);
-                    LinearLayout.LayoutParams urlLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                    urlLp.leftMargin = dp(16);
-                    qrRow.addView(urlTv, urlLp);
-                    pairCard.addView(qrRow, qrRowLp);
-                } catch (IOException e) {
-                    TextView err = new TextView(this);
-                    err.setText(getString(R.string.err_no_network));
-                    err.setTextColor(GlassUi.RED_TEXT);
-                    err.setTextSize(14);
-                    pairCard.addView(err, row(8));
-                }
-
-                LinearLayout devBtn = GlassUi.settingRow(this, getString(R.string.adb_open_dev_options), "↗", v -> {
-                    try {
-                        startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS));
-                    } catch (Exception e) {
-                        try { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
-                        catch (Exception ignored) {}
-                    }
-                });
-                devBtn.setTag("perm_dev_opt");
-                pairCard.addView(devBtn, row(4));
-                page.addView(pairCard, row(8));
-            }
-        }
-
-        LinearLayout recheck = GlassUi.settingRow(this, getString(R.string.perm_refresh), null,
-                v -> showPermissions(false, "perm_refresh"));
-        recheck.setTag("perm_refresh");
-        page.addView(recheck, row(8));
-
-        // PC ADB fallback commands for advanced users
-        TextView pcGuide = text(getString(R.string.perm_adb_guide), 14, GlassUi.MUTED);
-        ((LinearLayout.LayoutParams) pcGuide.getLayoutParams()).topMargin = dp(12);
-        String pkg = getPackageName();
-        String cmd = "adb shell appops set " + pkg + " SYSTEM_ALERT_WINDOW allow"
+    static String buildPcAdbCommands(String pkg) {
+        return "adb shell appops set " + pkg + " SYSTEM_ALERT_WINDOW allow"
                 + "\nadb shell cmd notification allow_listener " + pkg + "/" + CaptionService.class.getName()
-                + "\nadb shell appops set " + pkg + " GET_USAGE_STATS allow";
-        TextView code = new TextView(this);
-        code.setText(cmd);
-        code.setTextSize(13);
-        code.setTypeface(Typeface.MONOSPACE);
-        code.setTextColor(0xFF7FE0B8);
-        code.setBackground(GlassUi.rounded(this, GlassUi.CARD, GlassUi.CARD_BORDER, 12, 1));
-        code.setPadding(dp(16), dp(12), dp(16), dp(12));
-        page.addView(code, row(8));
-
-        page.addView(GlassUi.settingRow(this, getString(R.string.btn_back), null, v -> showMain()), row(8));
-
-        View target = focusTag != null ? page.findViewWithTag(focusTag) : null;
-        if (target == null) target = miss.isEmpty() ? recheck : directRow;
-        target.requestFocus();
+                + "\nadb shell appops set " + pkg + " GET_USAGE_STATS allow"
+                + "\nadb shell cmd deviceidle whitelist +" + pkg;
     }
 
+    static boolean isUsableSettingsActivityName(String className) {
+        if (className == null || className.trim().isEmpty()) return false;
+        return !className.toLowerCase(java.util.Locale.US).contains("stub");
+    }
+
+    static boolean shouldShowBatteryUnavailableOnReturn(boolean isTv, long elapsedMs, boolean batteryExempt) {
+        if (batteryExempt || !isTv) return false;
+        return elapsedMs >= 0L && elapsedMs < BATTERY_QUICK_RETURN_MS;
+    }
+
+    static boolean tryOpenBatterySettings(Runnable tryPrimary, Runnable tryFallback, Runnable onUnavailable) {
+        return tryOpenBatterySettings("com.android.settings.BatteryActivity", tryPrimary,
+                "com.android.settings.BatterySettings", tryFallback, onUnavailable);
+    }
+
+    static boolean tryOpenBatterySettings(String primaryClassName, Runnable tryPrimary,
+                                          String fallbackClassName, Runnable tryFallback,
+                                          Runnable onUnavailable) {
+        if (isUsableSettingsActivityName(primaryClassName)) {
+            try {
+                tryPrimary.run();
+                return true;
+            } catch (Exception ignored) {}
+        }
+        if (isUsableSettingsActivityName(fallbackClassName)) {
+            try {
+                tryFallback.run();
+                return true;
+            } catch (Exception ignored) {}
+        }
+        if (onUnavailable != null) onUnavailable.run();
+        return false;
+    }
+
+    String resolveActivityClassName(Intent intent) {
+        try {
+            android.content.pm.ResolveInfo ri = getPackageManager().resolveActivity(intent, 0);
+            return (ri != null && ri.activityInfo != null) ? ri.activityInfo.name : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    static boolean shouldShowMobilePermissionRows(boolean isTv) {
+        return !isTv;
+    }
+
+    static boolean shouldUseNotificationListenerDetail(int sdkInt) {
+        return sdkInt >= 30;
+    }
+
+    static boolean shouldShowRestrictedSettingsHint(boolean isTv, int sdkInt) {
+        return !isTv && sdkInt >= 33;
+    }
+
+    static boolean hasNotificationAccess(String enabledListeners, String pkg) {
+        return enabledListeners != null && pkg != null && enabledListeners.contains(pkg + "/");
+    }
+
+    void showPermissionNoSettingsPrompt(int titleRes, TextView adbStatus, View focusTarget) {
+        String tip = getString(R.string.perm_no_settings);
+        if (adbStatus != null) {
+            adbStatus.setVisibility(View.VISIBLE);
+            adbStatus.setTextColor(0xFFFFB74D);
+            adbStatus.setText(tip);
+        }
+        if (!isFinishing() && !isDestroyed()) {
+            AlertDialog dlg = new AlertDialog.Builder(MainActivity.this)
+                    .setTitle(titleRes)
+                    .setMessage(tip)
+                    .setPositiveButton(R.string.btn_back, null)
+                    .create();
+            dlg.setOnDismissListener(d -> {
+                if (focusTarget != null) focusTarget.requestFocus();
+            });
+            dlg.show();
+        } else if (focusTarget != null) {
+            focusTarget.requestFocus();
+        }
+    }
+
+    void openMobilePermissionSettings(String permType, int titleRes, TextView adbStatus, View focusTarget) {
+        Intent primary;
+        Intent fallback = null;
+        String pkg = getPackageName();
+        if ("overlay".equals(permType)) {
+            primary = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + pkg));
+            fallback = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION);
+        } else if ("notif".equals(permType)) {
+            if (shouldUseNotificationListenerDetail(Build.VERSION.SDK_INT)) {
+                primary = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS);
+                primary.putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                        new android.content.ComponentName(pkg, CaptionService.class.getName()).flattenToString());
+                fallback = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+            } else {
+                primary = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+            }
+        } else {
+            primary = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:" + pkg));
+            fallback = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
+        }
+        String primaryCls = resolveActivityClassName(primary);
+        String fallbackCls = fallback != null ? resolveActivityClassName(fallback) : null;
+        final Intent fb = fallback;
+        boolean opened = tryOpenBatterySettings(
+                primaryCls, () -> startActivity(primary),
+                fallbackCls, fb != null ? () -> startActivity(fb) : null,
+                () -> showPermissionNoSettingsPrompt(titleRes, adbStatus, focusTarget));
+        if (opened) {
+            pendingPermReturnTag = "perm_" + permType;
+        }
+    }
+
+    enum BatteryClickAction {
+        OPEN_SYSTEM_SETTINGS,
+        RUN_DIRECT_ADB,
+        RUN_PAIRED_ADB_OR_EXPAND_PAIR_CARD,
+        EXPAND_PAIR_CARD_BELOW_BATTERY
+    }
+
+    /** Pure device routing helper for clicking the background/battery row on the Permissions page. */
+    static BatteryClickAction resolveBatteryClickAction(boolean isTv, boolean isFireTv, int sdkInt, boolean hasPairedAdb) {
+        if (!isTv) return BatteryClickAction.OPEN_SYSTEM_SETTINGS;
+        if (isFireTv || sdkInt <= 29) return BatteryClickAction.RUN_DIRECT_ADB;
+        return hasPairedAdb
+                ? BatteryClickAction.RUN_PAIRED_ADB_OR_EXPAND_PAIR_CARD
+                : BatteryClickAction.EXPAND_PAIR_CARD_BELOW_BATTERY;
+    }
+
+    static final class PermPageStates {
+        final boolean allRequiredGranted;
+        final boolean batteryExempt;
+        final boolean allDone;
+        final PermRowState overlay, notif, usage, direct, pair, battery;
+        final boolean overlayEnabled, notifEnabled, usageEnabled, directEnabled, pairEnabled, batteryEnabled;
+        final String defaultFocusTag;
+
+        PermPageStates(boolean allRequiredGranted, boolean batteryExempt,
+                       PermRowState overlay, boolean overlayEnabled,
+                       PermRowState notif, boolean notifEnabled,
+                       PermRowState usage, boolean usageEnabled,
+                       PermRowState direct, boolean directEnabled,
+                       PermRowState pair, boolean pairEnabled,
+                       PermRowState battery, boolean batteryEnabled,
+                       String defaultFocusTag) {
+            this.allRequiredGranted = allRequiredGranted;
+            this.batteryExempt = batteryExempt;
+            this.allDone = allRequiredGranted && batteryExempt;
+            this.overlay = overlay; this.overlayEnabled = overlayEnabled;
+            this.notif = notif; this.notifEnabled = notifEnabled;
+            this.usage = usage; this.usageEnabled = usageEnabled;
+            this.direct = direct; this.directEnabled = directEnabled;
+            this.pair = pair; this.pairEnabled = pairEnabled;
+            this.battery = battery; this.batteryEnabled = batteryEnabled;
+            this.defaultFocusTag = defaultFocusTag;
+        }
+    }
+
+    /** Pure state calculator for every row on the Permissions page. */
+    static PermPageStates computePermissionPageStates(
+            boolean isTv, boolean hasOverlay, boolean hasNotif, boolean hasUsage, boolean batteryExempt,
+            String configuredLabel, String allowLabel, String directBadge) {
+        boolean allReq = hasOverlay && hasNotif && hasUsage;
+        boolean allDone = allReq && batteryExempt;
+        PermRowState overlay = permissionActionRowState(hasOverlay, configuredLabel, allowLabel);
+        PermRowState notif = permissionActionRowState(hasNotif, configuredLabel, allowLabel);
+        PermRowState usage = permissionActionRowState(hasUsage, configuredLabel, allowLabel);
+        PermRowState direct = allReq ? new PermRowState("", false, false) : new PermRowState(directBadge, false, true);
+        PermRowState pair = allReq ? new PermRowState("", false, false) : new PermRowState(" ", false, true);
+        PermRowState battery = permissionActionRowState(batteryExempt, configuredLabel, allowLabel);
+        String focus;
+        if (allDone) {
+            focus = "perm_back";
+        } else if (!isTv) {
+            if (!hasOverlay) focus = "perm_overlay";
+            else if (!hasNotif) focus = "perm_notif";
+            else if (!hasUsage) focus = "perm_usage";
+            else focus = "perm_battery";
+        } else {
+            focus = allReq ? "perm_battery" : "perm_direct";
+        }
+        return new PermPageStates(
+                allReq, batteryExempt,
+                overlay, !hasOverlay,
+                notif, !hasNotif,
+                usage, !hasUsage,
+                direct, !allReq,
+                pair, !allReq,
+                battery, !batteryExempt,
+                focus);
+    }
+
+    /** Pure target resolver for TV Back button DPAD_UP focus on two-pane Platforms / AI API pages. */
+    static String resolveTvBackUpTargetId(String currentId, List<String> availableIds) {
+        if (availableIds == null || availableIds.isEmpty()) return null;
+        if (currentId != null && availableIds.contains(currentId)) return currentId;
+        return availableIds.get(0);
+    }
+
+    private final PermissionsPage permissionsPage = new PermissionsPage(this);
+    private final AiApiPage aiApiPage = new AiApiPage(this);
+    private final PlatformsPage platformsPage = new PlatformsPage(this);
+
+    void stopPermissionsPoller() { permissionsPage.stopPermissionsPoller(); }
+    void refreshPermissionsInPlaceIfChanged() { permissionsPage.refreshPermissionsInPlaceIfChanged(); }
+    void showPermissions() { permissionsPage.showPermissions(); }
+    void showPermissions(PairCardLocation pairLoc, String focusTag, String initialStatusMsg, boolean initialStatusOk) { permissionsPage.showPermissions(pairLoc, focusTag, initialStatusMsg, initialStatusOk); }
     // =========================================================================
     // 2. Main Subtitle & 3. Secondary Subtitle
     // =========================================================================
@@ -1135,7 +1597,7 @@ public class MainActivity extends Activity {
 
         LinearLayout[] langRowRef = new LinearLayout[1];
         LinearLayout langRow = GlassUi.settingRow(this, getString(R.string.field_language),
-                subLangName(prefs.getString("main_lang", "zh-TW")), v -> {
+                subLangName(Lang.mainSubtitleLang(prefs)), v -> {
                     String[] labels = new String[MAIN_LANGS.length];
                     for (int i = 0; i < MAIN_LANGS.length; i++) labels[i] = subLangName(MAIN_LANGS[i]);
                     showFrostedLangPicker(
@@ -1143,13 +1605,12 @@ public class MainActivity extends Activity {
                             getString(R.string.choose_language),
                             MAIN_LANGS,
                             labels,
-                            prefs.getString("main_lang", "zh-TW"),
+                            Lang.mainSubtitleLang(prefs),
                             false,
                             null,
                             chosen -> {
                                 clearOnboardingOverlay();
                                 prefs.edit().putString("main_lang", chosen).apply();
-                                syncShowMode();
                                 GlassUi.setRowValue(langRowRef[0], subLangName(chosen));
                                 sample(false);
                                 langRowRef[0].requestFocus();
@@ -1175,15 +1636,19 @@ public class MainActivity extends Activity {
         page.addView(posRow, row(8));
 
         LinearLayout sizeRow = GlassUi.cycleRow(this, getString(R.string.field_size),
-                sizeName(prefs.getString("main_size", prefs.getString("size", "m"))), null);
-        bindCycle(sizeRow, CaptionView.SIZES,
-                () -> prefs.getString("main_size", prefs.getString("size", "m")),
-                next -> {
-                    prefs.edit().putString("main_size", next).putString("size", next).apply();
-                    sample(false);
-                },
-                this::sizeName);
+                CaptionView.mainScale(prefs) + "%", null);
+        bindScaleRow(sizeRow, () -> CaptionView.mainScale(prefs), next -> {
+            prefs.edit().putInt(CaptionView.PREF_MAIN_SCALE, next).apply();
+            sample(false);
+        });
         page.addView(sizeRow, row(8));
+
+        LinearLayout colorRow = GlassUi.colorRow(this, getString(R.string.field_color),
+                CaptionView.COLOR_INTS, CaptionView.mainColorIndex(prefs), idx -> {
+                    prefs.edit().putString(CaptionView.PREF_MAIN_COLOR, CaptionView.COLOR_HEXES[idx]).apply();
+                    sample(false);
+                });
+        page.addView(colorRow, row(8));
 
         LinearLayout timingRow = GlassUi.cycleRow(this, getString(R.string.field_timing), timingValue(), v -> {
             prefs.edit().remove("shift").apply();
@@ -1193,12 +1658,18 @@ public class MainActivity extends Activity {
             int step = code == KeyEvent.KEYCODE_DPAD_LEFT ? -100 : code == KeyEvent.KEYCODE_DPAD_RIGHT ? 100 : 0;
             if (step == 0) return false;
             if (e.getAction() == KeyEvent.ACTION_DOWN) {
-                int now = Math.max(-5000, Math.min(5000, prefs.getInt("shift", 0) + step));
-                prefs.edit().putInt("shift", now).apply();
-                GlassUi.setCycleValue(timingRow, timingValue());
+                adjustTimingShift(timingRow, step);
             }
             return true;
         });
+        GlassUi.bindCycleTouch(timingRow,
+                () -> adjustTimingShift(timingRow, -100),
+                () -> adjustTimingShift(timingRow, 100),
+                () -> {
+                    prefs.edit().remove("shift").apply();
+                    GlassUi.setCycleValue(timingRow, timingValue());
+                },
+                true);
         page.addView(timingRow, row(8));
 
         page.addView(GlassUi.settingRow(this, getString(R.string.btn_back), null, v -> showMain()), row(12));
@@ -1215,7 +1686,12 @@ public class MainActivity extends Activity {
         LinearLayout posRow = GlassUi.cycleRow(this, getString(R.string.field_position),
                 posName(prefs.getString("sub_pos", "follow")), null);
         LinearLayout sizeRow = GlassUi.cycleRow(this, getString(R.string.field_size),
-                sizeName(prefs.getString("sub_size", prefs.getString("size", "m"))), null);
+                CaptionView.subScale(prefs) + "%", null);
+        LinearLayout colorRow = GlassUi.colorRow(this, getString(R.string.field_color),
+                CaptionView.COLOR_INTS, CaptionView.subColorIndex(prefs), idx -> {
+                    prefs.edit().putString(CaptionView.PREF_SUB_COLOR, CaptionView.COLOR_HEXES[idx]).apply();
+                    sample(true);
+                });
 
         LinearLayout[] langRowRef = new LinearLayout[1];
         LinearLayout langRow = GlassUi.settingRow(this, getString(R.string.field_language),
@@ -1233,11 +1709,11 @@ public class MainActivity extends Activity {
                             chosen -> {
                                 clearOnboardingOverlay();
                                 prefs.edit().putString("sub_lang", chosen).apply();
-                                syncShowMode();
                                 GlassUi.setRowValue(langRowRef[0], subLangName(chosen));
                                 boolean enabled = !"off".equals(chosen);
                                 GlassUi.setRowEnabled(posRow, enabled);
                                 GlassUi.setRowEnabled(sizeRow, enabled);
+                                GlassUi.setRowEnabled(colorRow, enabled);
                                 if (enabled) sample(true);
                                 else clearPreview();
                                 langRowRef[0].requestFocus();
@@ -1261,43 +1737,147 @@ public class MainActivity extends Activity {
         GlassUi.setRowEnabled(posRow, initOn);
         page.addView(posRow, row(8));
 
-        bindCycle(sizeRow, CaptionView.SIZES,
-                () -> prefs.getString("sub_size", prefs.getString("size", "m")),
-                next -> {
-                    prefs.edit().putString("sub_size", next).apply();
-                    sample(true);
-                },
-                this::sizeName);
+        bindScaleRow(sizeRow, () -> CaptionView.subScale(prefs), next -> {
+            prefs.edit().putInt(CaptionView.PREF_SUB_SCALE, next).apply();
+            sample(true);
+        });
         GlassUi.setRowEnabled(sizeRow, initOn);
         page.addView(sizeRow, row(8));
+
+        GlassUi.setRowEnabled(colorRow, initOn);
+        page.addView(colorRow, row(8));
 
         page.addView(GlassUi.settingRow(this, getString(R.string.btn_back), null, v -> showMain()), row(12));
         langRow.requestFocus();
         if (initOn) sample(true);
     }
 
-    private void syncShowMode() {
-        String mainLang = prefs.getString("main_lang", "zh-TW");
-        String subLang = prefs.getString("sub_lang", "off");
-        String show;
-        if ("src".equals(mainLang)) {
-            show = "src";
-        } else if ("en".equals(mainLang)) {
-            show = "off".equals(subLang) ? "en" : "both";
-        } else {
-            if ("en".equals(subLang)) show = "zhen";
-            else if (!"off".equals(subLang)) show = "both";
-            else show = "zh";
+    /** Pure layout plan for the Main/Secondary Subtitle preview on phone/tablet vs TV. */
+    static final class PreviewLayoutPlan {
+        final boolean dockAtBottom;
+        final int dockHeightPx;
+        final boolean dockScrollable;
+
+        PreviewLayoutPlan(boolean dockAtBottom, int dockHeightPx, boolean dockScrollable) {
+            this.dockAtBottom = dockAtBottom;
+            this.dockHeightPx = dockHeightPx;
+            this.dockScrollable = dockScrollable;
         }
-        prefs.edit().putString("show", show).apply();
+    }
+
+    /**
+     * Pure layout decision for subtitle preview placement based on actual measured heights:
+     * - TV: always floats at the user's chosen position (unchanged).
+     * - Phone/tablet: floats when neither main nor split secondary preview overlaps the measured
+     *   settings content [contentTopPx, contentBottomPx] and both fit within [0, usableHeight];
+     *   otherwise docks at the bottom above the navigation bar while preserving minListHeightPx
+     *   for the scrollable settings list above it.
+     */
+    static PreviewLayoutPlan resolvePreviewLayout(
+            boolean isTv,
+            int rootHeightPx,
+            int bottomInsetPx,
+            int contentTopPx,
+            int contentBottomPx,
+            boolean mainTop,
+            int mainMarginPx,
+            int mainPreviewHeightPx,
+            boolean hasSplitSub,
+            boolean subTop,
+            int subMarginPx,
+            int subPreviewHeightPx,
+            int dockContentHeightPx,
+            int dockVerticalChromePx,
+            int minListHeightPx,
+            int clearancePx) {
+        if (isTv || rootHeightPx <= 0 || mainPreviewHeightPx <= 0) {
+            return new PreviewLayoutPlan(false, 0, false);
+        }
+        int safeBottom = Math.max(0, bottomInsetPx);
+        int usableH = Math.max(0, rootHeightPx - safeBottom);
+        int gap = Math.max(0, clearancePx);
+
+        int mainStart = mainTop ? mainMarginPx : (usableH - mainMarginPx - mainPreviewHeightPx);
+        int mainEnd = mainStart + mainPreviewHeightPx;
+        boolean mainOverlaps = mainStart < 0 || mainEnd > usableH
+                || (mainStart < contentBottomPx + gap && mainEnd > contentTopPx - gap);
+
+        boolean subOverlaps = false;
+        if (hasSplitSub && subPreviewHeightPx > 0) {
+            int subStart = subTop ? subMarginPx : (usableH - subMarginPx - subPreviewHeightPx);
+            int subEnd = subStart + subPreviewHeightPx;
+            subOverlaps = subStart < 0 || subEnd > usableH
+                    || (subStart < contentBottomPx + gap && subEnd > contentTopPx - gap)
+                    || (subStart < mainEnd && subEnd > mainStart);
+        }
+
+        if (!mainOverlaps && !subOverlaps) {
+            return new PreviewLayoutPlan(false, 0, false);
+        }
+
+        int desiredDock = Math.max(1, dockContentHeightPx) + Math.max(0, dockVerticalChromePx);
+        int reservedList = Math.max(0, Math.min(usableH, minListHeightPx));
+        int maxDock = Math.max(0, usableH - reservedList);
+        boolean scrollable = desiredDock > maxDock;
+        int actualDock = Math.min(desiredDock, maxDock);
+        return new PreviewLayoutPlan(true, actualDock + safeBottom, scrollable);
+    }
+
+    private static void detachFromParent(View v) {
+        if (v != null && v.getParent() instanceof ViewGroup) {
+            ((ViewGroup) v.getParent()).removeView(v);
+        }
+    }
+
+    private void setScrollBottomMargin(int bottomMarginPx) {
+        if (scroll == null) return;
+        ViewGroup.LayoutParams raw = scroll.getLayoutParams();
+        if (!(raw instanceof FrameLayout.LayoutParams)) return;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) raw;
+        if (lp.bottomMargin != bottomMarginPx) {
+            lp.bottomMargin = bottomMarginPx;
+            scroll.setLayoutParams(lp);
+        }
+    }
+
+    private int bottomNavInsetForDock() {
+        if (root == null) return 0;
+        android.view.WindowInsets wi = root.getRootWindowInsets();
+        if (wi == null) return 0;
+        int navBottom = Build.VERSION.SDK_INT >= 30
+                ? wi.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom
+                : wi.getSystemWindowInsetBottom();
+        if (navBottom <= 0) return 0;
+        View decor = getWindow() != null ? getWindow().getDecorView() : null;
+        if (decor == null || decor.getHeight() <= 0) return 0;
+        int[] rootLoc = new int[2];
+        int[] decorLoc = new int[2];
+        root.getLocationOnScreen(rootLoc);
+        decor.getLocationOnScreen(decorLoc);
+        int rootBottom = rootLoc[1] + root.getHeight();
+        int decorBottom = decorLoc[1] + decor.getHeight();
+        int overlapWithNav = rootBottom - (decorBottom - navBottom);
+        return Math.max(0, Math.min(navBottom, overlapWithNav));
     }
 
     private void clearPreview() {
-        if (preview != null) { root.removeView(preview); preview = null; }
-        if (subPreview != null) { root.removeView(subPreview); subPreview = null; }
+        previewGen++;
+        if (previewLayoutListener != null && root != null) {
+            root.removeOnLayoutChangeListener(previewLayoutListener);
+            previewLayoutListener = null;
+        }
+        if (preview != null) { detachFromParent(preview); preview = null; }
+        if (subPreview != null) { detachFromParent(subPreview); subPreview = null; }
+        if (previewDock != null) { detachFromParent(previewDock); previewDock = null; }
+        setScrollBottomMargin(0);
     }
 
     private String previewLineFor(String langCode) {
+        return previewLineFor(langCode, subLangName(langCode));
+    }
+
+    static String previewLineFor(String langCode, String fallbackName) {
+        if (langCode == null) return "Preview (" + fallbackName + ")";
         switch (langCode) {
             case "zh-CN": return "字幕预览：播放时会以此大小显示";
             case "zh-TW": return "字幕預覽：播放時會以此大小顯示";
@@ -1312,14 +1892,23 @@ public class MainActivity extends Activity {
             case "ru": return "Предпросмотр: субтитры будут такого размера";
             case "th": return "ตัวอย่าง: คำบรรยายจะแสดงด้วยขนาดนี้";
             case "vi": return "Xem trước: phụ đề sẽ hiển thị ở cỡ chữ này";
+            case "id":
+            case "in": return "Pratinjau: subtitle akan ditampilkan sebesar ini";
+            case "cs": return "Náhled: titulky se zobrazí v této velikosti";
+            case "nl": return "Voorbeeld: ondertitels worden op deze grootte weergegeven";
+            case "pl": return "Podgląd: napisy będą wyświetlane w tym rozmiarze";
+            case "tr": return "Önizleme: altyazılar bu boyutta görünecek";
+            case "uk": return "Попередній перегляд: субтитри будуть такого розміру";
+            case "hi": return "पूर्वावलोकन: सबटाइटल इस आकार में दिखाई देंगे";
             case "src": return "Original subtitle preview";
-            default: return "Preview (" + subLangName(langCode) + ")";
+            default: return "Preview (" + fallbackName + ")";
         }
     }
 
     private void sample(boolean subPage) {
+        previewSubPage = subPage;
         clearPreview();
-        String mainLang = prefs.getString("main_lang", "zh-TW");
+        String mainLang = Lang.mainSubtitleLang(prefs);
         String subLang = prefs.getString("sub_lang", "off");
         boolean two = !"off".equals(subLang);
         if (subPage && !two) return;
@@ -1329,45 +1918,178 @@ public class MainActivity extends Activity {
 
         preview = new CaptionView(this, prefs, split ? CaptionView.MODE_MAIN_ONLY : CaptionView.MODE_BOTH);
         preview.set(mainText, split ? "" : subText, !split && two);
+        if (split) {
+            subPreview = new CaptionView(this, prefs, CaptionView.MODE_SUB_ONLY);
+            subPreview.set("", subText, true);
+        }
+
+        if (CaptionService.isTelevision(this)) {
+            addFloatingPreviewViews(0);
+            return;
+        }
+
+        final int gen = previewGen;
+        previewLayoutListener = (v, l, t, r, b, oldL, oldT, oldR, oldB) -> {
+            if (gen != previewGen) return;
+            if ((r - l) != (oldR - oldL) || (b - t) != (oldB - oldT)) {
+                root.post(() -> applyPhonePreviewLayout(gen));
+            }
+        };
+        root.addOnLayoutChangeListener(previewLayoutListener);
+        if (root.getWidth() > 0 && root.getHeight() > 0) {
+            applyPhonePreviewLayout(gen);
+        } else {
+            root.post(() -> applyPhonePreviewLayout(gen));
+        }
+    }
+
+    private void addFloatingPreviewViews(int bottomInsetPx) {
         boolean top = CaptionView.isTop(prefs);
         int mainMargin = CaptionView.mainMargin(this, prefs);
         FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 top ? Gravity.TOP : Gravity.BOTTOM);
         if (top) p.topMargin = mainMargin;
-        else p.bottomMargin = mainMargin;
+        else p.bottomMargin = mainMargin + Math.max(0, bottomInsetPx);
         root.addView(preview, p);
 
-        if (split) {
-            subPreview = new CaptionView(this, prefs, CaptionView.MODE_SUB_ONLY);
-            subPreview.set("", subText, true);
+        if (subPreview != null) {
             boolean subTop = CaptionView.isSubTop(prefs);
             int subMargin = CaptionView.subMargin(this, prefs);
             FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                     subTop ? Gravity.TOP : Gravity.BOTTOM);
             if (subTop) sp.topMargin = subMargin;
-            else sp.bottomMargin = subMargin;
+            else sp.bottomMargin = subMargin + Math.max(0, bottomInsetPx);
             root.addView(subPreview, sp);
         }
+    }
+
+    private void applyPhonePreviewLayout(int gen) {
+        if (gen != previewGen || preview == null || root == null || page == null) return;
+        int rootW = root.getWidth();
+        int rootH = root.getHeight();
+        if (rootW <= 0 || rootH <= 0) return;
+
+        detachFromParent(preview);
+        detachFromParent(subPreview);
+        if (previewDock != null) {
+            detachFromParent(previewDock);
+            previewDock = null;
+        }
+
+        int exactW = View.MeasureSpec.makeMeasureSpec(rootW, View.MeasureSpec.EXACTLY);
+        int unspec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+        page.measure(exactW, unspec);
+        int contentTop = page.getPaddingTop();
+        int contentBottom = page.getMeasuredHeight();
+
+        preview.measure(exactW, unspec);
+        int mainH = preview.getMeasuredHeight();
+        int subH = 0;
+        if (subPreview != null) {
+            subPreview.measure(exactW, unspec);
+            subH = subPreview.getMeasuredHeight();
+        }
+        int dockGap = dp(4);
+        int dockContentH = subPreview != null ? (mainH + dockGap + subH) : mainH;
+        int bottomInset = bottomNavInsetForDock();
+        int usableH = Math.max(0, rootH - bottomInset);
+        int minListH = Math.min(usableH / 2, Math.max(dp(140), Math.round(usableH * 0.45f)));
+        int dockPadV = dp(10);
+        int dividerH = Math.max(1, dp(1));
+        int dockChromeH = dividerH + dockPadV * 2;
+
+        PreviewLayoutPlan plan = resolvePreviewLayout(
+                false,
+                rootH,
+                bottomInset,
+                contentTop,
+                contentBottom,
+                CaptionView.isTop(prefs),
+                CaptionView.mainMargin(this, prefs),
+                mainH,
+                subPreview != null,
+                CaptionView.isSubTop(prefs),
+                CaptionView.subMargin(this, prefs),
+                subH,
+                dockContentH,
+                dockChromeH,
+                minListH,
+                dp(8));
+
+        if (!plan.dockAtBottom) {
+            setScrollBottomMargin(0);
+            addFloatingPreviewViews(bottomInset);
+            return;
+        }
+
+        setScrollBottomMargin(plan.dockHeightPx);
+        previewDock = new LinearLayout(this);
+        previewDock.setOrientation(LinearLayout.VERTICAL);
+        previewDock.setBackgroundColor(GlassUi.BG);
+        previewDock.setClickable(true);
+        previewDock.setFocusable(false);
+
+        View divider = new View(this);
+        divider.setBackgroundColor(GlassUi.CARD_BORDER);
+        previewDock.addView(divider, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dividerH));
+
+        LinearLayout dockInner = new LinearLayout(this);
+        dockInner.setOrientation(LinearLayout.VERTICAL);
+        dockInner.setPadding(0, dockPadV, 0, dockPadV + bottomInset);
+        boolean subFirst = subPreview != null && CaptionView.isSubTop(prefs) && !CaptionView.isTop(prefs);
+        if (subFirst) {
+            dockInner.addView(subPreview, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            mlp.topMargin = dockGap;
+            dockInner.addView(preview, mlp);
+        } else {
+            dockInner.addView(preview, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            if (subPreview != null) {
+                LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                slp.topMargin = dockGap;
+                dockInner.addView(subPreview, slp);
+            }
+        }
+
+        if (plan.dockScrollable) {
+            ScrollView dockScroll = new ScrollView(this);
+            dockScroll.setFillViewport(true);
+            dockScroll.addView(dockInner, new ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            previewDock.addView(dockScroll, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        } else {
+            previewDock.addView(dockInner, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+
+        FrameLayout.LayoutParams dlp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, plan.dockHeightPx, Gravity.BOTTOM);
+        root.addView(previewDock, dlp);
     }
 
     // =========================================================================
     // 4. Subtitle Source (Priority + FFsubsync + Current Video Pick/Online Search)
     // =========================================================================
 
-    private void showSourceSettings() {
+    void showSourceSettings() {
         start(getString(R.string.menu_source), this::showMain);
 
-        LinearLayout modeRow = GlassUi.settingRow(this, getString(R.string.src_mode),
+        LinearLayout modeRow = GlassUi.cycleRow(this, getString(R.string.src_mode),
                 srcModeName(prefs.getString("src_mode", "auto")), null);
         bindCycle(modeRow, SRC_MODES,
                 () -> prefs.getString("src_mode", "auto"),
-                next -> prefs.edit().putString("src_mode", next).putBoolean("online", !"ai_first".equals(next)).apply(),
+                next -> prefs.edit().putString("src_mode", next).putBoolean("online", true).apply(),
                 this::srcModeName);
         page.addView(modeRow, row(8));
 
-        LinearLayout syncRow = GlassUi.settingRow(this, getString(R.string.src_autosync),
+        LinearLayout syncRow = GlassUi.cycleRow(this, getString(R.string.src_autosync),
                 getString(prefs.getBoolean("autosync", true) ? R.string.state_on : R.string.state_off), null);
         bindCycle(syncRow, BOOL_STATES,
                 () -> prefs.getBoolean("autosync", true) ? "on" : "off",
@@ -1375,21 +2097,418 @@ public class MainActivity extends Activity {
                 val -> getString("on".equals(val) ? R.string.state_on : R.string.state_off));
         page.addView(syncRow, row(8));
 
+        LinearLayout pipRow = GlassUi.cycleRow(this, getString(R.string.src_pip_subs),
+                getString(CaptionService.isPipSubsEnabled(this, prefs) ? R.string.state_on : R.string.state_off), null);
+        bindCycle(pipRow, BOOL_STATES,
+                () -> CaptionService.isPipSubsEnabled(this, prefs) ? "on" : "off",
+                next -> prefs.edit().putBoolean(CaptionService.PREF_PIP_SUBS, "on".equals(next)).apply(),
+                val -> getString("on".equals(val) ? R.string.state_on : R.string.state_off));
+        page.addView(pipRow, row(8));
+
         LinearLayout curRow = GlassUi.settingRow(this, getString(R.string.src_current_video),
                 currentVideoSummary(), v -> showSources());
         page.addView(curRow, row(8));
 
+        LinearLayout subKeysRow = GlassUi.settingRow(this, getString(R.string.src_online_keys),
+                subtitleKeysSummary(), v -> showSubtitleKeys(OnlineSubtitles.SD, "menu"));
+        page.addView(subKeysRow, row(8));
+
+        final String[] cacheSizeVals = { "50", "100", "250", "500", "1024", "2048" };
+        LinearLayout cacheSizeRow = GlassUi.cycleRow(this, getString(R.string.src_cache_limit),
+                cacheSizeLabel(prefs.getString(CaptionService.PREF_CACHE_MAX_MB, "100")), null);
+        bindCycle(cacheSizeRow, cacheSizeVals,
+                () -> prefs.getString(CaptionService.PREF_CACHE_MAX_MB, "100"),
+                next -> {
+                    prefs.edit().putString(CaptionService.PREF_CACHE_MAX_MB, next).apply();
+                    worker.execute(() -> CaptionService.clear(this));
+                },
+                this::cacheSizeLabel);
+        page.addView(cacheSizeRow, row(8));
+
+        final String[] cacheDayVals = { "1", "3", "7", "14", "30", "90", "0" };
+        LinearLayout cacheDaysRow = GlassUi.cycleRow(this, getString(R.string.src_cache_days),
+                cacheDaysLabel(prefs.getString(CaptionService.PREF_CACHE_DAYS, "7")), null);
+        bindCycle(cacheDaysRow, cacheDayVals,
+                () -> prefs.getString(CaptionService.PREF_CACHE_DAYS, "7"),
+                next -> {
+                    prefs.edit().putString(CaptionService.PREF_CACHE_DAYS, next).apply();
+                    worker.execute(() -> CaptionService.clear(this));
+                },
+                this::cacheDaysLabel);
+        page.addView(cacheDaysRow, row(8));
+
+        LinearLayout[] clearRowRef = new LinearLayout[1];
+        Runnable[] pendingSizeReset = new Runnable[1];
+        LinearLayout clearCacheRow = GlassUi.settingRow(this, getString(R.string.src_cache_clear),
+                "…", v -> {
+                    if (worker.isShutdown()) return;
+                    worker.execute(() -> {
+                        CaptionService.clearAllCache(this);
+                        String sizeText = formatBytes(CaptionService.cacheSizeBytes(this));
+                        ui(() -> {
+                            LinearLayout r = clearRowRef[0];
+                            if (r == null || r.getChildCount() <= 1 || !(r.getChildAt(1) instanceof TextView)) return;
+                            if (pendingSizeReset[0] != null) r.removeCallbacks(pendingSizeReset[0]);
+                            TextView valTv = (TextView) r.getChildAt(1);
+                            valTv.setText(getString(R.string.src_cache_cleared));
+                            valTv.setTextColor(GlassUi.GREEN);
+                            pendingSizeReset[0] = () -> {
+                                valTv.setText(sizeText + "  ›");
+                                valTv.setTextColor(GlassUi.MUTED);
+                            };
+                            r.postDelayed(pendingSizeReset[0], 1500L);
+                        });
+                    });
+                });
+        clearRowRef[0] = clearCacheRow;
+        page.addView(clearCacheRow, row(8));
+        worker.execute(() -> {
+            String sizeText = formatBytes(CaptionService.cacheSizeBytes(this));
+            clearCacheRow.post(() -> {
+                if (clearCacheRow.getChildCount() > 1 && clearCacheRow.getChildAt(1) instanceof TextView) {
+                    ((TextView) clearCacheRow.getChildAt(1)).setText(sizeText + "  ›");
+                }
+            });
+        });
+
         page.addView(GlassUi.settingRow(this, getString(R.string.btn_back), null, v -> showMain()), row(12));
         modeRow.requestFocus();
+    }
+
+    private String cacheSizeLabel(String mbVal) {
+        if ("1024".equals(mbVal)) return "1 GB";
+        if ("2048".equals(mbVal)) return "2 GB";
+        return (mbVal == null || mbVal.isEmpty() ? "100" : mbVal) + " MB";
+    }
+
+    private String cacheDaysLabel(String daysVal) {
+        if ("0".equals(daysVal)) return getString(R.string.src_cache_never);
+        int days = 7;
+        if (daysVal != null && !daysVal.isEmpty()) {
+            try { days = Integer.parseInt(daysVal); } catch (NumberFormatException ignored) {}
+        }
+        return getResources().getQuantityString(R.plurals.src_cache_days_fmt, days, days);
+    }
+
+    private static String formatBytes(long bytes) {
+        if (bytes < 1024L * 1024L) return String.format(java.util.Locale.ROOT, "%.1f KB", bytes / 1024.0);
+        if (bytes < 1024L * 1024L * 1024L) return String.format(java.util.Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024.0));
+        return String.format(java.util.Locale.ROOT, "%.2f GB", bytes / (1024.0 * 1024.0 * 1024.0));
+    }
+
+    static String formatSubtitleKeysSummary(boolean hasSubdl, boolean hasSubsource, String notSetLabel) {
+        if (hasSubdl && hasSubsource) return "SubDL · SubSource";
+        if (hasSubdl) return "SubDL";
+        if (hasSubsource) return "SubSource";
+        return notSetLabel;
+    }
+
+    private String subtitleKeysSummary() {
+        OnlineSubtitles.Keys k = OnlineSubtitles.Keys.from(prefs);
+        return formatSubtitleKeysSummary(k.hasSubdl(), k.hasSubsource(), getString(R.string.ai_not_set));
+    }
+
+    private void showSubtitleKeys(String selected, String mode) {
+        String initId = OnlineSubtitles.SS.equals(selected) ? OnlineSubtitles.SS : OnlineSubtitles.SD;
+        start(getString(R.string.src_online_keys), this::showSourceSettings);
+        text(getString(R.string.src_online_keys_desc), 14, GlassUi.MUTED);
+
+        boolean narrow = isNarrowScreen();
+        boolean isTv = CaptionService.isTelevision(this);
+
+        LinearLayout split = new LinearLayout(this);
+        split.setOrientation(narrow ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+
+        LinearLayout right = new LinearLayout(this);
+        right.setOrientation(LinearLayout.VERTICAL);
+        right.setBackground(GlassUi.rounded(this, GlassUi.CARD, GlassUi.CARD_BORDER, 16, 1));
+        right.setPadding(dp(20), dp(18), dp(20), dp(18));
+
+        final String[] currentId = { initId };
+        final Map<String, LinearLayout> leftCards = new HashMap<>();
+        final Map<String, TextView> leftSubs = new HashMap<>();
+
+        LinearLayout left = new LinearLayout(this);
+        left.setOrientation(LinearLayout.VERTICAL);
+        View defaultFocus = null;
+
+        String[][] providers = {
+                { OnlineSubtitles.SD, "SubDL", "SD", "3B82F6" },
+                { OnlineSubtitles.SS, "SubSource", "SS", "8B5CF6" }
+        };
+
+        for (String[] p : providers) {
+            final String id = p[0];
+            final String nameStr = p[1];
+            final String badge = p[2];
+            final int accent = (int) Long.parseLong("FF" + p[3], 16);
+            final String prefKey = OnlineSubtitles.SD.equals(id) ? OnlineSubtitles.KEY_SUBDL : OnlineSubtitles.KEY_SUBSOURCE;
+            boolean isSel = id.equals(initId);
+            boolean hasKey = !SecretStore.get(prefs, prefKey).isEmpty();
+
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.HORIZONTAL);
+            card.setGravity(Gravity.CENTER_VERTICAL);
+            card.setFocusable(true);
+            card.setClickable(true);
+            card.setBackground(isSel ? GlassUi.greenCard(this) : GlassUi.defaultCard(this));
+            card.setPadding(dp(14), dp(11), dp(14), dp(11));
+            card.setTag("subprov_" + id);
+            leftCards.put(id, card);
+
+            card.addView(GlassUi.badgeView(this, id, accent, badge, 32));
+
+            LinearLayout txt = new LinearLayout(this);
+            txt.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            tlp.leftMargin = dp(12);
+
+            TextView titleTv = new TextView(this);
+            titleTv.setText(nameStr);
+            titleTv.setTextSize(16);
+            titleTv.setTextColor(Color.WHITE);
+            titleTv.setSingleLine(true);
+            txt.addView(titleTv);
+
+            TextView subTv = new TextView(this);
+            subTv.setText(hasKey ? getString(R.string.ai_configured) : getString(R.string.ai_not_set));
+            subTv.setTextSize(12);
+            subTv.setTextColor(hasKey ? GlassUi.GREEN : GlassUi.MUTED);
+            txt.addView(subTv);
+            leftSubs.put(id, subTv);
+
+            card.addView(txt, tlp);
+
+            Runnable selectProvider = () -> {
+                if (id.equals(currentId[0])) return;
+                LinearLayout prev = leftCards.get(currentId[0]);
+                if (prev != null) prev.setBackground(GlassUi.defaultCard(this));
+                currentId[0] = id;
+                card.setBackground(GlassUi.greenCard(this));
+                closeKeyPage();
+                back = this::showSourceSettings;
+                populateSubtitleKeyRightPane(right, id, isTv, false, leftSubs, leftCards, null);
+            };
+            card.setOnFocusChangeListener((v, hasFocus) -> {
+                if (hasFocus) selectProvider.run();
+            });
+            card.setOnClickListener(v -> {
+                if (!id.equals(currentId[0])) {
+                    selectProvider.run();
+                } else {
+                    focusFirstChild(right);
+                }
+            });
+
+            left.addView(card, row(6));
+            if (isSel) defaultFocus = card;
+        }
+
+        populateSubtitleKeyRightPane(right, initId, isTv, "tv".equals(mode), leftSubs, leftCards, null);
+
+        if (narrow) {
+            split.addView(left, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rlp.topMargin = dp(10);
+            split.addView(right, rlp);
+        } else {
+            LinearLayout.LayoutParams leftLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.38f);
+            leftLp.rightMargin = dp(16);
+            split.addView(left, leftLp);
+            split.addView(right, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.62f));
+        }
+        page.addView(split, row(8));
+        page.addView(GlassUi.settingRow(this, getString(R.string.btn_back), null, v -> showSourceSettings()), row(12));
+        if (defaultFocus != null) defaultFocus.requestFocus();
+    }
+
+    private void populateSubtitleKeyRightPane(
+            LinearLayout right,
+            String providerId,
+            boolean isTv,
+            boolean tvInputMode,
+            Map<String, TextView> leftSubs,
+            Map<String, LinearLayout> leftCards,
+            String focusTag) {
+        closeKeyPage();
+        right.removeAllViews();
+
+        boolean isSubdl = OnlineSubtitles.SD.equals(providerId);
+        String prefKey = isSubdl ? OnlineSubtitles.KEY_SUBDL : OnlineSubtitles.KEY_SUBSOURCE;
+        String displayName = isSubdl ? "SubDL" : "SubSource";
+        String badge = isSubdl ? "SD" : "SS";
+        int accent = isSubdl ? 0xFF3B82F6 : 0xFF8B5CF6;
+        String curKey = SecretStore.get(prefs, prefKey);
+        boolean showInput = shouldShowKeyInput(curKey);
+
+        Runnable updateLeftSub = () -> {
+            TextView sub = leftSubs.get(providerId);
+            if (sub == null) return;
+            boolean configured = !SecretStore.get(prefs, prefKey).isEmpty();
+            sub.setText(configured ? getString(R.string.ai_configured) : getString(R.string.ai_not_set));
+            sub.setTextColor(configured ? GlassUi.GREEN : GlassUi.MUTED);
+        };
+
+        LinearLayout hdr = new LinearLayout(this);
+        hdr.setOrientation(LinearLayout.HORIZONTAL);
+        hdr.setGravity(Gravity.CENTER_VERTICAL);
+        hdr.addView(GlassUi.badgeView(this, providerId, accent, badge, 36));
+        TextView pTitle = new TextView(this);
+        pTitle.setText(displayName);
+        pTitle.setTextSize(21);
+        pTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        pTitle.setTextColor(Color.WHITE);
+        LinearLayout.LayoutParams ptlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        ptlp.leftMargin = dp(12);
+        hdr.addView(pTitle, ptlp);
+        if (!showInput) {
+            TextView masked = new TextView(this);
+            masked.setText(AiConfig.maskKey(curKey));
+            masked.setTextSize(13);
+            masked.setTextColor(GlassUi.GREEN);
+            hdr.addView(masked);
+        }
+        right.addView(hdr);
+
+        TextView hintTv = new TextView(this);
+        hintTv.setText(getString(isSubdl ? R.string.src_subdl_hint : R.string.src_subsource_hint));
+        hintTv.setTextSize(13.5f);
+        hintTv.setTextColor(GlassUi.MUTED);
+        hintTv.setLineSpacing(dp(2), 1f);
+        right.addView(hintTv, row(8));
+
+        if (!showInput) {
+            LinearLayout clearRow = GlassUi.settingRow(this, getString(R.string.src_clear_key), null, v -> {
+                OnlineSubtitles.saveKey(prefs, prefKey, "");
+                updateLeftSub.run();
+                populateSubtitleKeyRightPane(right, providerId, isTv, false, leftSubs, leftCards, isTv ? "subkey_tv" : "subkey_input");
+            });
+            clearRow.setBackground(GlassUi.dangerButton(this));
+            clearRow.setTag("subkey_clear");
+            right.addView(clearRow, row(10));
+
+            if ("subkey_after_save".equals(focusTag)) {
+                focusAfterKeySave(right, "subkey_clear", leftCards.get(providerId));
+            } else if (focusTag != null) {
+                View target = right.findViewWithTag(focusTag);
+                if (target != null) target.requestFocus();
+                else {
+                    View leftCard = leftCards.get(providerId);
+                    if (leftCard != null) leftCard.requestFocus();
+                }
+            }
+            return;
+        }
+
+        if (!isTv || tvInputMode) {
+            if (isTv) {
+                back = () -> {
+                    back = this::showSourceSettings;
+                    populateSubtitleKeyRightPane(right, providerId, true, false, leftSubs, leftCards, "subkey_tv");
+                };
+            }
+            EditText input = inlineField(right, getString(R.string.ai_api_key),
+                    InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            input.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+            input.setTag("subkey_input");
+
+            LinearLayout btns = new LinearLayout(this);
+            btns.setOrientation(LinearLayout.HORIZONTAL);
+            Button save = primaryBtn(getString(R.string.ai_save), v -> {
+                String k = input.getText().toString().trim();
+                if (!k.isEmpty()) {
+                    OnlineSubtitles.saveKey(prefs, prefKey, k);
+                    updateLeftSub.run();
+                    back = this::showSourceSettings;
+                    populateSubtitleKeyRightPane(right, providerId, isTv, false, leftSubs, leftCards, "subkey_after_save");
+                } else if (isTv) {
+                    back = this::showSourceSettings;
+                    populateSubtitleKeyRightPane(right, providerId, true, false, leftSubs, leftCards, "subkey_tv");
+                }
+            });
+            save.setTag("subkey_save");
+            if (isTv) {
+                LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                slp.rightMargin = dp(10);
+                btns.addView(save, slp);
+
+                Button cancel = new Button(this);
+                cancel.setText(getString(R.string.btn_cancel));
+                cancel.setAllCaps(false);
+                cancel.setTextSize(16);
+                cancel.setTextColor(Color.WHITE);
+                cancel.setBackground(GlassUi.defaultCard(this));
+                cancel.setPadding(dp(18), dp(12), dp(18), dp(12));
+                cancel.setOnClickListener(v -> {
+                    back = this::showSourceSettings;
+                    populateSubtitleKeyRightPane(right, providerId, true, false, leftSubs, leftCards, "subkey_tv");
+                });
+                btns.addView(cancel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            } else {
+                btns.addView(save, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
+            right.addView(btns, row(10));
+
+            if (focusTag != null) {
+                View target = right.findViewWithTag(focusTag);
+                if (target != null) target.requestFocus();
+            } else if (tvInputMode) {
+                input.requestFocus();
+            }
+            return;
+        }
+
+        // TV mode: inline QR Code + phone URL, then "Enter on TV"
+        status = createStatusText(right, "", 13, GlassUi.RED_TEXT, 8);
+        try {
+            KeyPage.PageTexts keyTexts = new KeyPage.PageTexts(
+                    Lang.get(this),
+                    getString(R.string.phone_sent_key),
+                    getString(R.string.phone_bad_key),
+                    getString(R.string.phone_project_id),
+                    getString(R.string.phone_not_found),
+                    getString(R.string.phone_too_large));
+            keyPage = KeyPage.forAiKey(
+                    displayName + " " + getString(R.string.ai_api_key),
+                    getString(R.string.ai_api_key),
+                    getString(R.string.phone_save_btn),
+                    getString(R.string.phone_key_note),
+                    keyTexts,
+                    key -> ui(() -> {
+                        if (keyPage == null) return;
+                        OnlineSubtitles.saveKey(prefs, prefKey, key);
+                        updateLeftSub.run();
+                        populateSubtitleKeyRightPane(right, providerId, true, false, leftSubs, leftCards, "subkey_after_save");
+                    }));
+            keyPage.start();
+            right.addView(buildLabeledQrBox(keyPage.address(), 144, false, 16,
+                    getString(R.string.ai_input_qr), 15, keyPage.address(), 14), row(12));
+        } catch (IOException e) {
+            say(getString(R.string.src_network_unavailable), false);
+        }
+
+        LinearLayout tvRow = GlassUi.settingRow(this, getString(R.string.ai_input_tv), null, v ->
+                populateSubtitleKeyRightPane(right, providerId, true, true, leftSubs, leftCards, null));
+        tvRow.setTag("subkey_tv");
+        right.addView(tvRow, row(12));
+
+        if (focusTag != null) {
+            View target = right.findViewWithTag(focusTag);
+            if (target != null) target.requestFocus();
+            else {
+                View leftCard = leftCards.get(providerId);
+                if (leftCard != null) leftCard.requestFocus();
+            }
+        }
     }
 
     private String currentVideoSummary() {
         Info info = Info.read(prefs);
         if (info == null) return getString(R.string.src_no_video);
         OnlineSubtitles.Result online = info.onlinePick(prefs);
-        if (online != null) return Pick.name(online.lang);
+        if (online != null) return Pick.displayName(this, online.lang, online.title, "zh".equals(online.lang) ? online.traditional : null);
         Emby.Subtitle own = info.own(prefs);
-        return own != null ? Pick.name(own.language) : getString(R.string.src_auto);
+        return own != null ? Pick.displayName(this, own.language, own.title, null) : getString(R.string.src_auto);
     }
 
     private void showSources() {
@@ -1413,13 +2532,19 @@ public class MainActivity extends Activity {
             page.addView(auto, row(8));
             auto.requestFocus();
             for (Emby.Subtitle t : info.tracks) {
-                LinearLayout r = GlassUi.settingRow(this, (t == own ? "✓  " : "") + Pick.name(t.language) + "  " + t.title,
+                String titlePart = t.title == null ? "" : t.title;
+                if (t.forced && !titlePart.matches("(?i).*(forced|強制|强制).*")) {
+                    titlePart = titlePart.isEmpty()
+                            ? getString(R.string.sub_forced)
+                            : titlePart + " (" + getString(R.string.sub_forced) + ")";
+                }
+                LinearLayout r = GlassUi.settingRow(this, (t == own ? "✓  " : "") + Pick.displayName(this, t.language, t.title, null) + "  " + titlePart,
                         null, v -> { info.own(prefs, t); showSourceSettings(); });
                 page.addView(r, row(6));
                 if (t == own) r.requestFocus();
             }
             LinearLayout searchOnline = GlassUi.settingRow(this,
-                    (online != null ? "✓  " : "") + "OpenSubtitles / Xunlei", null, v -> showOnlineSearch(info));
+                    (online != null ? "✓  " : "") + getString(R.string.online_subs_title), null, v -> showOnlineSearch(info));
             page.addView(searchOnline, row(8));
             if (online != null) searchOnline.requestFocus();
         }
@@ -1429,27 +2554,36 @@ public class MainActivity extends Activity {
     }
 
     private void showOnlineSearch(Info info) {
-        start("OpenSubtitles / Xunlei", this::showSources);
+        start(getString(R.string.online_subs_title), this::showSources);
         text(Info.plain(info.title), 18, Color.WHITE);
-        status = text("", 16, GlassUi.MUTED);
+        status = createStatusText(page, "", 16, GlassUi.MUTED, 6);
         LinearLayout backBtn = GlassUi.settingRow(this, getString(R.string.btn_back), null, v -> showSources());
         page.addView(backBtn, row(10));
         backBtn.requestFocus();
 
-        String mainLang = prefs.getString("main_lang", "zh-TW");
-        run("Searching...", () -> OnlineSubtitles.search(info, mainLang, true), results -> {
+        String mainLang = Lang.mainSubtitleLang(prefs);
+        OnlineSubtitles.Keys keys = OnlineSubtitles.Keys.from(prefs);
+        run(getString(R.string.online_subs_searching), () -> {
+            if (info.itemId != null && info.itemId.startsWith("local_") && (info.imdb == null || info.imdb.isEmpty())) {
+                if (!GenericMediaClient.resolveCinemetaInto(info)) {
+                    return java.util.Collections.<OnlineSubtitles.Result>emptyList();
+                }
+                try { info.save(prefs); } catch (Exception ignored) {}
+            }
+            return OnlineSubtitles.search(info, mainLang, true, keys);
+        }, results -> {
             if (results.isEmpty()) {
-                status.setText("No online subtitles found.");
+                setStatus(getString(R.string.online_subs_empty), GlassUi.MUTED);
                 return;
             }
-            status.setText(results.size() + " found:");
+            int limit = Math.min(20, results.size());
+            setStatus(getResources().getQuantityString(R.plurals.online_subs_found, limit, limit), GlassUi.MUTED);
             OnlineSubtitles.Result current = info.onlinePick(prefs);
             int insertAt = page.indexOfChild(backBtn);
-            int limit = Math.min(12, results.size());
             for (int i = 0; i < limit; i++) {
                 OnlineSubtitles.Result r = results.get(i);
                 boolean picked = current != null && current.url.equals(r.url);
-                LinearLayout rowView = GlassUi.settingRow(this, (picked ? "✓  " : "") + r.label(), null, v -> {
+                LinearLayout rowView = GlassUi.settingRow(this, (picked ? "✓  " : "") + r.label(this), null, v -> {
                     info.onlinePick(prefs, r);
                     showSourceSettings();
                 });
@@ -1463,316 +2597,70 @@ public class MainActivity extends Activity {
     // 5. AI API (Two-Pane: 6 Providers on Left, Inline QR / TV Input on Right)
     // =========================================================================
 
-    private void showAiApi(String selectedId, String rightMode, String focusTag) {
-        String mode = rightMode == null ? "menu" : rightMode;
-        Runnable goBack = "menu".equals(mode) ? this::showMain : () -> showAiApi(selectedId, "menu", "ai_" + mode);
-        start(getString(R.string.menu_ai_api), goBack);
+    void showAiApi(String selectedId, String rightMode, String focusTag) { aiApiPage.showAiApi(selectedId, rightMode, focusTag); }
+    static boolean shouldShowKeyInput(String apiKey) {
+        return apiKey == null || apiKey.trim().isEmpty();
+    }
 
-        AiConfig.Provider selected = AiConfig.byId(selectedId);
-        AiConfig.Provider active = AiConfig.active(prefs);
-
-        LinearLayout split = new LinearLayout(this);
-        split.setOrientation(LinearLayout.HORIZONTAL);
-
-        // Left pane: AI Providers (active pinned first, rest A-Z) in its own scrollable column
-        LinearLayout left = new LinearLayout(this);
-        left.setOrientation(LinearLayout.VERTICAL);
-        View defaultFocus = null;
-
-        for (AiConfig.Provider p : AiConfig.orderedProviders(prefs)) {
-            boolean isSel = p.id.equals(selected.id);
-            boolean isActive = p.id.equals(active.id);
-            boolean hasKey = AiConfig.hasKey(prefs, p.id);
-
-            LinearLayout item = new LinearLayout(this);
-            item.setOrientation(LinearLayout.HORIZONTAL);
-            item.setGravity(Gravity.CENTER_VERTICAL);
-            item.setFocusable(true);
-            item.setClickable(true);
-            item.setBackground(isSel ? GlassUi.greenCard(this) : GlassUi.defaultCard(this));
-            item.setPadding(dp(14), dp(11), dp(14), dp(11));
-            item.setTag("prov_" + p.id);
-            item.setOnClickListener(v -> showAiApi(p.id, "menu", "prov_" + p.id));
-
-            item.addView(GlassUi.badgeView(this, p.id, p.accentColor, p.badgeText, 32));
-
-            LinearLayout txt = new LinearLayout(this);
-            txt.setOrientation(LinearLayout.VERTICAL);
-            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            tlp.leftMargin = dp(12);
-
-            TextView name = new TextView(this);
-            name.setText(p.displayName + (isActive ? "  ★" : ""));
-            name.setTextSize(16);
-            name.setTextColor(Color.WHITE);
-            name.setSingleLine(true);
-            name.setEllipsize(TextUtils.TruncateAt.END);
-            txt.addView(name);
-
-            TextView sub = new TextView(this);
-            sub.setText(hasKey ? getString(R.string.ai_configured) : getString(R.string.ai_not_set));
-            sub.setTextSize(12);
-            sub.setTextColor(hasKey ? GlassUi.GREEN : GlassUi.MUTED);
-            txt.addView(sub);
-
-            item.addView(txt, tlp);
-            left.addView(item, row(6));
-            if (isSel) defaultFocus = item;
-        }
-        ScrollView leftScroll = new ScrollView(this);
-        leftScroll.setVerticalScrollBarEnabled(false);
-        leftScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        leftScroll.addView(left, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        int leftH = dp(Math.max(320, Math.min(410, getResources().getConfiguration().screenHeightDp - 175)));
-        LinearLayout.LayoutParams leftLp = new LinearLayout.LayoutParams(0, leftH, 0.40f);
-        leftLp.rightMargin = dp(16);
-        split.addView(leftScroll, leftLp);
-
-        // Right pane: Selected AI Detail (inline QR / inline TV input / menu)
-        LinearLayout right = new LinearLayout(this);
-        right.setOrientation(LinearLayout.VERTICAL);
-        right.setBackground(GlassUi.rounded(this, GlassUi.CARD, GlassUi.CARD_BORDER, 16, 1));
-        right.setPadding(dp(20), dp(18), dp(20), dp(18));
-
-        LinearLayout hdr = new LinearLayout(this);
-        hdr.setOrientation(LinearLayout.HORIZONTAL);
-        hdr.setGravity(Gravity.CENTER_VERTICAL);
-        hdr.addView(GlassUi.badgeView(this, selected.id, selected.accentColor, selected.badgeText, 38));
-        TextView pTitle = new TextView(this);
-        pTitle.setText(selected.displayName);
-        pTitle.setTextSize(22);
-        pTitle.setTypeface(Typeface.DEFAULT_BOLD);
-        pTitle.setTextColor(Color.WHITE);
-        LinearLayout.LayoutParams ptlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        ptlp.leftMargin = dp(12);
-        hdr.addView(pTitle, ptlp);
-
-        if (selected.id.equals(active.id)) {
-            TextView badge = new TextView(this);
-            badge.setText(getString(R.string.ai_active_badge));
-            badge.setTextSize(13);
-            badge.setTextColor(GlassUi.GREEN);
-            hdr.addView(badge);
-        }
-        right.addView(hdr);
-
-        String curKey = AiConfig.apiKey(prefs, selected.id);
-        TextView keyLabel = new TextView(this);
-        keyLabel.setText(getString(R.string.ai_api_key) + ": "
-                + (curKey.isEmpty() ? getString(R.string.ai_not_set) : AiConfig.maskKey(curKey)));
-        keyLabel.setTextSize(14);
-        keyLabel.setTextColor(curKey.isEmpty() ? GlassUi.MUTED : GlassUi.GREEN);
-        right.addView(keyLabel, row(10));
-
-        View inlineFocus = null;
-
-        if ("qr".equals(mode)) {
-            status = inlineText(right, "", 14, GlassUi.RED_TEXT);
-            try {
-                KeyPage.PageTexts keyTexts = new KeyPage.PageTexts(
-                        Lang.get(this),
-                        getString(R.string.phone_sent_key),
-                        getString(R.string.phone_bad_key),
-                        getString(R.string.phone_project_id),
-                        getString(R.string.phone_not_found),
-                        getString(R.string.phone_too_large));
-                keyPage = KeyPage.forAiKey(
-                        selected.displayName + " " + getString(R.string.ai_api_key),
-                        getString(R.string.ai_api_key),
-                        getString(R.string.phone_save_btn),
-                        getString(R.string.phone_key_note),
-                        keyTexts,
-                        key -> ui(() -> {
-                            if (keyPage == null) return;
-                            tryAiKey(key, selected);
-                        }));
-                keyPage.start();
-                LinearLayout qrBox = new LinearLayout(this);
-                qrBox.setOrientation(LinearLayout.HORIZONTAL);
-                qrBox.setGravity(Gravity.CENTER_VERTICAL);
-                ImageView qr = new ImageView(this);
-                qr.setImageBitmap(picture(QrCode.encode(keyPage.address(), QrCode.ECC_M)));
-                qrBox.addView(qr, new LinearLayout.LayoutParams(dp(160), dp(160)));
-
-                LinearLayout qrInfo = new LinearLayout(this);
-                qrInfo.setOrientation(LinearLayout.VERTICAL);
-                LinearLayout.LayoutParams qilp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                qilp.leftMargin = dp(16);
-                TextView qrTitle = new TextView(this);
-                qrTitle.setText(getString(R.string.ai_input_qr));
-                qrTitle.setTextSize(16);
-                qrTitle.setTypeface(Typeface.DEFAULT_BOLD);
-                qrTitle.setTextColor(Color.WHITE);
-                qrInfo.addView(qrTitle);
-
-                TextView urlView = new TextView(this);
-                urlView.setText(keyPage.address());
-                urlView.setTextSize(14);
-                urlView.setTextColor(0xFF64D2FF);
-                LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                ulp.topMargin = dp(6);
-                qrInfo.addView(urlView, ulp);
-                qrBox.addView(qrInfo, qilp);
-                right.addView(qrBox, row(10));
-            } catch (IOException e) {
-                say("Network unavailable. Check TV Wi-Fi or Ethernet.", false);
-            }
-            LinearLayout cancelRow = GlassUi.settingRow(this, getString(R.string.btn_cancel), null,
-                    v -> showAiApi(selected.id, "menu", "ai_qr"));
-            right.addView(cancelRow, row(12));
-            inlineFocus = cancelRow;
-        } else if ("tv".equals(mode)) {
-            String hint = curKey.isEmpty() ? getString(R.string.ai_api_key) : AiConfig.maskKey(curKey);
-            EditText input = inlineField(right, hint,
-                    InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-            input.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-            status = inlineText(right, "", 14, GlassUi.RED_TEXT);
-
-            LinearLayout btns = new LinearLayout(this);
-            btns.setOrientation(LinearLayout.HORIZONTAL);
-            Button save = primaryBtn(getString(R.string.ai_save), v -> {
-                String k = input.getText().toString().trim();
-                if (k.isEmpty()) {
-                    showAiApi(selected.id, "menu", "ai_tv");
-                } else {
-                    tryAiKey(k, selected);
-                }
-            });
-            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            slp.rightMargin = dp(10);
-            btns.addView(save, slp);
-
-            Button cancel = new Button(this);
-            cancel.setText(getString(R.string.btn_cancel));
-            cancel.setAllCaps(false);
-            cancel.setTextSize(16);
-            cancel.setTextColor(Color.WHITE);
-            cancel.setBackground(GlassUi.defaultCard(this));
-            cancel.setPadding(dp(18), dp(12), dp(18), dp(12));
-            cancel.setOnClickListener(v -> showAiApi(selected.id, "menu", "ai_tv"));
-            btns.addView(cancel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            right.addView(btns, row(10));
-            inlineFocus = input;
-        } else if ("endpoint".equals(mode)) {
-            EditText input = inlineField(right, "ep-xxxxxxxx",
-                    InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-            input.setText(AiConfig.endpoint(prefs, selected.id));
-            input.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-
-            LinearLayout btns = new LinearLayout(this);
-            btns.setOrientation(LinearLayout.HORIZONTAL);
-            Button save = primaryBtn(getString(R.string.ai_save), v -> {
-                AiConfig.setEndpoint(prefs, selected.id, input.getText().toString());
-                showAiApi(selected.id, "menu", "ai_ep");
-            });
-            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            slp.rightMargin = dp(10);
-            btns.addView(save, slp);
-
-            Button cancel = new Button(this);
-            cancel.setText(getString(R.string.btn_cancel));
-            cancel.setAllCaps(false);
-            cancel.setTextSize(16);
-            cancel.setTextColor(Color.WHITE);
-            cancel.setBackground(GlassUi.defaultCard(this));
-            cancel.setPadding(dp(18), dp(12), dp(18), dp(12));
-            cancel.setOnClickListener(v -> showAiApi(selected.id, "menu", "ai_ep"));
-            btns.addView(cancel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            right.addView(btns, row(10));
-            inlineFocus = input;
-        } else {
-            if (!selected.id.equals(active.id)) {
-                LinearLayout useRow = GlassUi.settingRow(this, getString(R.string.ai_use_provider), null, v -> {
-                    AiConfig.setActive(prefs, selected.id);
-                    showAiApi(selected.id, "menu", "prov_" + selected.id);
-                });
-                useRow.setTag("ai_use");
-                right.addView(useRow, row(10));
-            }
-
-            LinearLayout qrRow = GlassUi.settingRow(this, getString(R.string.ai_input_qr), null,
-                    v -> showAiApi(selected.id, "qr", null));
-            qrRow.setTag("ai_qr");
-            right.addView(qrRow, row(8));
-
-            LinearLayout tvRow = GlassUi.settingRow(this, getString(R.string.ai_input_tv), null,
-                    v -> showAiApi(selected.id, "tv", null));
-            tvRow.setTag("ai_tv");
-            right.addView(tvRow, row(8));
-
-            if (selected.needsEndpoint) {
-                String ep = AiConfig.endpoint(prefs, selected.id);
-                LinearLayout epRow = GlassUi.settingRow(this, getString(R.string.ai_endpoint),
-                        ep.isEmpty() ? getString(R.string.ai_not_set) : ep,
-                        v -> showAiApi(selected.id, "endpoint", null));
-                epRow.setTag("ai_ep");
-                right.addView(epRow, row(8));
-            }
-
-            String curModel = AiConfig.model(prefs, selected.id);
-            String curModelLabel = AiConfig.modelLabel(selected, curModel, getString(R.string.ai_model_auto));
-            LinearLayout modelRow = GlassUi.settingRow(this, getString(R.string.ai_model), curModelLabel, null);
-            modelRow.setTag("ai_model");
-            bindCycle(modelRow, selected.modelIds,
-                    () -> AiConfig.model(prefs, selected.id),
-                    next -> AiConfig.setModel(prefs, selected.id, next),
-                    val -> AiConfig.modelLabel(selected, val, getString(R.string.ai_model_auto)));
-            right.addView(modelRow, row(8));
-
-            if (!curKey.isEmpty()) {
-                LinearLayout clearRow = GlassUi.settingRow(this, getString(R.string.ai_clear_key), null, v -> {
-                    AiConfig.setApiKey(prefs, selected.id, "");
-                    showAiApi(selected.id, "menu", "ai_qr");
-                });
-                clearRow.setBackground(GlassUi.dangerButton(this));
-                right.addView(clearRow, row(10));
+    static int resolvePostKeySaveFocusIndex(List<String> rightFocusableTags, String removeTag) {
+        if (rightFocusableTags != null) {
+            for (int i = 0; i < rightFocusableTags.size(); i++) {
+                String tag = rightFocusableTags.get(i);
+                if (removeTag == null || !removeTag.equals(tag)) return i;
             }
         }
+        return -1;
+    }
 
-        LinearLayout rightCol = new LinearLayout(this);
-        rightCol.setOrientation(LinearLayout.VERTICAL);
-        rightCol.addView(right, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        TextView aiWarn = new TextView(this);
-        aiWarn.setText(getString(R.string.ai_disclaimer));
-        aiWarn.setTextSize(12.5f);
-        aiWarn.setTextColor(GlassUi.RED_TEXT);
-        aiWarn.setLineSpacing(dp(3), 1f);
-        aiWarn.setPadding(dp(6), dp(12), dp(6), 0);
-        rightCol.addView(aiWarn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        split.addView(rightCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.60f));
-        page.addView(split, row(8));
-        page.addView(GlassUi.settingRow(this, getString(R.string.btn_back), null, v -> showMain()), row(12));
-
-        if (inlineFocus != null) {
-            inlineFocus.requestFocus();
-        } else if (focusTag != null) {
-            View target = page.findViewWithTag(focusTag);
-            View focus = target != null ? target : defaultFocus;
-            if (focus != null) focus.requestFocus();
-        } else if (defaultFocus != null) {
-            defaultFocus.requestFocus();
+    static void focusFirstChild(ViewGroup container) {
+        if (container == null || container.getDescendantFocusability() == ViewGroup.FOCUS_BLOCK_DESCENDANTS) return;
+        for (int i = 0; i < container.getChildCount(); i++) {
+            View child = container.getChildAt(i);
+            if (child.isFocusable() && child.getVisibility() == View.VISIBLE) {
+                child.requestFocus();
+                return;
+            }
         }
     }
 
-    private void tryAiKey(String key, AiConfig.Provider p) {
+    static void focusAfterKeySave(ViewGroup right, String removeTag, View fallbackLeftSelected) {
+        if (right != null && right.getDescendantFocusability() != ViewGroup.FOCUS_BLOCK_DESCENDANTS) {
+            List<View> candidates = new ArrayList<>();
+            List<String> tags = new ArrayList<>();
+            for (int i = 0; i < right.getChildCount(); i++) {
+                View child = right.getChildAt(i);
+                if (child.isFocusable() && child.getVisibility() == View.VISIBLE) {
+                    candidates.add(child);
+                    Object tag = child.getTag();
+                    tags.add(tag instanceof String ? (String) tag : null);
+                }
+            }
+            int idx = resolvePostKeySaveFocusIndex(tags, removeTag);
+            if (idx >= 0) {
+                candidates.get(idx).requestFocus();
+                return;
+            }
+        }
+        if (fallbackLeftSelected != null) fallbackLeftSelected.requestFocus();
+    }
+
+    void tryAiKey(String key, AiConfig.Provider p) {
         String model = AiConfig.model(prefs, p.id);
         String endpoint = AiConfig.endpoint(prefs, p.id);
-        run("Testing " + p.displayName + " API key...", () -> {
+        run(getString(R.string.status_testing_ai_key, p.displayName), () -> {
             try {
                 String t = AiClient.translate(p.id, key, model, endpoint, "zh", "", Collections.emptyList(), 0,
                         Collections.singletonList("Hello."), Collections.emptyList()).get(0);
-                if (t == null || t.isEmpty()) throw new IOException("Empty translation response.");
+                if (t == null || t.isEmpty()) throw new IOException(getString(R.string.ai_err_empty_response));
                 return "OK";
             } catch (Gemini.Failure e) {
                 if (e.busy()) return "OK (HTTP " + e.http + ")";
-                throw new IOException(p.displayName + " rejected key (" + (e.http + " " + e.code).trim() + ")");
+                throw new IOException(getString(R.string.ai_err_key_rejected, p.displayName, (e.http + " " + e.code).trim()));
             }
         }, said -> {
+            closeKeyPage();
             AiConfig.setApiKey(prefs, p.id, key);
-            AiConfig.setActive(prefs, p.id);
-            showAiApi(p.id, "menu", "prov_" + p.id);
+            showAiApi(p.id, "menu", "ai_after_save");
         });
     }
 
@@ -1780,458 +2668,74 @@ public class MainActivity extends Activity {
     // 6. Platforms (Two-Pane: 5 Platforms with Official Logo, Inline QR Login)
     // =========================================================================
 
-    private void showPlatforms(String selectedId, boolean inlineQr, String focusTag) {
-        Runnable goBack = inlineQr ? () -> showPlatforms(selectedId, false, "plat_qr") : this::showMain;
-        start(getString(R.string.menu_platforms), goBack);
-        PlatformConfig.Platform selected = PlatformConfig.byId(selectedId);
+    /** ScrollView that caps its measured height to match a sibling column while auto-scrolling on D-pad focus. */
+    void showPlatforms(String selectedId, boolean inlineQr, String focusTag) { platformsPage.showPlatforms(selectedId, inlineQr, focusTag); }
+    void syncOtherLocalSwitchesInPlace() { platformsPage.syncOtherLocalSwitchesInPlace(); }
+    void focusOtherRow(String tag) { platformsPage.focusOtherRow(tag); }
+    void authenticatePlatform(PlatformConfig.Platform p, String host, String user, String secret) { platformsPage.authenticatePlatform(p, host, user, secret); }
+    LinearLayout buildQrBox(String qrData, int qrSizeDp, boolean stackVertical, int infoGapDp,
+            java.util.function.Consumer<LinearLayout> fillInfo) {
+        LinearLayout qrBox = new LinearLayout(this);
+        qrBox.setOrientation(stackVertical ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        qrBox.setGravity(stackVertical ? Gravity.CENTER_HORIZONTAL : Gravity.CENTER_VERTICAL);
+        ImageView qr = new ImageView(this);
+        qr.setImageBitmap(picture(QrCode.encode(qrData, QrCode.ECC_M)));
+        int qrSize = dp(qrSizeDp);
+        qrBox.addView(qr, new LinearLayout.LayoutParams(qrSize, qrSize));
 
-        LinearLayout split = new LinearLayout(this);
-        split.setOrientation(LinearLayout.HORIZONTAL);
-
-        // Left pane: 5 Platforms (most recently signed-in first, rest A-Z)
-        LinearLayout left = new LinearLayout(this);
-        left.setOrientation(LinearLayout.VERTICAL);
-        View defaultFocus = null;
-
-        for (PlatformConfig.Platform p : PlatformConfig.orderedPlatforms(prefs)) {
-            boolean signedIn = PlatformConfig.isSignedIn(prefs, p.id);
-            boolean isSel = p.id.equals(selected.id);
-
-            LinearLayout line = new LinearLayout(this);
-            line.setOrientation(LinearLayout.HORIZONTAL);
-            line.setGravity(Gravity.CENTER_VERTICAL);
-
-            LinearLayout card = new LinearLayout(this);
-            card.setOrientation(LinearLayout.HORIZONTAL);
-            card.setGravity(Gravity.CENTER_VERTICAL);
-            card.setFocusable(true);
-            card.setClickable(true);
-            card.setBackground(signedIn ? GlassUi.greenCard(this) : GlassUi.defaultCard(this));
-            card.setPadding(dp(14), dp(11), dp(14), dp(11));
-            card.setTag("plat_" + p.id);
-            card.setOnClickListener(v -> showPlatforms(p.id, false, "plat_" + p.id));
-
-            card.addView(GlassUi.badgeView(this, p.id, p.brandColor, p.name.substring(0, 1), 32));
-
-            LinearLayout txt = new LinearLayout(this);
-            txt.setOrientation(LinearLayout.VERTICAL);
-            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            tlp.leftMargin = dp(12);
-
-            TextView name = new TextView(this);
-            name.setText(p.name);
-            name.setTextSize(17);
-            name.setTypeface(isSel ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
-            name.setTextColor(Color.WHITE);
-            txt.addView(name);
-
-            TextView sub = new TextView(this);
-            String host = PlatformConfig.host(prefs, p.id);
-            sub.setText(signedIn
-                    ? (getString(R.string.plat_signed_in) + (host.isEmpty() ? "" : " · " + host))
-                    : getString(R.string.plat_not_signed_in));
-            sub.setTextSize(12);
-            sub.setTextColor(signedIn ? GlassUi.GREEN : GlassUi.MUTED);
-            sub.setSingleLine(true);
-            txt.addView(sub);
-
-            card.addView(txt, tlp);
-            line.addView(card, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-            // Separate red Sign Out button beside signed-in platform
-            if (signedIn) {
-                Button out = new Button(this);
-                out.setText(getString(R.string.plat_sign_out));
-                out.setAllCaps(false);
-                out.setTextSize(13);
-                out.setTextColor(Color.WHITE);
-                out.setBackground(GlassUi.dangerButton(this));
-                out.setPadding(dp(12), dp(10), dp(12), dp(10));
-                out.setOnClickListener(v -> confirmSignOut(p));
-                LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                olp.leftMargin = dp(8);
-                line.addView(out, olp);
-            }
-
-            left.addView(line, row(8));
-            if (isSel) defaultFocus = card;
-        }
-        LinearLayout.LayoutParams leftLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.50f);
-        leftLp.rightMargin = dp(16);
-        split.addView(left, leftLp);
-
-        // Right pane: Selected Platform Login Options (Inline QR / Dedicated TV Login)
-        LinearLayout right = new LinearLayout(this);
-        right.setOrientation(LinearLayout.VERTICAL);
-        right.setBackground(GlassUi.rounded(this, GlassUi.CARD, GlassUi.CARD_BORDER, 16, 1));
-        right.setPadding(dp(20), dp(18), dp(20), dp(18));
-
-        LinearLayout hdr = new LinearLayout(this);
-        hdr.setOrientation(LinearLayout.HORIZONTAL);
-        hdr.setGravity(Gravity.CENTER_VERTICAL);
-        hdr.addView(GlassUi.badgeView(this, selected.id, selected.brandColor, selected.name.substring(0, 1), 38));
-        TextView pTitle = new TextView(this);
-        pTitle.setText(selected.name);
-        pTitle.setTextSize(22);
-        pTitle.setTypeface(Typeface.DEFAULT_BOLD);
-        pTitle.setTextColor(Color.WHITE);
-        LinearLayout.LayoutParams ptlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        ptlp.leftMargin = dp(12);
-        hdr.addView(pTitle, ptlp);
-        right.addView(hdr);
-
-        boolean selSigned = PlatformConfig.isSignedIn(prefs, selected.id);
-        TextView stateLine = new TextView(this);
-        stateLine.setText(selSigned ? getString(R.string.plat_signed_in) : getString(R.string.plat_not_signed_in));
-        stateLine.setTextSize(14);
-        stateLine.setTextColor(selSigned ? GlassUi.GREEN : GlassUi.MUTED);
-        right.addView(stateLine, row(8));
-
-        View inlineFocus = null;
-
-        if (inlineQr) {
-            if ("plex".equals(selected.id)) {
-                status = inlineText(right, "Requesting Plex PIN...", 14, GlassUi.MUTED);
-                LinearLayout qrBox = new LinearLayout(this);
-                qrBox.setOrientation(LinearLayout.HORIZONTAL);
-                qrBox.setGravity(Gravity.CENTER_VERTICAL);
-                ImageView qr = new ImageView(this);
-                qr.setImageBitmap(picture(QrCode.encode("https://plex.tv/link", QrCode.ECC_M)));
-                qrBox.addView(qr, new LinearLayout.LayoutParams(dp(156), dp(156)));
-
-                LinearLayout infoCol = new LinearLayout(this);
-                infoCol.setOrientation(LinearLayout.VERTICAL);
-                LinearLayout.LayoutParams iclp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                iclp.leftMargin = dp(14);
-
-                TextView codeView = new TextView(this);
-                codeView.setText("----");
-                codeView.setTextSize(32);
-                codeView.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-                codeView.setTextColor(GlassUi.GREEN);
-                infoCol.addView(codeView);
-
-                TextView linkView = new TextView(this);
-                linkView.setText("plex.tv/link");
-                linkView.setTextSize(15);
-                linkView.setTextColor(0xFF64D2FF);
-                infoCol.addView(linkView, row(4));
-                qrBox.addView(infoCol, iclp);
-                right.addView(qrBox, row(10));
-
-                pinPolling = true;
-                String dev = prefs.getString("device", "suboverlay-tv");
-                worker.execute(() -> {
-                    try {
-                        Plex px = new Plex(dev);
-                        Plex.Pin pin = px.requestPin();
-                        ui(() -> {
-                            codeView.setText(pin.code);
-                            status.setText("Open plex.tv/link on your phone and enter the code.");
-                        });
-                        for (int i = 0; i < 60 && pinPolling; i++) {
-                            Thread.sleep(3000);
-                            if (!pinPolling) return;
-                            String tok = px.pollPin(pin.id);
-                            if (tok != null) {
-                                String srv = px.discoverServer(tok);
-                                PlatformConfig.saveConnection(prefs, "plex", srv, "Plex", tok);
-                                pinPolling = false;
-                                ui(() -> showPlatforms("plex", false, "plat_plex"));
-                                return;
-                            }
-                        }
-                    } catch (Exception e) {
-                        if (pinPolling) ui(() -> say(explain(e), false));
-                    }
-                });
-            } else {
-                status = inlineText(right, "", 14, GlassUi.MUTED);
-                boolean isStremio = "stremio".equals(selected.id);
-                try {
-                    KeyPage.PageTexts platTexts = new KeyPage.PageTexts(
-                            Lang.get(this),
-                            getString(R.string.phone_sent_plat),
-                            getString(R.string.phone_bad_key),
-                            getString(R.string.phone_project_id),
-                            getString(R.string.phone_not_found),
-                            getString(R.string.phone_too_large));
-                    keyPage = KeyPage.forPlatform(
-                            selected.name + " · " + getString(R.string.phone_sign_in_title),
-                            selected.defaultHostHint,
-                            !isStremio,
-                            true,
-                            isStremio ? getString(R.string.plat_email) : getString(R.string.plat_user),
-                            getString(R.string.plat_pass),
-                            true,
-                            getString(R.string.phone_sign_in_btn),
-                            getString(R.string.phone_plat_note),
-                            platTexts,
-                            fields -> ui(() -> {
-                                if (keyPage == null) return;
-                                closeKeyPage();
-                                String host = fields.getOrDefault("host", "").trim();
-                                String user = fields.getOrDefault("user", "").trim();
-                                String secret = fields.getOrDefault("secret", "");
-                                authenticatePlatform(selected, host, user, secret);
-                            }));
-                    keyPage.start();
-
-                    LinearLayout qrBox = new LinearLayout(this);
-                    qrBox.setOrientation(LinearLayout.HORIZONTAL);
-                    qrBox.setGravity(Gravity.CENTER_VERTICAL);
-                    ImageView qr = new ImageView(this);
-                    qr.setImageBitmap(picture(QrCode.encode(keyPage.address(), QrCode.ECC_M)));
-                    qrBox.addView(qr, new LinearLayout.LayoutParams(dp(156), dp(156)));
-
-                    LinearLayout infoCol = new LinearLayout(this);
-                    infoCol.setOrientation(LinearLayout.VERTICAL);
-                    LinearLayout.LayoutParams iclp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                    iclp.leftMargin = dp(14);
-
-                    TextView hint = new TextView(this);
-                    hint.setText(getString(R.string.plat_login_qr));
-                    hint.setTextSize(15);
-                    hint.setTypeface(Typeface.DEFAULT_BOLD);
-                    hint.setTextColor(Color.WHITE);
-                    infoCol.addView(hint);
-
-                    TextView urlView = new TextView(this);
-                    urlView.setText(keyPage.address());
-                    urlView.setTextSize(13);
-                    urlView.setTextColor(0xFF64D2FF);
-                    infoCol.addView(urlView, row(6));
-                    qrBox.addView(infoCol, iclp);
-                    right.addView(qrBox, row(10));
-                } catch (IOException e) {
-                    say(getString(R.string.err_no_network), false);
-                }
-            }
-
-            LinearLayout cancelRow = GlassUi.settingRow(this, getString(R.string.btn_cancel), null,
-                    v -> showPlatforms(selected.id, false, "plat_qr"));
-            right.addView(cancelRow, row(12));
-            inlineFocus = cancelRow;
-        } else {
-            LinearLayout qrRow = GlassUi.settingRow(this, getString(R.string.plat_login_qr), null,
-                    v -> showPlatforms(selected.id, true, null));
-            qrRow.setTag("plat_qr");
-            right.addView(qrRow, row(12));
-
-            LinearLayout tvRow = GlassUi.settingRow(this, getString(R.string.plat_login_tv), null, v -> {
-                if ("emby".equals(selected.id)) showEmbyTvSignIn(null);
-                else showGenericPlatformTvSignIn(selected);
-            });
-            tvRow.setTag("plat_tv");
-            right.addView(tvRow, row(8));
-        }
-
-        LinearLayout rightCol = new LinearLayout(this);
-        rightCol.setOrientation(LinearLayout.VERTICAL);
-        rightCol.addView(right, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        TextView platWarn = new TextView(this);
-        platWarn.setText(getString(R.string.plat_disclaimer));
-        platWarn.setTextSize(12.5f);
-        platWarn.setTextColor(GlassUi.RED_TEXT);
-        platWarn.setLineSpacing(dp(3), 1f);
-        platWarn.setPadding(dp(6), dp(12), dp(6), 0);
-        rightCol.addView(platWarn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        split.addView(rightCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.50f));
-        page.addView(split, row(8));
-        page.addView(GlassUi.settingRow(this, getString(R.string.btn_back), null, v -> showMain()), row(12));
-
-        if (inlineFocus != null) {
-            inlineFocus.requestFocus();
-        } else if (focusTag != null) {
-            View target = page.findViewWithTag(focusTag);
-            View focus = target != null ? target : defaultFocus;
-            if (focus != null) focus.requestFocus();
-        } else if (defaultFocus != null) {
-            defaultFocus.requestFocus();
-        }
+        LinearLayout infoCol = new LinearLayout(this);
+        infoCol.setOrientation(LinearLayout.VERTICAL);
+        if (stackVertical) infoCol.setGravity(Gravity.CENTER_HORIZONTAL);
+        LinearLayout.LayoutParams iclp = stackVertical
+                ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                : new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        if (stackVertical) iclp.topMargin = dp(12); else iclp.leftMargin = dp(infoGapDp);
+        fillInfo.accept(infoCol);
+        qrBox.addView(infoCol, iclp);
+        return qrBox;
     }
 
-    private void confirmSignOut(PlatformConfig.Platform p) {
-        new AlertDialog.Builder(this)
-                .setTitle(p.name)
-                .setMessage(getString(R.string.plat_sign_out_confirm, p.name))
-                .setPositiveButton(R.string.btn_confirm, (d, w) -> {
-                    if ("emby".equals(p.id)) {
-                        worker.execute(() -> {
-                            try { emby.signOut(); } catch (Exception ignored) {}
-                            emby.token = emby.userId = null;
-                            PlatformConfig.signOut(prefs, "emby");
-                            ui(() -> showPlatforms(p.id, false, "plat_" + p.id));
-                        });
-                    } else {
-                        PlatformConfig.signOut(prefs, p.id);
-                        showPlatforms(p.id, false, "plat_" + p.id);
-                    }
-                })
-                .setNegativeButton(R.string.btn_cancel, null)
-                .show();
-    }
+    LinearLayout buildLabeledQrBox(String qrData, int qrSizeDp, boolean stackVertical, int infoGapDp,
+            String titleText, float titleSp, String urlText, float urlSp) {
+        return buildQrBox(qrData, qrSizeDp, stackVertical, infoGapDp, infoCol -> {
+            TextView title = new TextView(this);
+            title.setText(titleText);
+            title.setTextSize(titleSp);
+            title.setTypeface(Typeface.DEFAULT_BOLD);
+            title.setTextColor(Color.WHITE);
+            if (stackVertical) title.setGravity(Gravity.CENTER_HORIZONTAL);
+            infoCol.addView(title);
 
-    private void authenticatePlatform(PlatformConfig.Platform p, String host, String user, String secret) {
-        String dev = prefs.getString("device", "suboverlay-tv");
-        if ("emby".equals(p.id)) {
-            run("Signing in to Emby...", () -> {
-                emby.find(host);
-                emby.signIn(user, secret);
-                return null;
-            }, x -> {
-                PlatformConfig.saveEmbyConnection(prefs, emby.base, emby.userId, user, emby.token);
-                showPlatforms("emby", false, "plat_emby");
-            });
-        } else if ("jellyfin".equals(p.id)) {
-            run("Connecting to Jellyfin...", () -> {
-                Jellyfin jf = new Jellyfin(dev);
-                jf.find(host);
-                jf.signIn(user, secret);
-                return jf;
-            }, jf -> {
-                PlatformConfig.saveConnection(prefs, "jellyfin", jf.base, user, jf.token);
-                prefs.edit().putString("platform_uid_jellyfin", jf.userId).apply();
-                showPlatforms("jellyfin", false, "plat_jellyfin");
-            });
-        } else if ("kodi".equals(p.id)) {
-            run("Connecting to Kodi...", () -> {
-                Kodi kd = new Kodi();
-                kd.verify(host, user, secret);
-                return kd;
-            }, kd -> {
-                String tok = secret.trim().isEmpty() ? "configured" : secret.trim();
-                PlatformConfig.saveConnection(prefs, "kodi", kd.base, user, tok);
-                showPlatforms("kodi", false, "plat_kodi");
-            });
-        } else if ("stremio".equals(p.id)) {
-            run("Signing in to Stremio...", () -> {
-                Stremio st = new Stremio();
-                st.login(user, secret);
-                return st;
-            }, st -> {
-                PlatformConfig.saveConnection(prefs, "stremio", "Stremio", user, st.authKey);
-                showPlatforms("stremio", false, "plat_stremio");
-            });
-        }
-    }
-
-    private void showEmbyTvSignIn(String message) {
-        start("Emby — " + getString(R.string.plat_login_tv), () -> showPlatforms("emby", false, "plat_tv"));
-        EditText server = field(getString(R.string.plat_server) + " (" + PlatformConfig.byId("emby").defaultHostHint + ")",
-                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        String old = typed != null ? typed : prefs.getString("base", "").replaceAll("/emby$", "");
-        server.setText(old);
-        EditText user = field(getString(R.string.plat_user), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        EditText password = field(getString(R.string.plat_pass), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        password.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-
-        Button next = primaryBtn(getString(R.string.plat_connect), null);
-        next.setOnClickListener(v -> run("Searching server...", () -> emby.find(server.getText().toString()), name -> {
-            boolean plain = emby.base.startsWith("http:");
-            status.setText(name + (plain ? " (HTTP)" : " (HTTPS)"));
-            status.setTextColor(plain ? 0xFFFFC46B : GlassUi.GREEN);
-            server.setEnabled(false);
-            typed = server.getText().toString();
-            next.setOnClickListener(w -> {
-                String u = user.getText().toString().trim();
-                String pw = password.getText().toString();
-                run("Signing in...", () -> { emby.signIn(u, pw); return null; }, x -> {
-                    PlatformConfig.saveEmbyConnection(prefs, emby.base, emby.userId, u, emby.token);
-                    showPlatforms("emby", false, "plat_emby");
-                });
-            });
-        }));
-        page.addView(next, row(10));
-        status = text(message == null ? "" : message, 16, GlassUi.RED_TEXT);
-        page.addView(GlassUi.settingRow(this, getString(R.string.btn_back), null, v -> showPlatforms("emby", false, "plat_tv")), row(8));
-        (old.isEmpty() ? server : user).requestFocus();
-    }
-
-    private void showGenericPlatformTvSignIn(PlatformConfig.Platform p) {
-        start(p.name + " — " + getString(R.string.plat_login_tv), () -> showPlatforms(p.id, false, "plat_tv"));
-        boolean isStremio = "stremio".equals(p.id);
-        boolean isPlex = "plex".equals(p.id);
-        EditText server = isStremio ? null : field(getString(R.string.plat_server) + " (" + p.defaultHostHint + ")",
-                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        if (server != null) server.setText(PlatformConfig.host(prefs, p.id));
-
-        EditText user = isPlex ? null : field(isStremio ? "Email" : getString(R.string.plat_user),
-                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        if (user != null) user.setText(PlatformConfig.accountLabel(prefs, p.id));
-
-        EditText secret = field(isPlex ? "X-Plex-Token" : getString(R.string.plat_pass),
-                isPlex ? (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
-                        : (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD));
-        secret.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-
-        Button connect = primaryBtn(getString(R.string.plat_connect), v -> {
-            String h = server == null ? "" : server.getText().toString().trim();
-            String u = user == null ? "" : user.getText().toString().trim();
-            String s = secret.getText().toString();
-            String dev = prefs.getString("device", "suboverlay-tv");
-            if ("jellyfin".equals(p.id)) {
-                run("Connecting to Jellyfin...", () -> {
-                    Jellyfin jf = new Jellyfin(dev);
-                    jf.find(h);
-                    jf.signIn(u, s);
-                    return jf;
-                }, jf -> {
-                    PlatformConfig.saveConnection(prefs, "jellyfin", jf.base, u, jf.token);
-                    prefs.edit().putString("platform_uid_jellyfin", jf.userId).apply();
-                    showPlatforms("jellyfin", false, "plat_jellyfin");
-                });
-            } else if ("plex".equals(p.id)) {
-                run("Connecting to Plex...", () -> {
-                    Plex px = new Plex(dev);
-                    px.verify(h, s);
-                    return px;
-                }, px -> {
-                    PlatformConfig.saveConnection(prefs, "plex", px.base, "Plex", px.token);
-                    showPlatforms("plex", false, "plat_plex");
-                });
-            } else if ("kodi".equals(p.id)) {
-                run("Connecting to Kodi...", () -> {
-                    Kodi kd = new Kodi();
-                    kd.verify(h, u, s);
-                    return kd;
-                }, kd -> {
-                    String tok = s.trim().isEmpty() ? "configured" : s.trim();
-                    PlatformConfig.saveConnection(prefs, "kodi", kd.base, u, tok);
-                    showPlatforms("kodi", false, "plat_kodi");
-                });
-            } else if ("stremio".equals(p.id)) {
-                run("Signing in to Stremio...", () -> {
-                    Stremio st = new Stremio();
-                    st.login(u, s);
-                    return st;
-                }, st -> {
-                    PlatformConfig.saveConnection(prefs, "stremio", "Stremio", u, st.authKey);
-                    showPlatforms("stremio", false, "plat_stremio");
-                });
-            }
+            TextView urlView = new TextView(this);
+            urlView.setText(urlText);
+            urlView.setTextSize(urlSp);
+            urlView.setTextColor(0xFF64D2FF);
+            if (stackVertical) urlView.setGravity(Gravity.CENTER_HORIZONTAL);
+            LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            ulp.topMargin = dp(6);
+            infoCol.addView(urlView, ulp);
         });
-        page.addView(connect, row(10));
-        status = text("", 16, GlassUi.RED_TEXT);
-        page.addView(GlassUi.settingRow(this, getString(R.string.btn_back), null, v -> showPlatforms(p.id, false, "plat_tv")), row(8));
-        (server != null ? server : user).requestFocus();
     }
 
     // =========================================================================
     // 8. About (Glass Pro Launcher Card Style + Update Mode + Check Now)
     // =========================================================================
 
-    private void showAbout(String focusTag) {
+    void showAbout(String focusTag) {
         start(getString(R.string.menu_about), this::showMain);
+        pageRebuilder = () -> showAbout(focusTag);
 
-        // First card styled after Glass Pro Launcher About card
+        int ghId = View.generateViewId();
+        int coffeeId = View.generateViewId();
+        int modeRowId = View.generateViewId();
+        Button openGh = buildAboutPillButton(getString(R.string.about_open_github), "about_gh", ghId);
+        openGh.setOnClickListener(v -> openExternalLinkDialog(getString(R.string.about_github), Updater.GITHUB_URL, openGh));
+        Button coffeeBtn = buildAboutPillButton(BUY_ME_A_COFFEE_LABEL, "about_coffee", coffeeId);
+        coffeeBtn.setOnClickListener(v -> openExternalLinkDialog(BUY_ME_A_COFFEE_LABEL, BUY_ME_A_COFFEE_URL, coffeeBtn));
+
         LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.HORIZONTAL);
-        card.setGravity(Gravity.TOP);
         card.setBackground(GlassUi.rounded(this, GlassUi.CARD, GlassUi.CARD_BORDER, 20, 1));
-        card.setPadding(dp(24), dp(22), dp(24), dp(22));
 
         ImageView appIcon = new ImageView(this);
         appIcon.setImageResource(R.drawable.app_banner);
@@ -2242,47 +2746,80 @@ public class MainActivity extends Activity {
             }
         });
         appIcon.setClipToOutline(true);
-        card.addView(appIcon, new LinearLayout.LayoutParams(dp(112), dp(63)));
-
-        LinearLayout infoCol = new LinearLayout(this);
-        infoCol.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams iclp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        iclp.leftMargin = dp(20);
 
         TextView appTitle = new TextView(this);
         appTitle.setText(getString(R.string.app_name) + " " + Updater.currentVersion(this));
-        appTitle.setTextSize(23);
         appTitle.setTypeface(Typeface.DEFAULT_BOLD);
         appTitle.setTextColor(Color.WHITE);
-        infoCol.addView(appTitle);
 
         TextView desc = new TextView(this);
         desc.setText(getString(R.string.about_desc));
-        desc.setTextSize(15);
         desc.setTextColor(GlassUi.MUTED);
         desc.setLineSpacing(dp(3), 1f);
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        dlp.topMargin = dp(6);
-        infoCol.addView(desc, dlp);
 
-        Button openGh = new Button(this);
-        openGh.setText(getString(R.string.about_open_github));
-        openGh.setAllCaps(false);
-        openGh.setTextSize(15);
-        openGh.setTextColor(Color.WHITE);
-        openGh.setBackground(GlassUi.glassPillButton(this));
-        openGh.setPadding(dp(22), dp(10), dp(22), dp(10));
-        openGh.setTag("about_gh");
-        openGh.setOnClickListener(v -> openGitHubDialog());
-        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        glp.topMargin = dp(16);
-        infoCol.addView(openGh, glp);
+        if (useSingleColumnPhone()) {
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setPadding(dp(18), dp(18), dp(18), dp(18));
 
-        card.addView(infoCol, iclp);
+            LinearLayout topRow = new LinearLayout(this);
+            topRow.setOrientation(LinearLayout.HORIZONTAL);
+            topRow.setGravity(Gravity.CENTER_VERTICAL);
+            topRow.addView(appIcon, new LinearLayout.LayoutParams(dp(76), dp(43)));
+            appTitle.setTextSize(20);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            tlp.leftMargin = dp(12);
+            topRow.addView(appTitle, tlp);
+            card.addView(topRow);
+
+            desc.setTextSize(14.5f);
+            card.addView(desc, row(12));
+
+            openGh.setSingleLine(false);
+            openGh.setGravity(Gravity.CENTER);
+            openGh.setPadding(dp(16), dp(12), dp(16), dp(12));
+            card.addView(openGh, row(14));
+
+            coffeeBtn.setSingleLine(false);
+            coffeeBtn.setGravity(Gravity.CENTER);
+            coffeeBtn.setPadding(dp(16), dp(12), dp(16), dp(12));
+            card.addView(coffeeBtn, row(10));
+        } else {
+            // TV & wide screens: Glass Pro Launcher horizontal card layout (unchanged)
+            card.setOrientation(LinearLayout.HORIZONTAL);
+            card.setGravity(Gravity.TOP);
+            card.setPadding(dp(24), dp(22), dp(24), dp(22));
+            card.addView(appIcon, new LinearLayout.LayoutParams(dp(112), dp(63)));
+
+            LinearLayout infoCol = new LinearLayout(this);
+            infoCol.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams iclp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            iclp.leftMargin = dp(20);
+
+            appTitle.setTextSize(23);
+            infoCol.addView(appTitle);
+
+            desc.setTextSize(15);
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            dlp.topMargin = dp(6);
+            infoCol.addView(desc, dlp);
+
+            FlowWrapLayout actionBtns = new FlowWrapLayout(this, dp(12), dp(10));
+            actionBtns.addView(openGh, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            actionBtns.addView(coffeeBtn, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            openGh.setNextFocusRightId(coffeeId);
+            coffeeBtn.setNextFocusLeftId(ghId);
+            coffeeBtn.setNextFocusDownId(modeRowId);
+
+            LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            glp.topMargin = dp(16);
+            infoCol.addView(actionBtns, glp);
+            card.addView(infoCol, iclp);
+        }
         page.addView(card, row(8));
 
-        LinearLayout modeRow = GlassUi.settingRow(this, getString(R.string.about_update_mode),
+        LinearLayout modeRow = GlassUi.cycleRow(this, getString(R.string.about_update_mode),
                 updateModeName(Updater.mode(this)), null);
+        modeRow.setId(modeRowId);
         modeRow.setTag("about_mode");
         bindCycle(modeRow, UPDATE_MODES,
                 () -> Updater.mode(this),
@@ -2296,15 +2833,15 @@ public class MainActivity extends Activity {
                     getString(R.string.update_install, rel.version), rel.notes, v -> {
                         if (installingUpdate || worker.isShutdown()) return;
                         installingUpdate = true;
-                        status.setText(getString(R.string.update_downloading, rel.version));
-                        status.setTextColor(GlassUi.GREEN);
+                        setStatus(getString(R.string.update_downloading, rel.version), GlassUi.GREEN);
                         worker.execute(() -> {
                             try {
-                                Updater.install(this, rel, pct -> ui(() -> status.setText(
+                                Updater.install(this, rel, pct -> ui(() -> setStatus(
                                         pct >= 0
                                                 ? getString(R.string.update_downloading_pct, rel.version, pct)
-                                                : getString(R.string.update_downloading, rel.version))));
-                                ui(() -> status.setText(getString(R.string.update_installing)));
+                                                : getString(R.string.update_downloading, rel.version),
+                                        GlassUi.GREEN)));
+                                ui(() -> setStatus(getString(R.string.update_installing), GlassUi.GREEN));
                             } catch (Exception e) {
                                 ui(() -> say(getString(R.string.update_failed_install), false));
                             } finally {
@@ -2326,26 +2863,56 @@ public class MainActivity extends Activity {
         checkRow.setTag("about_check");
         page.addView(checkRow, row(8));
 
-        status = text("", 15, GlassUi.MUTED);
+        PermRowState permState = aboutPermissionsRowState(
+                missingPermissions().isEmpty(), getString(R.string.ai_configured), getString(R.string.ai_not_set));
+        LinearLayout permRow = GlassUi.settingRow(this, getString(R.string.perm_page_title), permState.label, v -> {
+            permissionsOrigin = PermissionsOrigin.ABOUT;
+            showPermissions();
+        });
+        if (permState.green) {
+            GlassUi.setRowStatus(permRow, permState.label, GlassUi.GREEN, permState.showChevron);
+        }
+        permRow.setTag(ABOUT_PERM_FOCUS_TAG);
+        page.addView(permRow, row(8));
+
+        LinearLayout guideRow = GlassUi.settingRow(this, getString(R.string.about_user_guide), null, v -> showOnboardingWelcome(true));
+        guideRow.setTag(ABOUT_GUIDE_FOCUS_TAG);
+        page.addView(guideRow, row(8));
+
+        status = createStatusText(page, "", 15, GlassUi.MUTED, 6);
         page.addView(GlassUi.settingRow(this, getString(R.string.btn_back), null, v -> showMain()), row(8));
 
         View target = focusTag != null ? page.findViewWithTag(focusTag) : null;
         (target != null ? target : openGh).requestFocus();
     }
 
-    private void openGitHubDialog() {
-        Intent browser = new Intent(Intent.ACTION_VIEW, Uri.parse(Updater.GITHUB_URL));
+    private Button buildAboutPillButton(String label, String tag, int viewId) {
+        Button btn = new Button(this);
+        btn.setId(viewId);
+        btn.setText(label);
+        btn.setAllCaps(false);
+        btn.setSingleLine(true);
+        btn.setTextSize(15);
+        btn.setTextColor(Color.WHITE);
+        btn.setBackground(GlassUi.glassPillButton(this));
+        btn.setPadding(dp(22), dp(10), dp(22), dp(10));
+        btn.setTag(tag);
+        return btn;
+    }
+
+    private void openExternalLinkDialog(String title, String url, View returnFocus) {
+        Intent browser = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER_HORIZONTAL);
         box.setPadding(dp(24), dp(20), dp(24), dp(12));
 
         ImageView qr = new ImageView(this);
-        qr.setImageBitmap(picture(QrCode.encode(Updater.GITHUB_URL, QrCode.ECC_M)));
+        qr.setImageBitmap(picture(QrCode.encode(url, QrCode.ECC_M)));
         box.addView(qr, new LinearLayout.LayoutParams(dp(190), dp(190)));
 
         TextView link = new TextView(this);
-        link.setText(Updater.GITHUB_URL);
+        link.setText(url);
         link.setTextSize(14);
         link.setTextColor(0xFF64D2FF);
         link.setGravity(Gravity.CENTER);
@@ -2354,39 +2921,92 @@ public class MainActivity extends Activity {
         box.addView(link, lp);
 
         AlertDialog.Builder b = new AlertDialog.Builder(this)
-                .setTitle(getString(R.string.about_github))
+                .setTitle(title)
                 .setView(box)
                 .setNegativeButton(R.string.btn_back, null);
         if (browser.resolveActivity(getPackageManager()) != null) {
-            b.setPositiveButton(R.string.about_open_github, (d, w) -> {
+            b.setPositiveButton(R.string.about_open_browser, (d, w) -> {
                 try { startActivity(browser); } catch (Exception ignored) {}
             });
         }
-        b.show();
+        AlertDialog dlg = b.create();
+        if (returnFocus != null) {
+            dlg.setOnDismissListener(d -> returnFocus.post(returnFocus::requestFocus));
+        }
+        dlg.show();
     }
 
     // =========================================================================
     // Helpers (In-Place Cycling, D-Pad Left/Right, Language Labels)
     // =========================================================================
 
-    private void bindCycle(LinearLayout rowView, String[] values, Getter getter, Setter setter, Formatter formatter) {
-        rowView.setOnClickListener(v -> {
-            if (!v.isEnabled()) return;
+    private void adjustTimingShift(LinearLayout timingRow, int step) {
+        int now = Math.max(-5000, Math.min(5000, prefs.getInt("shift", 0) + step));
+        prefs.edit().putInt("shift", now).apply();
+        GlassUi.setCycleValue(timingRow, timingValue());
+    }
+
+    void bindCycle(LinearLayout rowView, String[] values, Getter getter, Setter setter, Formatter formatter) {
+        Runnable stepFwd = () -> {
+            if (!rowView.isEnabled()) return;
             String next = stepIn(values, getter.get(), 1);
             setter.set(next);
             GlassUi.setCycleValue(rowView, formatter.format(next));
-        });
+        };
+        Runnable stepBack = () -> {
+            if (!rowView.isEnabled()) return;
+            String next = stepIn(values, getter.get(), -1);
+            setter.set(next);
+            GlassUi.setCycleValue(rowView, formatter.format(next));
+        };
+        rowView.setOnClickListener(v -> stepFwd.run());
         rowView.setOnKeyListener((v, code, e) -> {
             if (!v.isEnabled()) return false;
             int delta = code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0;
             if (delta == 0) return false;
             if (e.getAction() == KeyEvent.ACTION_DOWN) {
-                String next = stepIn(values, getter.get(), delta);
-                setter.set(next);
-                GlassUi.setCycleValue(rowView, formatter.format(next));
+                if (delta < 0) stepBack.run(); else stepFwd.run();
             }
             return true;
         });
+        GlassUi.bindCycleTouch(rowView, stepBack, stepFwd, stepFwd, false);
+    }
+
+    private interface IntGetter { int get(); }
+    private interface IntSetter { void set(int value); }
+
+    private void bindScaleRow(LinearLayout rowView, IntGetter getter, IntSetter setter) {
+        Runnable stepWrap = () -> {
+            if (!rowView.isEnabled()) return;
+            int cur = getter.get();
+            int next = cur >= CaptionView.SCALE_MAX ? CaptionView.SCALE_MIN : CaptionView.clampScale(cur + CaptionView.SCALE_STEP);
+            setter.set(next);
+            GlassUi.setCycleValue(rowView, next + "%");
+        };
+        Runnable stepBack = () -> {
+            if (!rowView.isEnabled()) return;
+            int next = CaptionView.clampScale(getter.get() - CaptionView.SCALE_STEP);
+            setter.set(next);
+            GlassUi.setCycleValue(rowView, next + "%");
+        };
+        Runnable stepFwd = () -> {
+            if (!rowView.isEnabled()) return;
+            int next = CaptionView.clampScale(getter.get() + CaptionView.SCALE_STEP);
+            setter.set(next);
+            GlassUi.setCycleValue(rowView, next + "%");
+        };
+        rowView.setOnClickListener(v -> stepWrap.run());
+        rowView.setOnKeyListener((v, code, e) -> {
+            if (!v.isEnabled()) return false;
+            int step = code == KeyEvent.KEYCODE_DPAD_LEFT ? -CaptionView.SCALE_STEP
+                    : code == KeyEvent.KEYCODE_DPAD_RIGHT ? CaptionView.SCALE_STEP : 0;
+            if (step == 0) return false;
+            if (e.getAction() == KeyEvent.ACTION_DOWN) {
+                if (step < 0) stepBack.run(); else stepFwd.run();
+            }
+            return true;
+        });
+        GlassUi.bindCycleTouch(rowView, stepBack, stepFwd, stepWrap, false);
     }
 
     private String subLangName(String code) {
@@ -2416,14 +3036,6 @@ public class MainActivity extends Activity {
         return getString(R.string.pos_bottom);
     }
 
-    private String sizeName(String code) {
-        switch (code) {
-            case "s": return getString(R.string.size_s);
-            case "l": return getString(R.string.size_l);
-            case "xl": return getString(R.string.size_xl);
-            default: return getString(R.string.size_m);
-        }
-    }
 
     private String srcModeName(String code) {
         if ("online_first".equals(code)) return getString(R.string.src_online_first);
@@ -2450,28 +3062,32 @@ public class MainActivity extends Activity {
         return arr[(i + delta + arr.length) % arr.length];
     }
 
-    private void closeKeyPage() {
+    void closeKeyPage() {
         keepKeyPageInBackground = false;
         if (keyPage != null) keyPage.close();
         keyPage = null;
     }
 
-    private static Bitmap picture(QrCode q) {
+    static Bitmap picture(QrCode q) {
         int n = q.size + 8;
-        Bitmap b = Bitmap.createBitmap(n * 8, n * 8, Bitmap.Config.RGB_565);
-        for (int y = 0; y < n * 8; y++)
-            for (int x = 0; x < n * 8; x++)
-                b.setPixel(x, y, q.get(x / 8 - 4, y / 8 - 4) ? Color.BLACK : Color.WHITE);
+        int w = n * 8;
+        int[] px = new int[w * w];
+        for (int y = 0; y < w; y++) {
+            int qy = y / 8 - 4;
+            int rowOff = y * w;
+            for (int x = 0; x < w; x++) {
+                px[rowOff + x] = q.get(x / 8 - 4, qy) ? Color.BLACK : Color.WHITE;
+            }
+        }
+        Bitmap b = Bitmap.createBitmap(w, w, Bitmap.Config.RGB_565);
+        b.setPixels(px, 0, w, 0, 0, w, w);
         return b;
     }
 
-    private <T> void run(String doing, Work<T> work, Done<T> done) {
+    <T> void run(String doing, Work<T> work, Done<T> done) {
         if (busy || worker.isShutdown()) return;
         busy = true;
-        if (status != null) {
-            status.setTextColor(Color.WHITE);
-            status.setText(doing);
-        }
+        setStatus(doing, Color.WHITE);
         TextView mine = status;
         worker.execute(() -> {
             try {
@@ -2487,39 +3103,225 @@ public class MainActivity extends Activity {
         });
     }
 
-    private static String explain(Exception e) {
-        if (e instanceof Emby.Failure) return "HTTP " + ((Emby.Failure) e).code + " " + e.getMessage();
-        if (e.getClass() == IOException.class && e.getMessage() != null) return e.getMessage();
-        if (e instanceof UnknownHostException) return "Host not found.";
-        if (e instanceof SocketTimeoutException) return "Connection timed out.";
-        if (e instanceof SSLException) return "TLS/SSL handshake failed.";
-        return "Connection failed: " + e.getClass().getSimpleName();
+    String explain(Exception e) {
+        if (e instanceof Emby.Failure) {
+            Emby.Failure f = (Emby.Failure) e;
+            String target = f.target == null || f.target.isEmpty() ? "" : f.target;
+            if (f.reason == Emby.Failure.Reason.BAD_CREDENTIALS || f.code == 401) {
+                return f.reason == Emby.Failure.Reason.MISSING_CREDENTIALS
+                        ? getString(R.string.err_missing_credentials)
+                        : getString(R.string.err_bad_credentials);
+            }
+            if (f.reason == Emby.Failure.Reason.EMPTY_HOST) return getString(R.string.err_empty_host);
+            if (f.reason == Emby.Failure.Reason.SERVER_NOT_FOUND) {
+                return target.isEmpty() ? getString(R.string.err_server_not_found_generic) : getString(R.string.err_server_not_found, target);
+            }
+            if (f.reason == Emby.Failure.Reason.NOT_SERVER) {
+                return target.isEmpty() ? getString(R.string.err_server_not_found_generic) : getString(R.string.err_not_server, target);
+            }
+            if (f.reason == Emby.Failure.Reason.REDIRECT_FAILED) return getString(R.string.err_redirect_failed);
+            if (f.reason == Emby.Failure.Reason.FILE_TOO_LARGE) return getString(R.string.err_file_too_large);
+            if (f.reason == Emby.Failure.Reason.HTTP_ERROR && f.code > 0) return getString(R.string.err_http_code, f.code);
+            if (f.code > 0) return getString(R.string.err_http_code, f.code);
+            return f.getMessage() != null && !f.getMessage().isEmpty() ? f.getMessage() : getString(R.string.err_conn_failed_generic);
+        }
+        if (e instanceof UnknownHostException) return getString(R.string.err_host_not_found);
+        if (e instanceof SocketTimeoutException) return getString(R.string.err_timeout);
+        if (e instanceof SSLException) return getString(R.string.err_ssl);
+        if (e.getClass() == IOException.class && e.getMessage() != null && !e.getMessage().isEmpty()) return e.getMessage();
+        return getString(R.string.err_conn_failed, e.getClass().getSimpleName());
     }
 
-    private void ui(Runnable r) { runOnUiThread(() -> { if (!isDestroyed()) r.run(); }); }
+    void ui(Runnable r) { runOnUiThread(() -> { if (!isDestroyed()) r.run(); }); }
 
-    private void say(String s, boolean good) {
-        if (status == null) return;
-        status.setText(s);
-        status.setTextColor(good ? GlassUi.GREEN : GlassUi.RED_TEXT);
-        scroll.smoothScrollTo(0, 0);
+    /**
+     * Computes the target scrollY when entering or reloading a page.
+     * Switching to a different page always starts at 0; reloading the same page preserves prior scrollY.
+     */
+    static int initialPageScrollY(String previousPageKey, String nextPageKey, int currentScrollY) {
+        return initialPageScrollY(previousPageKey, nextPageKey, currentScrollY, 0);
     }
 
-    private void start(String title, Runnable goBack) {
+    static int initialPageScrollY(String previousPageKey, String nextPageKey, int currentScrollY, int savedTargetScrollY) {
+        if (previousPageKey != null && previousPageKey.equals(nextPageKey)) {
+            return Math.max(0, currentScrollY);
+        }
+        return Math.max(0, savedTargetScrollY);
+    }
+
+    /**
+     * Computes the ScrollView Y delta needed when focus moves to a child.
+     * In D-pad / non-touch mode, if the focused item is already completely visible when scrollY = 0
+     * (childBottom <= viewportHeight), returns -currentScrollY so the page scrolls back to the top
+     * and keeps the page title fully visible. Touch scrolling is left unaffected.
+     */
+    static int computeFocusScrollDelta(
+            int currentScrollY,
+            int viewportHeight,
+            int childTop,
+            int childBottom,
+            boolean touchMode) {
+        if (viewportHeight <= 0) return 0;
+        if (!touchMode && childBottom <= viewportHeight) {
+            return -currentScrollY;
+        }
+        int screenTop = currentScrollY;
+        int screenBottom = currentScrollY + viewportHeight;
+        if (childBottom > screenBottom && childTop > screenTop) {
+            return (childBottom - childTop > viewportHeight)
+                    ? (childTop - screenTop)
+                    : (childBottom - screenBottom);
+        }
+        if (childTop < screenTop && childBottom < screenBottom) {
+            return (childBottom - childTop > viewportHeight)
+                    ? (childBottom - screenBottom)
+                    : (childTop - screenTop);
+        }
+        return 0;
+    }
+
+    enum SidecarReturnAction {
+        ENABLE,
+        SHOW_ADB_FALLBACK,
+        SHOW_FIND_APP_RETRY
+    }
+
+    static SidecarReturnAction resolveSidecarReturnAction(
+            boolean granted,
+            boolean isFireTvOrAmazon,
+            boolean settingsOpenFailed) {
+        if (granted) return SidecarReturnAction.ENABLE;
+        if (isFireTvOrAmazon || settingsOpenFailed) return SidecarReturnAction.SHOW_ADB_FALLBACK;
+        return SidecarReturnAction.SHOW_FIND_APP_RETRY;
+    }
+
+    static boolean shouldUseDirectAdbForSidecar(boolean isFireTvFeature, String appAllFilesPkg, String allFilesPkg) {
+        if (isFireTvFeature) return true;
+        if (appAllFilesPkg != null && appAllFilesPkg.toLowerCase(java.util.Locale.ROOT).startsWith("com.amazon.")) return true;
+        return allFilesPkg != null && allFilesPkg.toLowerCase(java.util.Locale.ROOT).startsWith("com.amazon.");
+    }
+
+    static String formatSupportedAppsText(String[] apps) {
+        if (apps == null || apps.length == 0) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < apps.length; i++) {
+            if (apps[i] == null || apps[i].isEmpty()) continue;
+            if (sb.length() > 0) sb.append("\u00A0· ");
+            sb.append(apps[i].replace(' ', '\u00A0').replace('-', '\u2011'));
+        }
+        return sb.toString();
+    }
+
+    static final class PageScrollView extends ScrollView {
+        PageScrollView(Context c) { super(c); }
+
+        @Override protected int computeScrollDeltaToGetChildRectOnScreen(android.graphics.Rect rect) {
+            if (getChildCount() == 0) return 0;
+            int viewportHeight = getHeight() - getPaddingTop() - getPaddingBottom();
+            int delta = computeFocusScrollDelta(getScrollY(), viewportHeight, rect.top, rect.bottom, isInTouchMode());
+            int contentHeight = getChildAt(0).getHeight();
+            int maxScroll = Math.max(0, contentHeight - viewportHeight);
+            int target = Math.max(0, Math.min(maxScroll, getScrollY() + delta));
+            return target - getScrollY();
+        }
+    }
+
+    TextView createStatusText(LinearLayout parent, String initialText, int sp, int color, int topMarginDp) {
+        TextView t = new TextView(this);
+        t.setTextSize(sp);
+        t.setTextColor(color);
+        boolean empty = initialText == null || initialText.isEmpty();
+        t.setText(empty ? "" : initialText);
+        t.setVisibility(empty ? View.GONE : View.VISIBLE);
+        parent.addView(t, row(topMarginDp));
+        return t;
+    }
+
+    void setStatus(TextView tv, String text, int color) {
+        if (tv == null) return;
+        boolean empty = text == null || text.isEmpty();
+        tv.setText(empty ? "" : text);
+        tv.setTextColor(color);
+        tv.setVisibility(empty ? View.GONE : View.VISIBLE);
+    }
+
+    void setStatus(String text, int color) {
+        setStatus(status, text, color);
+    }
+
+    void say(String s, boolean good) {
+        setStatus(status, s, good ? GlassUi.GREEN : GlassUi.RED_TEXT);
+    }
+
+    void start(String title, Runnable goBack) {
+        start(title, title, goBack);
+    }
+
+    void start(String pageKey, String title, Runnable goBack) {
+        String nextPageKey = pageKey == null ? "" : pageKey;
+        int savedY = pendingRestoreScrollY >= 0 ? pendingRestoreScrollY : 0;
+        pendingRestoreScrollY = -1;
+        int targetScrollY = initialPageScrollY(currentPageKey, nextPageKey, scroll == null ? 0 : scroll.getScrollY(), savedY);
+        currentPageKey = nextPageKey;
+        lastSingleColPhone = useSingleColumnPhone();
+        pageRebuilder = null;
         busy = false;
         pinPolling = false;
+        pinPollGen++;
+        stopPermissionsPoller();
         onPermissionsPage = false;
+        permissionsPairCardOpen = false;
+        permPairCardLocation = PairCardLocation.NONE;
+        permPairCardView = null;
+        permAllDoneLockTop = false;
+        permStatusBanner = null;
+        permOverlayRow = permNotifRow = permUsageRow = permBatteryRow = permDirectRow = permPairRow = permBackRow = null;
+        onOtherPlayersPane = false;
+        otherPlayersRightPane = null;
+        otherPlayersCardRef = null;
+        otherPlayersCountView = null;
+        platBackBtnId = View.NO_ID;
+        status = null;
         closeKeyPage();
         clearPreview();
         back = goBack;
         page.removeAllViews();
+        if (scroll != null) {
+            scroll.scrollTo(0, targetScrollY);
+            final int restoreY = targetScrollY;
+            final String keySnap = nextPageKey;
+            scroll.post(() -> {
+                if (!keySnap.equals(currentPageKey) || scroll == null || scroll.getChildCount() == 0) return;
+                if (permAllDoneLockTop) {
+                    scroll.scrollTo(0, 0);
+                    return;
+                }
+                int vh = scroll.getHeight() - scroll.getPaddingTop() - scroll.getPaddingBottom();
+                int maxScroll = Math.max(0, scroll.getChildAt(0).getHeight() - vh);
+                if (restoreY > 0) {
+                    scroll.scrollTo(0, Math.min(restoreY, maxScroll));
+                } else {
+                    View focused = getCurrentFocus();
+                    if (focused != null && !scroll.isInTouchMode()) {
+                        android.graphics.Rect r = new android.graphics.Rect();
+                        focused.getDrawingRect(r);
+                        try {
+                            scroll.offsetDescendantRectToMyCoords(focused, r);
+                            int delta = computeFocusScrollDelta(scroll.getScrollY(), vh, r.top, r.bottom, false);
+                            int target = Math.max(0, Math.min(maxScroll, scroll.getScrollY() + delta));
+                            if (target != scroll.getScrollY()) scroll.scrollTo(0, target);
+                        } catch (IllegalArgumentException ignored) {}
+                    }
+                }
+            });
+        }
         if (title != null && !title.isEmpty()) {
             TextView t = text(title, 28, Color.WHITE);
             t.setTypeface(Typeface.DEFAULT_BOLD);
         }
     }
 
-    private TextView text(String s, int sp, int color) {
+    TextView text(String s, int sp, int color) {
         TextView t = new TextView(this);
         t.setText(s);
         t.setTextSize(sp);
@@ -2528,16 +3330,7 @@ public class MainActivity extends Activity {
         return t;
     }
 
-    private TextView inlineText(LinearLayout parent, String s, int sp, int color) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextSize(sp);
-        t.setTextColor(color);
-        parent.addView(t, row(6));
-        return t;
-    }
-
-    private EditText inlineField(LinearLayout parent, String hint, int type) {
+    EditText inlineField(LinearLayout parent, String hint, int type) {
         EditText e = new EditText(this);
         e.setHint(hint);
         e.setSingleLine(true);
@@ -2552,11 +3345,11 @@ public class MainActivity extends Activity {
         return e;
     }
 
-    private EditText field(String hint, int type) {
+    EditText field(String hint, int type) {
         return inlineField(page, hint, type);
     }
 
-    private Button primaryBtn(String label, View.OnClickListener click) {
+    Button primaryBtn(String label, View.OnClickListener click) {
         Button b = new Button(this);
         b.setText(label);
         b.setAllCaps(false);
@@ -2568,12 +3361,12 @@ public class MainActivity extends Activity {
         return b;
     }
 
-    private LinearLayout.LayoutParams row(int topDp) {
+    LinearLayout.LayoutParams row(int topDp) {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         p.topMargin = dp(topDp);
         return p;
     }
 
-    private int dp(int v) { return GlassUi.dp(this, v); }
+    int dp(int v) { return GlassUi.dp(this, v); }
 }

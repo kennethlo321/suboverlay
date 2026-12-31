@@ -65,6 +65,7 @@ public final class AdbMdns {
         } catch (RuntimeException e) {
             return NONE;
         } finally {
+            finder.stopped = true;
             try { nsd.stopServiceDiscovery(finder); } catch (RuntimeException ignored) {}
         }
     }
@@ -88,6 +89,7 @@ public final class AdbMdns {
         private final Set<String> localIps = localAddresses();
         private final Queue<NsdServiceInfo> waiting = new ArrayDeque<>();
         private boolean resolving;
+        volatile boolean stopped;
 
         Finder(NsdManager nsd) {
             this.nsd = nsd;
@@ -101,11 +103,13 @@ public final class AdbMdns {
 
         @Override
         public synchronized void onServiceFound(NsdServiceInfo info) {
+            if (stopped) return;
             waiting.add(info);
             if (!resolving) next();
         }
 
         private synchronized void next() {
+            if (stopped) { waiting.clear(); resolving = false; return; }
             NsdServiceInfo info = waiting.poll();
             resolving = info != null;
             if (!resolving) return;

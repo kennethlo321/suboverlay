@@ -1,18 +1,32 @@
-SubOverlay finds subtitles online or translates them with AI while you watch, all in 487 KB.
+SubOverlay 1.1 now works on phones and tablets, supports players that need no sign-in, and can read the subtitles inside your own video files.
 
-### What it does
+### Added
 
-- **Finds subtitles online.** It searches OpenSubtitles and Xunlei, and can line up the timing by itself.
-- **Translates with AI while you watch.** It starts from the line on screen and keeps translating ahead. Choose from 14 AI providers with your own API KEY.
-- **Two languages at once,** in 20 subtitle languages. Change the position, size and timing with the remote.
-- **Works with** Emby, Jellyfin, Kodi, Plex and Stremio.
-- **Uses the subtitles your video already has first,** so nothing is searched or paid for when it isn't needed.
-- **Free and open source,** with no ads and no tracking.
+- **Phones and tablets:** SubOverlay now also runs on Android phones and tablets, with subtitles in picture-in-picture.
+- **Players that need no sign-in:** VLC, mpv, Next Player, Nuvio and 12 more, or any other installed app you choose.
+- **Silo** joins Emby, Jellyfin, Kodi, Plex and Stremio.
+- **Subtitles from your own files:** reads text subtitles inside MKV, WebM, MP4, M4V and MOV files, and SRT, ASS, SSA and VTT files next to the video.
+- **Pick or search yourself:** choose another subtitle for the video that is playing.
+- **12 colors and sizes from 50% to 200%** for each subtitle.
+- **More subtitle sites:** Subvault and Podnapisi, plus SubDL and SubSource with your own free key.
+- **Six more AI choices (20 in total):** Cerebras, DeepL, MiniMax, NVIDIA NIM, SiliconFlow, and Ollama or any OpenAI-compatible server.
+- **Optional switch to another AI** when the first one stops responding. It is off by default.
+- **On-screen messages** that say what is happening while subtitles load, are searched for or are translated.
+- **Subtitle cache settings:** how much space to use and how long to keep subtitles.
+
+### Changed
+
+- The app is now about 886 KB, up from 487 KB.
+
+### Fixed
+
+- On TVs with little memory, SubOverlay could be closed by the system after a video ended, so the next one started without subtitles.
+- The main subtitle no longer covers picture subtitles in the same language that your player already shows.
 
 ### Install
 
-1. Download **SubOverlay.apk** below and install it on your TV.
+1. Download **SubOverlay.apk** below and install it. On a TV, you can also enter the code **8502416** in the Downloader app. Already have SubOverlay? Update in **About › Updates**.
 2. Open it and follow the guide to set up the permissions. No computer needed.
-3. Sign in to Emby, Jellyfin, Kodi, Plex or Stremio, and start watching.
+3. Sign in to your media server, or turn on your player under **Platforms › Other Players**, and start watching.
 
-For Android TV and Google TV (Android 9 or newer) and Fire TV (Fire OS 7 or newer).
+For Android 9 or newer (TV, Google TV, phone and tablet) and Fire TV (Fire OS 7 or newer).

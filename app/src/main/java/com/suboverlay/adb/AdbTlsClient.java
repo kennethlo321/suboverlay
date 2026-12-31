@@ -28,7 +28,6 @@ import javax.net.ssl.X509TrustManager;
  * 以及旧版明文 AUTH 认证（root adbd / 模拟器）。
  */
 public class AdbTlsClient {
-    private static final String TAG = "AdbClient";
     private static final int AUTH_TOKEN = 1;
     private static final int AUTH_SIGNATURE = 2;
     private static final int AUTH_RSAPUBLICKEY = 3;
@@ -96,30 +95,33 @@ public class AdbTlsClient {
             // 4) TLS 握手成功后设备主动发 CNXN（授权在证书验证阶段完成），读取即完成；
             //    不能再回发 CNXN，否则设备会再次回 STLS 导致死锁。
             if (tls) {
-                while (true) {
+                for (int i = 0; i < 16; i++) {
                     Packet p = readPacket();
                     if ("CNXN".equals(p.command)) return true;
                     if ("AUTH".equals(p.command)) return authLoop(key, p);
                 }
+                throw new IllegalStateException("adb tls handshake: too many packets");
             }
 
             // 明文模式：发 CNXN 走 AUTH/CNXN 循环；
             // 若设备回 STLS（无线调试 TLS 连接端口）则就地升级 TLS（带客户端证书），授权在证书验证阶段完成
             writePacket("CNXN", 0x01000001, 0x00100000, cnxnPayload);
-            while (true) {
+            for (int i = 0; i < 16; i++) {
                 Packet p = readPacket();
                 if ("CNXN".equals(p.command)) return true;
                 if ("AUTH".equals(p.command)) return authLoop(key, p);
                 if ("STLS".equals(p.command)) {
                     writePacket("STLS", p.arg0, 0, null);
                     upgradeTls(host, port);
-                    while (true) {
+                    for (int j = 0; j < 16; j++) {
                         Packet p2 = readPacket();
                         if ("CNXN".equals(p2.command)) return true;
                         if ("AUTH".equals(p2.command)) return authLoop(key, p2);
                     }
+                    throw new IllegalStateException("adb stls handshake: too many packets");
                 }
             }
+            throw new IllegalStateException("adb handshake: too many packets");
         } catch (Exception e) {
             close();
             throw e;
@@ -253,7 +255,7 @@ public class AdbTlsClient {
         byte[] data;
     }
 
-    private static final int MAX_PACKET_LEN = 16 * 1024 * 1024;
+    private static final int MAX_PACKET_LEN = 1024 * 1024;
 
     private Packet readPacket() throws Exception {
         byte[] hdr = readFully(24);

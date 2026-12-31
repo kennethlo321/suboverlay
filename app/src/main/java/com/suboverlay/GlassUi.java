@@ -17,6 +17,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -30,6 +31,8 @@ final class GlassUi {
     static final int CARD_FOCUS = 0xFF243530;
     static final int FOCUS_BORDER = 0xFF7FE0B8;
     static final int GREEN = 0xFF34C759;
+    static final int WELCOME_BODY_TEXT = 0xFFE8EDF5;
+    static final int WELCOME_SCROLL_HINT = 0xFF9AD8FF;
     static final int GREEN_CARD = 0xFF14281E;
     static final int RED = 0xFFFF3B30;
     static final int RED_FOCUS = 0xFFFF6961;
@@ -130,6 +133,9 @@ final class GlassUi {
         private final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint fg = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint extra = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint bmpPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        private android.graphics.Bitmap cache;
+        private int cacheW, cacheH;
 
         BadgeDrawable(String kind, int color, String letter) {
             this.kind = kind;
@@ -143,6 +149,18 @@ final class GlassUi {
 
         @Override public void draw(Canvas canvas) {
             Rect b = getBounds();
+            int bw = b.width(), bh = b.height();
+            if (bw <= 0 || bh <= 0) return;
+            if (cache == null || cacheW != bw || cacheH != bh) {
+                cache = android.graphics.Bitmap.createBitmap(bw, bh, android.graphics.Bitmap.Config.ARGB_8888);
+                cacheW = bw;
+                cacheH = bh;
+                drawVector(new Canvas(cache), new Rect(0, 0, bw, bh));
+            }
+            canvas.drawBitmap(cache, b.left, b.top, bmpPaint);
+        }
+
+        private void drawVector(Canvas canvas, Rect b) {
             float l = b.left, t = b.top, w = b.width(), h = b.height();
             float radius = w * 0.24f;
             float cx = b.centerX(), cy = b.centerY();
@@ -347,6 +365,25 @@ final class GlassUi {
                 extra.setStyle(Paint.Style.FILL);
                 extra.setColor(0xFF3B82F6);
                 canvas.drawCircle(cx + w * 0.26f, cy - h * 0.24f, w * 0.065f, extra);
+                return;
+            }
+
+            if ("minimax".equals(kind)) {
+                // MiniMax vibrant rose-magenta squircle + crisp geometric white sound-wave M bars
+                bg.setColor(0xFFE91E63);
+                canvas.drawRoundRect(box, radius, radius, bg);
+                extra.setStyle(Paint.Style.FILL);
+                extra.setColor(0xFFFFFFFF);
+                float barW = w * 0.085f;
+                float barR = barW * 0.5f;
+                float[] offsets = {-0.26f, -0.13f, 0f, 0.13f, 0.26f};
+                float[] heights = {0.30f, 0.46f, 0.34f, 0.46f, 0.30f};
+                for (int i = 0; i < offsets.length; i++) {
+                    float bx = cx + w * offsets[i] - barW * 0.5f;
+                    float bh = h * heights[i];
+                    float by = cy - bh * 0.5f;
+                    canvas.drawRoundRect(new RectF(bx, by, bx + barW, by + bh), barR, barR, extra);
+                }
                 return;
             }
 
@@ -611,6 +648,39 @@ final class GlassUi {
                 return;
             }
 
+            if ("silo".equals(kind)) {
+                // Original geometric Silo badge: ocean-to-indigo gradient + clean stacked rounded bars
+                bg.setShader(new LinearGradient(l, t, l + w, t + h,
+                        new int[] {0xFF3B82F6, 0xFF1D4ED8}, null, Shader.TileMode.CLAMP));
+                canvas.drawRoundRect(box, radius, radius, bg);
+                float barW = w * 0.44f;
+                float barH = h * 0.11f;
+                float barR = barH * 0.5f;
+                canvas.drawRoundRect(new RectF(cx - barW / 2f, cy - h * 0.24f, cx + barW / 2f, cy - h * 0.24f + barH), barR, barR, fg);
+                canvas.drawRoundRect(new RectF(cx - barW * 0.36f, cy - barH / 2f, cx + barW * 0.36f, cy + barH / 2f), barR, barR, fg);
+                canvas.drawRoundRect(new RectF(cx - barW / 2f, cy + h * 0.24f - barH, cx + barW / 2f, cy + h * 0.24f), barR, barR, fg);
+                return;
+            }
+
+            if ("other".equals(kind)) {
+                // Cyan-to-teal gradient squircle + crisp white circle & play triangle (Other Players)
+                bg.setShader(new LinearGradient(l, t, l + w, t + h,
+                        new int[] {0xFF00C2E0, 0xFF0088A8}, null, Shader.TileMode.CLAMP));
+                canvas.drawRoundRect(box, radius, radius, bg);
+                extra.setStyle(Paint.Style.STROKE);
+                extra.setShader(null);
+                extra.setColor(0xB8FFFFFF);
+                extra.setStrokeWidth(Math.max(1.5f, w * 0.065f));
+                canvas.drawCircle(cx, cy, w * 0.29f, extra);
+                Path play = new Path();
+                play.moveTo(cx - w * 0.08f, cy - h * 0.14f);
+                play.lineTo(cx + w * 0.15f, cy);
+                play.lineTo(cx - w * 0.08f, cy + h * 0.14f);
+                play.close();
+                canvas.drawPath(play, fg);
+                return;
+            }
+
             // Default crisp monogram badge (CC, etc.)
             canvas.drawRoundRect(box, radius, radius, bg);
             fg.setTextSize(letter.length() > 1 ? h * 0.42f : h * 0.50f);
@@ -618,16 +688,104 @@ final class GlassUi {
             canvas.drawText(letter, cx, cy - (fm.ascent + fm.descent) / 2f, fg);
         }
 
-        @Override public void setAlpha(int alpha) { bg.setAlpha(alpha); fg.setAlpha(alpha); extra.setAlpha(alpha); }
-        @Override public void setColorFilter(ColorFilter cf) { bg.setColorFilter(cf); fg.setColorFilter(cf); extra.setColorFilter(cf); }
+        @Override public void setAlpha(int alpha) { bmpPaint.setAlpha(alpha); }
+        @Override public void setColorFilter(ColorFilter cf) { bmpPaint.setColorFilter(cf); }
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
+    /** True on narrow portrait phone screens (< 600dp) where 2-column or long rows need stacking. */
+    static boolean isNarrowScreen(int screenWidthDp) {
+        return screenWidthDp > 0 && screenWidthDp < 600;
+    }
+
+    /**
+     * Pure layout decision for settingRow / cycleRow on narrow screens:
+     * returns true when title and value should stack vertically (title on top, value below)
+     * so the title always keeps sufficient readable width and is never squeezed to zero.
+     */
+    static boolean shouldStackRow(int availableWidth, int titleWidth, int valueWidth,
+                                  int minTitleWidth, int gap) {
+        if (availableWidth <= 0 || valueWidth <= 0) return false;
+        int g = Math.max(0, gap);
+        int remainingForTitle = availableWidth - valueWidth - g;
+        if (remainingForTitle < Math.max(0, minTitleWidth)) return true;
+        return titleWidth + g + valueWidth > availableWidth;
+    }
+
+    /**
+     * Adaptive LinearLayout for settingRow / cycleRow: keeps the exact 1-line horizontal layout
+     * on TV and landscape screens, and automatically stacks into 2 lines (title above, value below)
+     * on narrow portrait screens whenever the title would otherwise be squeezed.
+     */
+    private static final class SettingRowLayout extends LinearLayout {
+        private final boolean allowStack;
+        private final int minTitleW;
+        private final int gapPx;
+        private final int stackGapPx;
+        private boolean stacked;
+
+        SettingRowLayout(Context c) {
+            super(c);
+            int sw = c.getResources().getConfiguration().screenWidthDp;
+            this.allowStack = isNarrowScreen(sw);
+            this.minTitleW = dp(c, 72);
+            this.gapPx = dp(c, 12);
+            this.stackGapPx = dp(c, 6);
+            setOrientation(HORIZONTAL);
+            setGravity(Gravity.CENTER_VERTICAL);
+        }
+
+        private void applyMode(boolean stack) {
+            stacked = stack;
+            super.setOrientation(stack ? VERTICAL : HORIZONTAL);
+            super.setGravity(stack ? Gravity.START : Gravity.CENTER_VERTICAL);
+            if (getChildCount() < 2) return;
+            View left = getChildAt(0);
+            View right = getChildAt(1);
+            LayoutParams llp = (LayoutParams) left.getLayoutParams();
+            LayoutParams rlp = (LayoutParams) right.getLayoutParams();
+            if (stack) {
+                llp.width = LayoutParams.MATCH_PARENT;
+                llp.weight = 0f;
+                llp.rightMargin = 0;
+                rlp.width = LayoutParams.MATCH_PARENT;
+                rlp.topMargin = stackGapPx;
+            } else {
+                llp.width = 0;
+                llp.weight = 1f;
+                llp.rightMargin = gapPx;
+                rlp.width = LayoutParams.WRAP_CONTENT;
+                rlp.topMargin = 0;
+            }
+            left.setLayoutParams(llp);
+            right.setLayoutParams(rlp);
+        }
+
+        @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            if (allowStack && getChildCount() >= 2
+                    && MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED) {
+                View left = getChildAt(0);
+                View right = getChildAt(1);
+                if (right.getVisibility() != GONE) {
+                    int unspec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+                    left.measure(unspec, unspec);
+                    right.measure(unspec, unspec);
+                    int availW = Math.max(0, MeasureSpec.getSize(widthMeasureSpec)
+                            - getPaddingLeft() - getPaddingRight());
+                    boolean wantStack = shouldStackRow(
+                            availW, left.getMeasuredWidth(), right.getMeasuredWidth(), minTitleW, gapPx);
+                    if (wantStack != stacked) {
+                        applyMode(wantStack);
+                    }
+                }
+            }
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        }
     }
 
     /** Creates a sleek 1-line setting row with title on left and current value + chevron on right. */
     static LinearLayout settingRow(Context c, String title, String value, View.OnClickListener click) {
-        LinearLayout row = new LinearLayout(c);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
+        SettingRowLayout row = new SettingRowLayout(c);
         row.setFocusable(true);
         row.setClickable(true);
         row.setBackground(defaultCard(c));
@@ -639,6 +797,7 @@ final class GlassUi {
         left.setTextSize(17);
         left.setTextColor(Color.WHITE);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        if (value != null && !value.isEmpty()) lp.rightMargin = dp(c, 12);
         row.addView(left, lp);
 
         if (value != null && !value.isEmpty()) {
@@ -646,7 +805,8 @@ final class GlassUi {
             right.setText(value + "  ›");
             right.setTextSize(15);
             right.setTextColor(MUTED);
-            row.addView(right);
+            row.addView(right, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         }
         return row;
     }
@@ -664,6 +824,7 @@ final class GlassUi {
         View child = row.getChildAt(1);
         if (child instanceof TextView) {
             ((TextView) child).setText(value == null || value.isEmpty() ? "" : value + "  ›");
+            row.requestLayout();
         }
     }
 
@@ -675,16 +836,380 @@ final class GlassUi {
             TextView tv = (TextView) child;
             tv.setText(value == null || value.isEmpty() ? "" : "◀   " + value + "   ▶");
             tv.setTextColor(0xFFD5E8E0);
+            row.requestLayout();
+        }
+    }
+
+    /** Pure hit-zone helper for cycleRow touch: -1 = left arrow, +1 = right arrow, 0 = center value. */
+    static int cycleTouchZone(float x, int width) {
+        if (width <= 0) return 0;
+        if (x < width * 0.30f) return -1;
+        if (x > width * 0.70f) return 1;
+        return 0;
+    }
+
+    /**
+     * Enables direct touch tapping on the "◀   value   ▶" area of a cycleRow without changing
+     * TV D-pad remote behavior (touch listeners only fire for pointer/touch events).
+     * When repeatOnHold is true, holding the left or right arrow repeats continuously.
+     */
+    static void bindCycleTouch(LinearLayout row, Runnable onLeft, Runnable onRight, Runnable onCenter,
+                               boolean repeatOnHold) {
+        if (row == null || row.getChildCount() < 2) return;
+        View valueView = row.getChildAt(1);
+        if (!(valueView instanceof TextView)) return;
+        final boolean[] repeated = {false};
+        final int[] activeZone = {0};
+        final Runnable[] repeatTask = new Runnable[1];
+        repeatTask[0] = () -> {
+            if (!row.isEnabled()) return;
+            if (activeZone[0] == -1 && onLeft != null) {
+                repeated[0] = true;
+                onLeft.run();
+                valueView.postDelayed(repeatTask[0], 100);
+            } else if (activeZone[0] == 1 && onRight != null) {
+                repeated[0] = true;
+                onRight.run();
+                valueView.postDelayed(repeatTask[0], 100);
+            }
+        };
+        valueView.setOnTouchListener((v, event) -> {
+            if (!row.isEnabled()) return false;
+            int action = event.getActionMasked();
+            if (action == android.view.MotionEvent.ACTION_DOWN) {
+                int zone = cycleTouchZone(event.getX(), v.getWidth());
+                activeZone[0] = zone;
+                repeated[0] = false;
+                if (repeatOnHold && zone != 0) {
+                    v.removeCallbacks(repeatTask[0]);
+                    v.postDelayed(repeatTask[0], 350);
+                }
+                return true;
+            }
+            if (action == android.view.MotionEvent.ACTION_UP) {
+                v.removeCallbacks(repeatTask[0]);
+                if (!repeated[0]) {
+                    int zone = cycleTouchZone(event.getX(), v.getWidth());
+                    if (zone == -1 && onLeft != null) onLeft.run();
+                    else if (zone == 1 && onRight != null) onRight.run();
+                    else if (onCenter != null) onCenter.run();
+                }
+                activeZone[0] = 0;
+                return true;
+            }
+            if (action == android.view.MotionEvent.ACTION_CANCEL) {
+                v.removeCallbacks(repeatTask[0]);
+                activeZone[0] = 0;
+                repeated[0] = false;
+                return true;
+            }
+            return false;
+        });
+    }
+
+    /** Updates a settingRow's right-hand status text, color, and optional chevron ("›"). */
+    static void setRowStatus(LinearLayout row, String value, int valueColor, boolean showChevron) {
+        if (row == null || row.getChildCount() < 2) return;
+        View child = row.getChildAt(1);
+        if (child instanceof TextView) {
+            TextView tv = (TextView) child;
+            if (value == null || value.isEmpty()) {
+                tv.setText("");
+                tv.setTextColor(MUTED);
+            } else if (showChevron) {
+                android.text.SpannableString ss = new android.text.SpannableString(value + "  ›");
+                ss.setSpan(new android.text.style.ForegroundColorSpan(valueColor),
+                        0, value.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                tv.setTextColor(MUTED);
+                tv.setText(ss);
+            } else {
+                tv.setText(value);
+                tv.setTextColor(valueColor);
+            }
+            row.requestLayout();
         }
     }
 
     /** Visually greys out and locks a settingRow against D-pad focus when disabled. */
     static void setRowEnabled(LinearLayout row, boolean enabled) {
+        setRowEnabled(row, enabled, false);
+    }
+
+    /**
+     * Visually greys out and locks a settingRow against D-pad focus when disabled.
+     * When keepValueBright is true, the card background and left title dim while the
+     * right-hand status label stays clearly readable.
+     */
+    static void setRowEnabled(LinearLayout row, boolean enabled, boolean keepValueBright) {
         if (row == null) return;
         row.setEnabled(enabled);
         row.setFocusable(enabled);
         row.setClickable(enabled);
-        row.setAlpha(enabled ? 1f : 0.38f);
+        if (enabled) {
+            row.setAlpha(1f);
+            Drawable bg = row.getBackground();
+            if (bg != null) bg.mutate().setAlpha(255);
+            for (int i = 0; i < row.getChildCount(); i++) row.getChildAt(i).setAlpha(1f);
+        } else if (keepValueBright && row.getChildCount() >= 2) {
+            row.setAlpha(1f);
+            Drawable bg = row.getBackground();
+            if (bg != null) bg.mutate().setAlpha(Math.round(255 * 0.42f));
+            row.getChildAt(0).setAlpha(0.42f);
+            row.getChildAt(1).setAlpha(1f);
+        } else {
+            row.setAlpha(0.38f);
+        }
+    }
+
+    interface ColorPick {
+        void onPick(int index);
+    }
+
+    /** Circular color swatch dot; draws a crisp white outer ring when selected. */
+    static final class ColorDotView extends View {
+        private final int fillColor;
+        private final int defaultSizePx;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private boolean picked;
+
+        ColorDotView(Context c, int fillColor, boolean picked, int defaultSizePx) {
+            super(c);
+            this.fillColor = fillColor;
+            this.picked = picked;
+            this.defaultSizePx = Math.max(1, defaultSizePx);
+        }
+
+        void setPicked(boolean picked) {
+            if (this.picked != picked) {
+                this.picked = picked;
+                invalidate();
+            }
+        }
+
+        @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            setMeasuredDimension(
+                    resolveSize(defaultSizePx, widthMeasureSpec),
+                    resolveSize(defaultSizePx, heightMeasureSpec));
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            float cx = getWidth() / 2f;
+            float cy = getHeight() / 2f;
+            float outerR = Math.min(cx, cy) - dp(getContext(), 1);
+            if (picked) {
+                float ringW = Math.max(2f, dp(getContext(), 2));
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(ringW);
+                paint.setColor(Color.WHITE);
+                canvas.drawCircle(cx, cy, outerR - ringW / 2f, paint);
+
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(fillColor);
+                canvas.drawCircle(cx, cy, Math.max(2f, outerR - ringW - dp(getContext(), 2)), paint);
+            } else {
+                float innerR = Math.max(2f, outerR - dp(getContext(), 2));
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(fillColor);
+                canvas.drawCircle(cx, cy, innerR, paint);
+
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(Math.max(1f, dp(getContext(), 1)));
+                paint.setColor(0x55FFFFFF);
+                canvas.drawCircle(cx, cy, innerR, paint);
+            }
+        }
+    }
+
+    /** Pure layout result for colorRow: side-by-side (1 row or balanced 2 rows) vs stacked. */
+    static final class ColorRowPlan {
+        final boolean stacked;
+        final int dotsPerRow;
+        final int dotsWidthPx;
+
+        ColorRowPlan(boolean stacked, int dotsPerRow, int dotsWidthPx) {
+            this.stacked = stacked;
+            this.dotsPerRow = dotsPerRow;
+            this.dotsWidthPx = dotsWidthPx;
+        }
+    }
+
+    /**
+     * Pure layout decision for colorRow based on actual measured widths:
+     * - Keeps title on the left and all dots in 1 row on the right when title + gap + 1-row dots fit.
+     * - Otherwise keeps title on the left and wraps dots into balanced rows (e.g. 6 + 6) on the right
+     *   whenever the single-line title + gap + wrapped-row dots fit.
+     * - Falls back to vertical stacking (title above, dots below) only when the title cannot fit
+     *   on 1 line beside the wrapped dots.
+     */
+    static ColorRowPlan resolveColorRowPlan(int availableWidth, int titleWidth, int dotCount,
+                                            int dotSize, int dotGap, int titleGap, int maxWrappedPerRow) {
+        if (dotCount <= 0) {
+            return new ColorRowPlan(false, 0, 0);
+        }
+        int dSize = Math.max(1, dotSize);
+        int dGap = Math.max(0, dotGap);
+        int tGap = Math.max(0, titleGap);
+        int tW = Math.max(0, titleWidth);
+        int singleRowW = dotCount * dSize + (dotCount - 1) * dGap;
+        if (availableWidth <= 0 || tW + tGap + singleRowW <= availableWidth) {
+            return new ColorRowPlan(false, dotCount, singleRowW);
+        }
+        int wrappedCols = (maxWrappedPerRow > 0 && dotCount > maxWrappedPerRow)
+                ? maxWrappedPerRow : dotCount;
+        int wrappedRowW = wrappedCols * dSize + (wrappedCols - 1) * dGap;
+        if (tW + tGap + wrappedRowW <= availableWidth) {
+            return new ColorRowPlan(false, wrappedCols, wrappedRowW);
+        }
+        return new ColorRowPlan(true, wrappedCols, wrappedRowW);
+    }
+
+    /**
+     * Adaptive LinearLayout for colorRow: keeps title on the left (vertically centered) and dots on the right
+     * in 1 row (12) on wide screens or balanced 2 rows (6 + 6) on portrait phones; falls back to vertical
+     * stacking only when the measured single-line title cannot fit beside the wrapped dots.
+     */
+    private static final class ColorRowLayout extends LinearLayout {
+        private final int dotCount;
+        private final int dotSizePx;
+        private final int dotGapPx;
+        private final int maxWrappedPerRow;
+        private final int gapPx;
+        private final int stackGapPx;
+        private boolean applied;
+        private boolean stacked;
+        private int appliedDotsWidth = LayoutParams.WRAP_CONTENT;
+
+        ColorRowLayout(Context c, int dotCount, int dotSizePx, int dotGapPx, int maxWrappedPerRow) {
+            super(c);
+            this.dotCount = dotCount;
+            this.dotSizePx = dotSizePx;
+            this.dotGapPx = dotGapPx;
+            this.maxWrappedPerRow = maxWrappedPerRow;
+            this.gapPx = dp(c, 12);
+            this.stackGapPx = dp(c, 10);
+            setOrientation(HORIZONTAL);
+            setGravity(Gravity.CENTER_VERTICAL);
+        }
+
+        private void applyPlan(boolean stack, int dotsWidth) {
+            applied = true;
+            stacked = stack;
+            appliedDotsWidth = dotsWidth;
+            super.setOrientation(stack ? VERTICAL : HORIZONTAL);
+            super.setGravity(stack ? Gravity.START : Gravity.CENTER_VERTICAL);
+            if (getChildCount() < 2) return;
+            View left = getChildAt(0);
+            View right = getChildAt(1);
+            LayoutParams llp = (LayoutParams) left.getLayoutParams();
+            LayoutParams rlp = (LayoutParams) right.getLayoutParams();
+            if (stack) {
+                llp.width = LayoutParams.MATCH_PARENT;
+                llp.weight = 0f;
+                llp.rightMargin = 0;
+                rlp.width = LayoutParams.MATCH_PARENT;
+                rlp.topMargin = stackGapPx;
+            } else {
+                llp.width = 0;
+                llp.weight = 1f;
+                llp.rightMargin = gapPx;
+                rlp.width = dotsWidth;
+                rlp.topMargin = 0;
+            }
+            left.setLayoutParams(llp);
+            right.setLayoutParams(rlp);
+        }
+
+        @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            if (getChildCount() >= 2 && MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED) {
+                View left = getChildAt(0);
+                int unspec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+                left.measure(unspec, unspec);
+                int availW = Math.max(0, MeasureSpec.getSize(widthMeasureSpec)
+                        - getPaddingLeft() - getPaddingRight());
+                ColorRowPlan plan = resolveColorRowPlan(
+                        availW, left.getMeasuredWidth(), dotCount, dotSizePx, dotGapPx, gapPx, maxWrappedPerRow);
+                int desiredDotsW = plan.stacked ? LayoutParams.MATCH_PARENT : plan.dotsWidthPx;
+                if (!applied || plan.stacked != stacked || desiredDotsW != appliedDotsWidth) {
+                    applyPlan(plan.stacked, desiredDotsW);
+                }
+            }
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        }
+    }
+
+    /**
+     * Setting row with a row of selectable color dots (no color names needed).
+     * D-pad Left/Right or OK cycles colors on TV; tapping any dot directly picks it on phone/tablet.
+     * Keeps title left (vertically centered) and dots right (12 in 1 row on wide screens, 6 + 6 on phone),
+     * falling back to vertical stacking only when the measured title cannot fit on 1 line beside the dots.
+     */
+    static LinearLayout colorRow(Context c, String title, int[] colors, int initialIndex, ColorPick onPick) {
+        boolean narrow = isNarrowScreen(c.getResources().getConfiguration().screenWidthDp);
+        int dotSize = dp(c, narrow ? 24 : 26);
+        int dotGap = dp(c, narrow ? 6 : 7);
+        int maxWrappedPerRow = colors.length > 6 ? 6 : 0;
+        ColorRowLayout row = new ColorRowLayout(c, colors.length, dotSize, dotGap, maxWrappedPerRow);
+        row.setFocusable(true);
+        row.setClickable(true);
+        row.setBackground(defaultCard(c));
+        row.setPadding(dp(c, 18), dp(c, 13), dp(c, 18), dp(c, 13));
+
+        TextView left = new TextView(c);
+        left.setText(title);
+        left.setTextSize(17);
+        left.setTextColor(Color.WHITE);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        lp.rightMargin = dp(c, 12);
+        row.addView(left, lp);
+
+        FlowWrapLayout dotsWrap = new FlowWrapLayout(c, dotGap, dotGap, maxWrappedPerRow);
+        final int[] cur = { Math.max(0, Math.min(colors.length - 1, initialIndex)) };
+        final ColorDotView[] dots = new ColorDotView[colors.length];
+
+        Runnable updateDots = () -> {
+            for (int i = 0; i < dots.length; i++) {
+                dots[i].setPicked(i == cur[0]);
+            }
+        };
+
+        for (int i = 0; i < colors.length; i++) {
+            final int idx = i;
+            ColorDotView dot = new ColorDotView(c, colors[i], i == cur[0], dotSize);
+            dot.setClickable(true);
+            dot.setFocusable(false);
+            dot.setOnClickListener(v -> {
+                if (!row.isEnabled()) return;
+                cur[0] = idx;
+                updateDots.run();
+                if (onPick != null) onPick.onPick(idx);
+            });
+            dots[i] = dot;
+            dotsWrap.addView(dot, new ViewGroup.LayoutParams(dotSize, dotSize));
+        }
+
+        row.addView(dotsWrap, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        row.setOnClickListener(v -> {
+            if (!v.isEnabled()) return;
+            cur[0] = (cur[0] + 1) % colors.length;
+            updateDots.run();
+            if (onPick != null) onPick.onPick(cur[0]);
+        });
+        row.setOnKeyListener((v, code, e) -> {
+            if (!v.isEnabled()) return false;
+            int delta = code == android.view.KeyEvent.KEYCODE_DPAD_LEFT ? -1
+                    : code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0;
+            if (delta == 0) return false;
+            if (e.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+                cur[0] = (cur[0] + delta + colors.length) % colors.length;
+                updateDots.run();
+                if (onPick != null) onPick.onPick(cur[0]);
+            }
+            return true;
+        });
+
+        return row;
     }
 
     static View badgeView(Context c, String kind, int color, String letter, int sizeDp) {

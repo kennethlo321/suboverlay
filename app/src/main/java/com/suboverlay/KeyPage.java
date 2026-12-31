@@ -185,16 +185,24 @@ final class KeyPage extends Thread {
 
     void close() { try { socket.close(); } catch (IOException ignored) { } }
 
+    private final java.util.concurrent.Semaphore slots = new java.util.concurrent.Semaphore(8);
+
     @Override public void run() {
         while (!socket.isClosed()) {
             try {
                 final Socket s = socket.accept();
+                if (!slots.tryAcquire()) {
+                    try { s.close(); } catch (IOException ignored) {}
+                    continue;
+                }
                 Thread worker = new Thread(() -> {
                     try (Socket conn = s) {
                         conn.setSoTimeout(5000);
                         if (conn.getInetAddress().isSiteLocalAddress()) answer(conn);
                     } catch (IOException ignored) {
                         // closed, or a phone that hung up
+                    } finally {
+                        slots.release();
                     }
                 }, "key-page-req");
                 worker.setDaemon(true);

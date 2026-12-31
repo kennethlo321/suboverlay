@@ -71,6 +71,9 @@ public class AdbKey {
     /** PKCS#1 v1.5 type-1 signature over SHA1 DigestInfo || token (token is used as the digest). */
     public byte[] sign(byte[] token) {
         int k = 256;
+        if (token == null || SHA1_PREFIX.length + token.length > k - 3) {
+            throw new IllegalArgumentException("bad token length");
+        }
         byte[] em = new byte[k];
         int tLen = SHA1_PREFIX.length + token.length;
         em[0] = 0; em[1] = 1;
@@ -94,8 +97,8 @@ public class AdbKey {
         b[o] = (byte) v; b[o + 1] = (byte) (v >> 8); b[o + 2] = (byte) (v >> 16); b[o + 3] = (byte) (v >> 24);
     }
 
-    /** adb's RSAPublicKey struct (len, n0inv, n[64], rr[64], exponent) base64'd + " name\0". */
-    public byte[] publicKeyPayload(String name) throws Exception {
+    /** AOSP libcrypto_utils android_pubkey_encode: modulus_size_words(LE) + n0inv(LE) + n[64](LE) + rr[64](LE) + exponent(LE). */
+    public static byte[] encodePublicKeyBytes(BigInteger n, BigInteger e) {
         final int words = 64;
         byte[] s = new byte[4 + 4 + words * 4 + words * 4 + 4];
         BigInteger r32 = BigInteger.ONE.shiftLeft(32);
@@ -109,6 +112,12 @@ public class AdbKey {
             putLE(s, 8 + words * 4 + i * 4, rr.shiftRight(32 * i).and(mask).longValue());
         }
         putLE(s, 8 + words * 8, e.longValue());
+        return s;
+    }
+
+    /** adb's RSAPublicKey struct (len, n0inv, n[64], rr[64], exponent) base64'd + " name\0". */
+    public byte[] publicKeyPayload(String name) throws Exception {
+        byte[] s = encodePublicKeyBytes(n, e);
         String str = Base64.encodeToString(s, Base64.NO_WRAP) + " " + name;
         byte[] a = str.getBytes("UTF-8");
         byte[] out = new byte[a.length + 1];

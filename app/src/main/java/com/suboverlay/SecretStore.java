@@ -23,7 +23,16 @@ final class SecretStore {
     private static final int IV_LEN = 12;
     private static final int TAG_BITS = 128;
 
+    private static final java.util.concurrent.ConcurrentHashMap<String, String> CACHE =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
     private SecretStore() {}
+
+    /** Fast non-cryptographic check whether a secret is stored (safe to call on the UI thread). */
+    static boolean hasValue(SharedPreferences prefs, String prefKey) {
+        String raw = prefs.getString(prefKey, "");
+        return raw != null && !raw.isEmpty();
+    }
 
     static String get(SharedPreferences prefs, String prefKey) {
         String raw = prefs.getString(prefKey, "");
@@ -31,11 +40,20 @@ final class SecretStore {
         if (!raw.startsWith(PREFIX)) {
             // Transparently migrate legacy plaintext secret into encrypted storage on Android.
             String enc = encrypt(raw);
-            if (enc != null) prefs.edit().putString(prefKey, enc).apply();
+            if (enc != null) {
+                CACHE.put(enc, raw);
+                prefs.edit().putString(prefKey, enc).apply();
+            }
             return raw;
         }
+        String cached = CACHE.get(raw);
+        if (cached != null) return cached;
         String plain = decrypt(raw);
-        return plain != null ? plain : "";
+        if (plain != null) {
+            CACHE.put(raw, plain);
+            return plain;
+        }
+        return "";
     }
 
     static void put(SharedPreferences prefs, String prefKey, String value) {
@@ -51,7 +69,12 @@ final class SecretStore {
             return;
         }
         String enc = encrypt(trimmed);
-        editor.putString(prefKey, enc != null ? enc : trimmed);
+        if (enc != null) {
+            CACHE.put(enc, trimmed);
+            editor.putString(prefKey, enc);
+        } else {
+            editor.putString(prefKey, trimmed);
+        }
     }
 
     private static SecretKey getOrCreateKey() throws Exception {

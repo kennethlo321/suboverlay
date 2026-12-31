@@ -88,9 +88,14 @@ public class AdbVpnService extends VpnService {
         if (nm != null) {
             nm.createNotificationChannel(new NotificationChannel(CHANNEL, "ADB", NotificationManager.IMPORTANCE_MIN));
             try {
-                startForeground(2, new Notification.Builder(this, CHANNEL)
+                Notification notif = new Notification.Builder(this, CHANNEL)
                         .setContentTitle("SubOverlay").setContentText("ADB")
-                        .setSmallIcon(android.R.drawable.ic_menu_manage).build());
+                        .setSmallIcon(android.R.drawable.ic_menu_manage).build();
+                if (Build.VERSION.SDK_INT >= 34) {
+                    startForeground(2, notif, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED);
+                } else {
+                    startForeground(2, notif);
+                }
             } catch (RuntimeException e) { // Android 12+ may refuse it from the background: the job still runs, just less protected
                 Log.w(TAG, "not in the foreground", e);
             }

@@ -88,11 +88,13 @@ public class MiniTcp {
         if (get32(p, 12) != DST_IP || get32(p, 16) != SRC_IP) return;
         int ihl = (p[0] & 0x0f) * 4;
         int t = ihl;
+        if (ihl < 20 || t + 20 > n) return;
         if (get16(p, t) != dstPort || get16(p, t + 2) != srcPort) return;
         int seq = get32(p, t + 4), ack = get32(p, t + 8);
         int doff = ((p[t + 12] & 0xff) >> 4) * 4;
         int flags = p[t + 13] & 0xff;
         int dataOff = t + doff;
+        if (doff < 20 || dataOff > n) return;
         int dlen = Math.min(get16(p, 2), n) - dataOff;
         boolean needAck = false;
         synchronized (lock) {

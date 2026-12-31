@@ -50,7 +50,7 @@ final class Kodi implements MediaClient {
         user = username == null ? "" : username.trim();
         password = pass == null ? "" : pass.trim();
         JSONObject r = rpc("JSONRPC.Ping", new JSONObject());
-        if (!"pong".equals(r.optString("result"))) throw new Emby.Failure(0, "Kodi JSON-RPC did not respond.");
+        if (!"pong".equals(r.optString("result"))) throw new Emby.Failure(0, Emby.Failure.Reason.NOT_SERVER, "Kodi", "Kodi JSON-RPC did not respond.");
         return "Kodi";
     }
 
@@ -75,9 +75,10 @@ final class Kodi implements MediaClient {
 
         lastItem = item;
         Emby.Playing p = new Emby.Playing();
+        String type = item.optString("type", "unknown");
         String id = item.optString("id");
         if (id.isEmpty()) id = item.optString("file", item.optString("label", "kodi"));
-        p.itemId = "kodi_" + Integer.toHexString(id.hashCode());
+        p.itemId = "kodi_" + type + "_" + Integer.toHexString((type + ":" + id).hashCode());
         return p;
     }
 
@@ -105,7 +106,7 @@ final class Kodi implements MediaClient {
     }
 
     @Override public String download(String itemId, Emby.Subtitle t) throws IOException {
-        throw new Emby.Failure(404, "Kodi embedded stream download not supported; using online subtitles.");
+        throw new Emby.Failure(404, Emby.Failure.Reason.UNSUPPORTED, "Kodi", "Kodi embedded stream download not supported.");
     }
 
     private JSONObject rpc(String method, JSONObject params) throws IOException, JSONException {
@@ -130,13 +131,14 @@ final class Kodi implements MediaClient {
             c.setFixedLengthStreamingMode(body.length);
             c.getOutputStream().write(body);
             int code = c.getResponseCode();
-            if (code < 200 || code >= 300) throw new Emby.Failure(code, "Kodi HTTP " + code);
+            if (code == 401) throw new Emby.Failure(code, Emby.Failure.Reason.BAD_CREDENTIALS, "Kodi", "Invalid credentials.");
+            if (code < 200 || code >= 300) throw new Emby.Failure(code, Emby.Failure.Reason.HTTP_ERROR, "Kodi", "Kodi HTTP " + code);
             try (InputStream in = c.getInputStream()) {
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
                 byte[] b = new byte[8192];
                 for (int n; (n = in.read(b)) > 0; ) {
                     out.write(b, 0, n);
-                    if (out.size() > MAX) throw new Emby.Failure(0, "Kodi response too large");
+                    if (out.size() > MAX) throw new Emby.Failure(0, Emby.Failure.Reason.FILE_TOO_LARGE, "Kodi", "Kodi response too large");
                 }
                 return new JSONObject(out.toString(StandardCharsets.UTF_8.name()));
             }

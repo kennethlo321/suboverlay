@@ -11,22 +11,35 @@ final class PlatformConfig {
         final String name;
         final int brandColor;
         final String defaultHostHint;
+        final String[] supportedApps;
 
-        Platform(String id, String name, int brandColor, String defaultHostHint) {
+        Platform(String id, String name, int brandColor, String defaultHostHint, String... supportedApps) {
             this.id = id;
             this.name = name;
             this.brandColor = brandColor;
             this.defaultHostHint = defaultHostHint;
+            String[] sorted = supportedApps == null ? new String[0] : java.util.Arrays.copyOf(supportedApps, supportedApps.length);
+            java.util.Arrays.sort(sorted, String::compareToIgnoreCase);
+            this.supportedApps = sorted;
         }
     }
 
     // Strict A-Z alphabetical order
     static final Platform[] PLATFORMS = {
-            new Platform("emby", "Emby", 0xFF52B54B, "server:8920"),
-            new Platform("jellyfin", "Jellyfin", 0xFFAA5CC3, "192.168.1.10:8096"),
-            new Platform("kodi", "Kodi", 0xFF17B2E7, "127.0.0.1:8080"),
-            new Platform("plex", "Plex", 0xFFE5A00D, "192.168.1.10:32400"),
-            new Platform("stremio", "Stremio", 0xFF7B5BF5, "Stremio"),
+            new Platform("emby", "Emby", 0xFF52B54B, "server:8920",
+                    "Emby TV", "Emby", "Plezy", "Moonfin", "OpalPlayer", "JellyCine", "Zerk-Play", "Serenity", "Nuvio"),
+            new Platform("jellyfin", "Jellyfin", 0xFFAA5CC3, "192.168.1.10:8096",
+                    "Jellyfin TV", "Streamyfin", "Plezy", "Findroid", "Wholphin", "Fladder", "Moonfin",
+                    "DUNE", "Litefin", "AFinity", "Navigator", "OpalPlayer", "VoidTV", "JellyCine",
+                    "Swiftly", "Jellybeam", "JellyPlay", "Zerk-Play", "Nuvio"),
+            new Platform("kodi", "Kodi", 0xFF17B2E7, "127.0.0.1:8080",
+                    "Kodi", "Maven's Kodi"),
+            new Platform("plex", "Plex", 0xFFE5A00D, "192.168.1.10:32400",
+                    "Plex", "Plezy", "OpalPlayer"),
+            new Platform("silo", "Silo", 0xFF3B82F6, "192.168.1.10:8096",
+                    "Silo"),
+            new Platform("stremio", "Stremio", 0xFF7B5BF5, "Stremio",
+                    "Stremio TV", "Stremio", "Navigator"),
     };
 
     private PlatformConfig() {}
@@ -54,12 +67,9 @@ final class PlatformConfig {
         return signed.toArray(new Platform[0]);
     }
 
-    static void markSignedIn(SharedPreferences prefs, String id) {
-        prefs.edit().putLong("platform_login_ts_" + id, System.currentTimeMillis()).apply();
-    }
-
     static boolean isSignedIn(SharedPreferences prefs, String id) {
-        return !token(prefs, id).isEmpty();
+        if ("emby".equals(id)) return SecretStore.hasValue(prefs, "token");
+        return SecretStore.hasValue(prefs, "platform_token_" + id);
     }
 
     static String token(SharedPreferences prefs, String id) {
@@ -117,6 +127,7 @@ final class PlatformConfig {
                 .remove("platform_token_" + id)
                 .remove("platform_uid_" + id)
                 .remove("platform_login_ts_" + id)
+                .remove("last").remove("info").remove("pick").remove("online_pick")
                 .apply();
     }
 }

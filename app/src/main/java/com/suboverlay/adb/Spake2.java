@@ -27,7 +27,6 @@ public final class Spake2 {
 
     // ---- SPAKE2 角色 ----
     public static final int ROLE_ALICE = 0; // 客户端
-    public static final int ROLE_BOB = 1;   // 服务端
 
     // M / N 掩码点（BoringSSL kSpakeMSmallPrecomp / kSpakeNSmallPrecomp 首项，小端）
     private static final BigInteger MX = leHex("c8a663c597f1ee40ab6242ee256f326c752ca7d3bd323b1e119cbd04a9786f45");

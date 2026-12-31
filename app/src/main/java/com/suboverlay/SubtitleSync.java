@@ -95,14 +95,16 @@ final class SubtitleSync {
 
         double scale = 1.0;
         List<Match> matches = scan(ref, windows, scale);
-        double[] ratios = {24.0 / 23.976, 25.0 / 23.976, 25.0 / 24.0};
-        for (double ratio : ratios) {
-            double[] rates = {ratio, 1.0 / ratio};
-            for (double rate : rates) {
-                List<Match> candidate = scan(ref, windows, rate);
-                if (quality(candidate) > quality(matches) + 0.003) {
-                    matches = candidate;
-                    scale = rate;
+        if (!isStrongUnitMatch(matches, windows.size())) {
+            double[] ratios = {24.0 / 23.976, 25.0 / 23.976, 25.0 / 24.0};
+            for (double ratio : ratios) {
+                double[] rates = {ratio, 1.0 / ratio};
+                for (double rate : rates) {
+                    List<Match> candidate = scan(ref, windows, rate);
+                    if (quality(candidate) > quality(matches) + 0.003) {
+                        matches = candidate;
+                        scale = rate;
+                    }
                 }
             }
         }
@@ -223,13 +225,26 @@ final class SubtitleSync {
         return sampled;
     }
 
+    private static final class Scratch {
+        double[] x = new double[0];
+        double[] y = new double[0];
+        int[] prefix = new int[0];
+        void ensure(int n, int prefLen) {
+            if (x.length < n) { x = new double[n]; y = new double[n]; }
+            if (prefix.length < prefLen) prefix = new int[prefLen];
+            Arrays.fill(x, 0, n, 0.0);
+            Arrays.fill(y, 0, n, 0.0);
+        }
+    }
+
     private static List<Match> scan(List<Span> ref, List<Window> windows, double rate) {
         List<Match> out = new ArrayList<>(windows.size());
-        for (Window w : windows) out.add(matchWindow(ref, w, rate));
+        Scratch scratch = new Scratch();
+        for (Window w : windows) out.add(matchWindow(ref, w, rate, scratch));
         return out;
     }
 
-    private static Match matchWindow(List<Span> ref, Window window, double scale) {
+    private static Match matchWindow(List<Span> ref, Window window, double scale, Scratch scratch) {
         List<Span> cues = window.cues;
         long origin = Math.round(cues.get(0).start * scale);
         int width = (int) Math.round((cues.get(cues.size() - 1).end * scale - origin) / TICK_MS);
@@ -238,8 +253,9 @@ final class SubtitleSync {
         int n = 1;
         while (n < length) n <<= 1;
 
-        double[] x = new double[n];
-        double[] y = new double[n];
+        scratch.ensure(n, length + 1);
+        double[] x = scratch.x;
+        double[] y = scratch.y;
         for (Span s : cues) {
             int a = Math.max(0, (int) Math.round((s.start * scale - origin) / TICK_MS));
             int b = Math.min(width, (int) Math.round((s.end * scale - origin) / TICK_MS));
@@ -258,10 +274,11 @@ final class SubtitleSync {
 
         double speech = 0;
         for (int i = 0; i < width; i++) speech += x[i];
-        int[] prefix = new int[length + 1];
+        int[] prefix = scratch.prefix;
+        prefix[0] = 0;
         for (int i = 0; i < length; i++) prefix[i + 1] = prefix[i] + (int) y[i];
 
-        correlate(x, y);
+        correlate(x, y, n);
 
         double best = 0.0;
         int peak = RADIUS;
@@ -295,6 +312,20 @@ final class SubtitleSync {
         double sum = 0;
         for (Match m : matches) sum += m.score;
         return sum / matches.size();
+    }
+
+    /** True when speed 1.0 already aligns almost all windows cleanly with no frame-rate drift. */
+    private static boolean isStrongUnitMatch(List<Match> matches, int totalWindows) {
+        List<Match> rel = filterReliable(matches);
+        if (rel.size() < Math.max(2, (int) Math.ceil(totalWindows * 0.8))) return false;
+        if (quality(rel) < 0.72) return false;
+        int minShift = Integer.MAX_VALUE;
+        int maxShift = Integer.MIN_VALUE;
+        for (Match m : rel) {
+            if (m.shift < minShift) minShift = m.shift;
+            if (m.shift > maxShift) maxShift = m.shift;
+        }
+        return maxShift - minShift <= 400;
     }
 
     private static double median(List<Double> values) {
@@ -375,9 +406,8 @@ final class SubtitleSync {
     }
 
     /** Real-valued circular cross-correlation packing x and y into one complex radix-2 FFT. */
-    private static void correlate(double[] x, double[] y) {
-        fft(x, y, false);
-        int n = x.length;
+    private static void correlate(double[] x, double[] y, int n) {
+        fft(x, y, n, false);
         for (int k = 0; k <= n / 2; k++) {
             int j = (n - k) % n;
             double a = (x[k] + x[j]) * 0.5;
@@ -388,11 +418,10 @@ final class SubtitleSync {
             y[k] = (a * d - b * c) / n;
             y[j] = -y[k];
         }
-        fft(x, y, true);
+        fft(x, y, n, true);
     }
 
-    private static void fft(double[] x, double[] y, boolean inverse) {
-        int n = x.length;
+    private static void fft(double[] x, double[] y, int n, boolean inverse) {
         for (int i = 1, j = 0; i < n; i++) {
             int bit = n >> 1;
             while ((j & bit) != 0) {

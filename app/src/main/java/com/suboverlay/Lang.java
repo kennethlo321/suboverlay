@@ -36,9 +36,32 @@ final class Lang {
     private static final String PREFS = "emby";
     private static final String KEY = "app_language";
     private static final String KEY_PICKED = "app_language_picked";
+    static final String KEY_MAIN_LANG = "main_lang";
+    static final String LEGACY_DEFAULT_MAIN_LANG = "zh-TW";
     private static final String DEFAULT = "en";
 
     private Lang() {}
+
+    static boolean isSupported(String tag) {
+        if (tag == null || tag.isEmpty()) return false;
+        for (String[] lang : LANGUAGES) if (lang[0].equals(tag)) return true;
+        return false;
+    }
+
+    /** Returns the configured main subtitle language, falling back to zh-TW for legacy users who never saved main_lang. */
+    static String mainSubtitleLang(SharedPreferences prefs) {
+        if (prefs == null) return LEGACY_DEFAULT_MAIN_LANG;
+        String saved = prefs.getString(KEY_MAIN_LANG, null);
+        return (saved == null || saved.isEmpty()) ? LEGACY_DEFAULT_MAIN_LANG : saved;
+    }
+
+    /** On first-launch language selection, initializes main_lang to the chosen UI language if not already saved. */
+    static void initMainSubtitleLangIfUnset(SharedPreferences prefs, String appLangTag) {
+        if (prefs == null || !isSupported(appLangTag)) return;
+        if (!prefs.contains(KEY_MAIN_LANG)) {
+            prefs.edit().putString(KEY_MAIN_LANG, appLangTag).commit();
+        }
+    }
 
     static boolean isPicked(Context context) {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_PICKED, false);
@@ -66,7 +89,7 @@ final class Lang {
     }
 
     static Context wrap(Context base, String tag) {
-        Configuration config = new Configuration(base.getResources().getConfiguration());
+        Configuration config = new Configuration();
         config.setLocale(Locale.forLanguageTag(tag == null || tag.isEmpty() ? DEFAULT : tag));
         return base.createConfigurationContext(config);
     }
