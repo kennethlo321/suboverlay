@@ -1,5 +1,7 @@
 SubOverlay 1.1 now works on phones and tablets, supports players that need no sign-in, and can read the subtitles inside your own video files.
 
+<video src="https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01" controls></video>
+
 ### Added
 
 - **Phones and tablets:** SubOverlay now also runs on Android phones and tablets, with subtitles in picture-in-picture.

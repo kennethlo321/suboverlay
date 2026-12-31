@@ -17,7 +17,7 @@
 
 </div>
 
-<p align="center"><img src="../screenshots/00_live.jpg" alt="English and Traditional Chinese subtitles together over a video" width="720"></p>
+https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 
 ## 仕組み
 
