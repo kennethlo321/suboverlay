@@ -1,3 +1,5 @@
+https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
+
 <div align="center">
 
 <img src="../banner.webp" alt="Banner do SubOverlay" width="360">
@@ -16,8 +18,6 @@ Grátis, código aberto, sem anúncios, sem precisar de computador.
 `886 KB` · `Android 9+ (TV / Google TV / Celular / Tablet)` · `Fire OS 7+` · `Sem Root` · `Sem Computador` · `20 Idiomas`
 
 </div>
-
-https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 
 ## Como funciona
 

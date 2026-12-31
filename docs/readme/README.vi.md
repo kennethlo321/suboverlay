@@ -1,3 +1,5 @@
+https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
+
 <div align="center">
 
 <img src="../banner.webp" alt="Biểu ngữ SubOverlay" width="360">
@@ -16,8 +18,6 @@ Miễn phí, mã nguồn mở, không quảng cáo, không cần máy tính.
 `886 KB` · `Android 9+ (TV / Google TV / Điện thoại / Máy tính bảng)` · `Fire OS 7+` · `Không Root` · `Không cần PC` · `20 Ngôn ngữ`
 
 </div>
-
-https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 
 ## Cách hoạt động
 

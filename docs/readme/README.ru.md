@@ -1,3 +1,5 @@
+https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
+
 <div align="center">
 
 <img src="../banner.webp" alt="Баннер SubOverlay" width="360">
@@ -16,8 +18,6 @@
 `886 КБ` · `Android 9+ (TV / Google TV / Смартфон / Планшет)` · `Fire OS 7+` · `Без Root` · `Без ПК` · `20 Языков`
 
 </div>
-
-https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 
 ## Как это работает
 

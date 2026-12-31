@@ -1,3 +1,5 @@
+https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
+
 <div align="center">
 
 <img src="../banner.webp" alt="SubOverlay 橫幅" width="360">
@@ -16,8 +18,6 @@
 `886 KB` · `Android 9+ (TV / Google TV / 手機 / 平板)` · `Fire OS 7+` · `免 Root` · `全程免電腦` · `20 種語言`
 
 </div>
-
-https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 
 ## 運作原理
 

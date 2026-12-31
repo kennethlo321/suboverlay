@@ -1,3 +1,5 @@
+https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
+
 <div align="center">
 
 <img src="../banner.webp" alt="Banner SubOverlay" width="360">
@@ -16,8 +18,6 @@ Gratis, open-source, tanpa iklan, tanpa komputer.
 `886 KB` · `Android 9+ (TV / Google TV / Ponsel / Tablet)` · `Fire OS 7+` · `Tanpa Root` · `Tanpa PC` · `20 Bahasa`
 
 </div>
-
-https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 
 ## Cara kerja
 

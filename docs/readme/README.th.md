@@ -1,3 +1,5 @@
+https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
+
 <div align="center">
 
 <img src="../banner.webp" alt="แบนเนอร์ SubOverlay" width="360">
@@ -16,8 +18,6 @@
 `886 KB` · `Android 9+ (TV / Google TV / มือถือ / แท็บเล็ต)` · `Fire OS 7+` · `ไม่ต้องรูท` · `ไม่ต้องใช้คอม` · `20 ภาษา`
 
 </div>
-
-https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 
 ## หลักการทำงาน
 
