@@ -2565,7 +2565,7 @@ public class MainActivity extends Activity {
         OnlineSubtitles.Keys keys = OnlineSubtitles.Keys.from(prefs);
         run(getString(R.string.online_subs_searching), () -> {
             if (info.itemId != null && info.itemId.startsWith("local_") && (info.imdb == null || info.imdb.isEmpty())) {
-                if (!GenericMediaClient.resolveCinemetaInto(info)) {
+                if (!GenericMediaClient.resolveCinemetaInto(prefs, info)) {
                     return java.util.Collections.<OnlineSubtitles.Result>emptyList();
                 }
                 try { info.save(prefs); } catch (Exception ignored) {}
@@ -3119,6 +3119,7 @@ public class MainActivity extends Activity {
             if (f.reason == Emby.Failure.Reason.NOT_SERVER) {
                 return target.isEmpty() ? getString(R.string.err_server_not_found_generic) : getString(R.string.err_not_server, target);
             }
+            if (f.reason == Emby.Failure.Reason.KODI_UNREACHABLE) return getString(R.string.err_kodi_local_unreachable);
             if (f.reason == Emby.Failure.Reason.REDIRECT_FAILED) return getString(R.string.err_redirect_failed);
             if (f.reason == Emby.Failure.Reason.FILE_TOO_LARGE) return getString(R.string.err_file_too_large);
             if (f.reason == Emby.Failure.Reason.HTTP_ERROR && f.code > 0) return getString(R.string.err_http_code, f.code);

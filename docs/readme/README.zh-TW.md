@@ -15,7 +15,7 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 
 [English](../../README.md) · **繁體中文** · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`886 KB` · `Android 9+ (TV / Google TV / 手機 / 平板)` · `Fire OS 7+` · `免 Root` · `全程免電腦` · `20 種語言`
+`923 KB` · `Android 9+ (TV / Google TV / 手機 / 平板)` · `Fire OS 7+` · `免 Root` · `全程免電腦` · `20 種語言`
 
 </div>
 
@@ -56,8 +56,8 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 
 1. **一定要登入媒體伺服器嗎？**
    **不一定。** SubOverlay 提供兩種模式：
-   - **媒體伺服器 API 模式**（**Emby、Jellyfin、Kodi、Plex、Silo、Stremio** 及 19 款第三方客戶端）：登入後可讀取影片內嵌文字字幕軌、IMDb ID 與準確季／集數，同時支援零 Token 內嵌字幕與 AI 翻譯。
-   - **其他播放器（免登入）模式**（VLC、mpv、Next Player、Nuvio 等 16 款預設或自行挑選的播放器）：無需登入任何伺服器。播放時會將片名傳送至 **Cinemeta** 比對是否為電影或影集，**僅在比對成功時**才會向線上字幕庫（**OpenSubtitles、Subvault、Podnapisi、迅雷**，以及已設定的 **SubDL／SubSource**）搜尋字幕。未比對到的私人或家庭影片，片名不會傳送到其他字幕網站。如果檔案已有你需要的字幕，片名完全不會傳送。需要 AI 翻譯時，字幕文字只會傳送到你選擇的 AI 引擎。
+   - **媒體伺服器 API 模式**（**Emby、Jellyfin、Kodi、Plex、Silo、Stremio** 及 19 款第三方客戶端）：登入後可讀取影片內嵌文字字幕軌、IMDb ID 與準確季／集數，同時支援零 Token 內嵌字幕與 AI 翻譯。同一裝置上的 Kodi 不需要網址或密碼：開啟 Kodi，再在 SubOverlay 按「**連線並登入**」即可。
+   - **其他播放器（免登入）模式**（VLC、mpv、Next Player、Nuvio 等 16 款預設或自行挑選的播放器）：無需登入任何伺服器。播放時會將片名傳送至 **Cinemeta** 比對是否為電影或影集（任何語言的片名都適用；**Wikidata** 只用 IMDb ID 核對，不會收到片名），**僅在比對成功時**才會向線上字幕庫（**OpenSubtitles、Subvault、Podnapisi、迅雷**，以及已設定的 **SubDL／SubSource**）搜尋字幕。未比對到的私人或家庭影片，片名不會傳送到其他字幕網站。如果檔案已有你需要的字幕，片名完全不會傳送。需要 AI 翻譯時，字幕文字只會傳送到你選擇的 AI 引擎。如果仍然無法辨認影片，且你已設定 AI 引擎，片名會傳送給該引擎以找出原片名；影片檔名、相機檔名，以及短於 20 分鐘的影片都不會因此傳送。
 
 2. **影片本身已經有我想要的主字幕與副字幕，還會上網搜尋或出動 AI 嗎？**
    **不會（在預設「自動」模式下）。** SubOverlay 會直接從你的伺服器下載現有文字字幕軌，自動做 400 毫秒內時間軸貼齊並顯示在你設定的位置——**不搜尋線上字幕、不呼叫 AI、零 Token 消耗**。（若你選擇繁體中文而伺服器只有簡體中文，會在本機免費即時轉成繁體。）
@@ -87,9 +87,9 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 ### 🔒 隱私與安全優先
 
 - **本機硬體級加密**：所有 AI API KEY 與媒體平台登入權杖均透過 **AndroidKeyStore AES-256-GCM** 加密儲存於本機，絕不上傳任何第三方伺服器。
-- **線上搜尋資料傳輸說明**：搜尋線上字幕時，片名（或 IMDb ID）會傳送到上述字幕網站；**其他播放器（免登入）** 模式也會先將片名傳送到 **Cinemeta**（Stremio 電影與劇集資料庫），僅在比對成功時才繼續向字幕網站搜尋。**你的帳號、密碼與 API KEY 絕不會傳送給這些網站。**
+- **線上搜尋資料傳輸說明**：搜尋線上字幕時，片名（或 IMDb ID）會傳送到上述字幕網站；**其他播放器（免登入）** 模式也會先將片名傳送到 **Cinemeta**（Stremio 電影與劇集資料庫），僅在比對成功時才繼續向字幕網站搜尋。**Wikidata** 可能會收到 IMDb ID 以核對片名；仍然無法辨認的片名則可能會傳送給你設定的 AI 引擎。**你的帳號、密碼與 API KEY 絕不會傳送給這些網站。**
 - **純區網掃碼頁**：手機輔助頁僅在顯示 QR Code 時短暫開啟於家中區域網路的隨機一次性路徑，完成即關閉。
-- **超輕量約 886 KB、零第三方依賴**：純 Java 編寫、安裝檔僅約 886 KB，支援 **Android 9+（Android TV / Google TV / 手機 / 平板）** 與 **Fire OS 7+**，開源、無廣告、無分析追蹤。
+- **超輕量約 923 KB、零第三方依賴**：純 Java 編寫、安裝檔僅約 923 KB，支援 **Android 9+（Android TV / Google TV / 手機 / 平板）** 與 **Fire OS 7+**，開源、無廣告、無分析追蹤。
 
 ### 🌏 完整 20 種語言
 

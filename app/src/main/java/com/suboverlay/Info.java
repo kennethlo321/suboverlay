@@ -11,7 +11,7 @@ import org.json.JSONObject;
 final class Info {
     String title = "", itemId, series = "", audio = "";
     String name = "", originalTitle = "", seriesName = "", imdb = "";
-    int season, episode;
+    int season, episode, year;
     long duration;
     String sourceId = "";                               // the version being played, "" if the server didn't say
     String localSig = "";                               // local video + sidecar + toggle fingerprint for Other Players
@@ -38,6 +38,7 @@ final class Info {
             i.imdb = o.optString("imdb");
             i.season = o.optInt("season", 0);
             i.episode = o.optInt("episode", 0);
+            i.year = o.optInt("year", 0);
             i.duration = o.optLong("duration", 0);
             JSONArray a = o.getJSONArray("tracks");
             for (int k = 0; k < a.length(); k++) {
@@ -97,7 +98,7 @@ final class Info {
                 .put("mediaId", mediaId == null ? "" : mediaId)
                 .put("name", name).put("originalTitle", originalTitle)
                 .put("seriesName", seriesName).put("imdb", imdb).put("season", season).put("episode", episode)
-                .put("duration", duration).put("tracks", a).put("imageTracks", imgs).toString()).apply();
+                .put("year", year).put("duration", duration).put("tracks", a).put("imageTracks", imgs).toString()).apply();
     }
 
     /** Returns all known subtitle tracks (both text and image) for player subtitle state matching. */

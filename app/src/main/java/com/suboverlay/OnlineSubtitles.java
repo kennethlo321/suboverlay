@@ -19,18 +19,23 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.charset.Charset;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipEntry;
@@ -163,7 +168,12 @@ final class OnlineSubtitles {
 
     /** Backwards-compatible keyless search. */
     static List<Result> search(Info info, String show, boolean includeFallback) {
-        return search(info, show, includeFallback, Keys.EMPTY);
+        return search(info, show, null, includeFallback, Keys.EMPTY, true);
+    }
+
+    /** Backwards-compatible search (unrestricted language fallback, e.g. manual search). */
+    static List<Result> search(Info info, String show, boolean includeFallback, Keys keys) {
+        return search(info, show, null, includeFallback, keys, true);
     }
 
     /**
@@ -171,7 +181,7 @@ final class OnlineSubtitles {
      * Primary pass: OpenSubtitles v3, Subvault/Gestdown (TV), SubDL (if key), SubSource (if key).
      * Fallback/manual pass: Podnapisi, Xunlei.
      */
-    static List<Result> search(Info info, String show, boolean includeFallback, Keys keys) {
+    static List<Result> search(Info info, String show, String subLang, boolean includeFallback, Keys keys, boolean hasAi) {
         List<Result> all = new ArrayList<>();
         if (info == null) return all;
         Keys k = keys == null ? Keys.EMPTY : keys;
@@ -221,14 +231,17 @@ final class OnlineSubtitles {
 
         filterCandidates(info, all);
         dedupe(all);
-        rank(all, show, info.audio, info.duration);
+        if (!includeFallback) {
+            filterAutoLanguages(all, show, subLang, info.audio, hasAi);
+        }
+        rank(all, show, subLang, info.audio, info.duration);
         return all;
     }
 
     /**
      * Filters out online candidates whose duration wildly disagrees with the video, whose explicit
      * episode tag contradicts the video's episode, or (for title-based search providers) whose title
-     * does not match the video.
+     * or release year does not match the video.
      */
     static void filterCandidates(Info info, List<Result> list) {
         if (info == null || list == null || list.isEmpty()) return;
@@ -242,7 +255,106 @@ final class OnlineSubtitles {
         boolean titleSearched = XL.equals(r.provider) || PN.equals(r.provider)
                 || ((SD.equals(r.provider) || SS.equals(r.provider)) && (info.imdb == null || info.imdb.trim().isEmpty()));
         if (titleSearched && !matchesTitle(info, r.title)) return false;
+        if (titleSearched && !matchesReleaseYear(info, r.title)) return false;
         return true;
+    }
+
+    private static final Pattern RELEASE_YEAR_TOKEN = Pattern.compile(
+            "(?:^|[^\\p{L}\\p{N}])((?:19|20)\\d{2})(?=$|[^\\p{L}\\p{N}])");
+    private static final Pattern PAREN_YEAR_TOKEN = Pattern.compile(
+            "[(\\[]((?:19|20)\\d{2})[)\\]]");
+
+    /** Backwards-compatible alias for {@link #matchesReleaseYear(Info, String)}. */
+    static boolean matchesMovieYear(Info info, String candidateTitle) {
+        return matchesReleaseYear(info, candidateTitle);
+    }
+
+    /**
+     * Validates explicit release years in title-searched candidates while ignoring year-like numbers
+     * that belong to the title itself (e.g. 1917, 2012, Blade Runner 2049, Wonder Woman 1984, 1923).
+     * <ul>
+     *   <li>Movies: candidate year must be within +-1 year of {@code Info.year}.</li>
+     *   <li>Series: candidate year must not be more than 1 year earlier than {@code Info.year}
+     *       (later years are kept since they may indicate a later season's air year).</li>
+     *   <li>Candidates with no explicit year are kept.</li>
+     * </ul>
+     */
+    static boolean matchesReleaseYear(Info info, String candidateTitle) {
+        if (info == null || info.year <= 0) return true;
+        if (candidateTitle == null || candidateTitle.trim().isEmpty()) return true;
+        boolean isSeries = info.season > 0 || info.episode > 0;
+
+        String clean = candidateTitle.replaceAll("(?i)\\.(?:srt|ass|ssa|vtt|sub|zip)$", "");
+        List<String> knownTitles = new ArrayList<>();
+        Set<String> seenNorm = new HashSet<>();
+        for (String rawTitle : new String[] { info.seriesName, info.name, info.originalTitle }) {
+            if (rawTitle == null || rawTitle.trim().isEmpty()) continue;
+            String n = normTitle(rawTitle);
+            if (!n.isEmpty() && seenNorm.add(n)) knownTitles.add(rawTitle.trim());
+        }
+        knownTitles.sort((a, b) -> Integer.compare(b.length(), a.length()));
+
+        Set<Integer> titleYears = new HashSet<>();
+        boolean strippedTitle = false;
+        String masked = clean;
+        for (String t : knownTitles) {
+            List<String> tokens = splitTitleTokenList(t);
+            if (tokens.isEmpty()) continue;
+            for (String tok : tokens) {
+                if (tok.matches("(?:19|20)\\d{2}")) {
+                    try { titleYears.add(Integer.parseInt(tok)); } catch (NumberFormatException ignored) {}
+                }
+            }
+            StringBuilder rx = new StringBuilder("(?iu)(?:^|[^\\p{L}\\p{N}])");
+            for (int i = 0; i < tokens.size(); i++) {
+                if (i > 0) rx.append("[^\\p{L}\\p{N}]+");
+                rx.append(Pattern.quote(tokens.get(i)));
+            }
+            rx.append("(?=$|[^\\p{L}\\p{N}])");
+            Pattern titlePat = Pattern.compile(rx.toString());
+            Matcher tm = titlePat.matcher(masked);
+            if (tm.find()) {
+                strippedTitle = true;
+                boolean singleYearTitle = tokens.size() == 1 && tokens.get(0).matches("(?:19|20)\\d{2}");
+                masked = singleYearTitle ? tm.replaceFirst(" ") : tm.replaceAll(" ");
+            }
+        }
+
+        int maxYear = GenericMediaClient.maxValidReleaseYear();
+        Set<Integer> parenYears = new HashSet<>();
+        Matcher pm = PAREN_YEAR_TOKEN.matcher(masked);
+        while (pm.find()) {
+            int y = Integer.parseInt(pm.group(1));
+            if (y >= 1900 && y <= maxYear) parenYears.add(y);
+        }
+
+        List<Integer> explicitYears = new ArrayList<>();
+        Matcher ym = RELEASE_YEAR_TOKEN.matcher(masked);
+        while (ym.find()) {
+            int y = Integer.parseInt(ym.group(1));
+            if (y < 1900 || y > maxYear) continue;
+            if (!strippedTitle && titleYears.contains(y) && !parenYears.contains(y)) continue;
+            explicitYears.add(y);
+        }
+
+        if (explicitYears.isEmpty()) return true;
+        for (int y : explicitYears) {
+            if (isSeries) {
+                if (y >= info.year - 1) return true;
+            } else {
+                if (Math.abs(y - info.year) <= 1) return true;
+            }
+        }
+        return false;
+    }
+
+    private static List<String> splitTitleTokenList(String s) {
+        List<String> out = new ArrayList<>();
+        if (s == null) return out;
+        for (String p : s.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")) {
+            if (!p.isEmpty()) out.add(p);
+        }
+        return out;
     }
 
     /** Rejects candidates whose known duration differs by more than max(2 min, 25% of video duration). */
@@ -252,81 +364,608 @@ final class OnlineSubtitles {
         return Math.abs(videoDurMs - subDurMs) <= maxDiff;
     }
 
+    private static final Pattern EPISODE_TAG_CHECK = Pattern.compile(
+            "(?i)(?:(?<![A-Za-z0-9])S(\\d{1,2})\\s*[._-]?\\s*E(\\d{1,3})(?![A-Za-z0-9])"
+            + "|(?<![A-Za-z0-9])(\\d{1,2})x(\\d{1,3})(?![A-Za-z0-9])"
+            + "|[\\[\\(]\\s*(\\d{1,2})\\.(\\d{1,3})\\s*[\\]\\)])");
+
     /** If both the video and the subtitle filename specify season/episode, they must agree. */
     static boolean matchesEpisodeTag(Info info, String candidateTitle) {
         if (info == null || info.season <= 0 || info.episode <= 0 || candidateTitle == null || candidateTitle.isEmpty()) {
             return true;
         }
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?i)(?:\\bS(\\d{1,2})\\s*[._-]?\\s*E(\\d{1,3})\\b|\\b(\\d{1,2})x(\\d{1,3})\\b)").matcher(candidateTitle);
+        Matcher m = EPISODE_TAG_CHECK.matcher(candidateTitle);
         if (!m.find()) return true;
-        int s = Integer.parseInt(m.group(1) != null ? m.group(1) : m.group(3));
-        int e = Integer.parseInt(m.group(2) != null ? m.group(2) : m.group(4));
+        int s = Integer.parseInt(m.group(1) != null ? m.group(1) : (m.group(3) != null ? m.group(3) : m.group(5)));
+        int e = Integer.parseInt(m.group(2) != null ? m.group(2) : (m.group(4) != null ? m.group(4) : m.group(6)));
         return s == info.season && e == info.episode;
     }
 
-    /** Verifies a title-searched subtitle filename actually matches one of the video's known titles. */
+    private static final Pattern SUB_FILE_EXT = Pattern.compile(
+            "(?i)\\.(?:srt|ass|ssa|vtt|sub|idx|sup|zip|rar)$");
+    private static final Pattern VIDEO_FILE_EXT = Pattern.compile(
+            "(?i)\\.(?:mkv|mp4|avi|mov|m4v|webm|ts|m2ts|wmv|flv)(?:_\\d{6,})?$");
+    private static final Pattern TRAILING_TIMESTAMP = Pattern.compile("_\\d{8,}$");
+    private static final Pattern LEADING_BRACKET_GROUP = Pattern.compile(
+            "^\\s*(?:\\[[^\\]]*\\]|【[^】]*】)\\s*");
+    private static final Pattern LEADING_INDEX_PREFIX = Pattern.compile(
+            "^\\s*\\d{1,3}\\s*[.\\-_、）)]\\s*(.+)$");
+
+    private static final Pattern EPISODE_CUT = Pattern.compile(
+            "(?i)(?:"
+            + "(?<![A-Za-z0-9])[\\[\\(]?S\\d{1,2}[\\s._-]*E\\d{1,3}(?![A-Za-z0-9])"
+            + "|(?<![A-Za-z0-9])[\\[\\(]?\\d{1,2}x\\d{1,3}(?![A-Za-z0-9])"
+            + "|[\\[\\(]\\s*\\d{1,2}\\.\\d{1,3}\\s*[\\]\\)]"
+            + "|(?<![A-Za-z0-9])[\\[\\(]?(?:E\\d{1,3}|Ep\\.?\\s*\\d{1,3}|Episode[\\s._-]*\\d{1,3})(?![A-Za-z0-9])"
+            + "|(?<![A-Za-z0-9])[\\[\\(]?(?:Season[\\s._-]*\\d{1,2}|S\\d{2})(?![A-Za-z0-9])"
+            + "|(?<![A-Za-z0-9])\\d{1,2}of\\d{1,2}(?![A-Za-z0-9])"
+            + "|第\\s*(?:\\d{1,3}|[一二三四五六七八九十零〇兩两百]{1,4})\\s*[季期集話话回]"
+            + "|시즌\\s*\\d{1,2}"
+            + "|(?<![0-9])(?:제\\s*)?\\d{1,3}\\s*화(?![\\p{L}\\p{N}])"
+            + ")");
+
+    private static final Pattern RELEASE_OR_LANG_CUT = Pattern.compile(
+            "(?i)(?:"
+            + "(?<![A-Za-z0-9])[\\[\\(]?(?:"
+            + "2160p|1080[pi]|720[pi]|576[pi]|480[pi]|360p|4k|uhd|fhd"
+            + "|blu-?ray|bdrip|brrip|bdremux|remux|web-?dl|web-?rip|webhd"
+            + "|hdtv|pdtv|sdtv|dvdrip|dvdscr|dvd|hdrip|tvrip|camrip|hdcam|telesync"
+            + "|amzn|dsnp|hmax|atvp"
+            + "|x264|x265|h\\.?264|h\\.?265|hevc|avc|xvid|divx|av1|vc-?1|10bit|8bit"
+            + "|hdr10\\+?|hdr|dovi|dolby[\\s._-]?vision"
+            + "|aac\\d?(?:\\.\\d)?|ac3|eac3|ddp?\\d?(?:\\.\\d)?|dts(?:-?hd)?|truehd|atmos|flac|mp3|opus|lpcm"
+            + "|repack|rerip|3d|hsbs|imax|remastered|directors?[\\s._-]?cut"
+            + "|chs(?:[&._+\\-]?eng)?|cht(?:[&._+\\-]?eng)?|eng[&._+\\-]?(?:chs|cht)"
+            + "|hans|hant|big5|gbk?|zht|zhs|zho|zh-?tw|zh-?cn|zh-?hk|eng|jpn|kor|sdh|bilingual"
+            + ")(?![A-Za-z0-9])"
+            + "|(?:双语|雙語|简英|繁英|中英|简中|繁中|简体|繁體|中字|特效字幕|国英|國英|三声轨|三聲軌)"
+            + ")");
+
+    private static final Pattern TRAILING_AMBIGUOUS_LANG = Pattern.compile(
+            "(?i)^(.*?\\S)[\\s._\\-\\[\\(]+(?:english|chinese|japanese|korean|french|german|spanish|portuguese|italian|russian|arabic|thai|vietnamese|indonesian|turkish|polish|dutch|hindi|czech|ukrainian|forced|cc)[\\]\\)]*$");
+
+    private static final Pattern TRAILING_COUNTRY_CODE = Pattern.compile(
+            "(?i)^(.*?\\S)(?:[\\s._\\-]+(?:[\\(\\[]\\s*(?:US|UK|AU)\\s*[\\)\\]]|(?:US|UK|AU))|\\s*[\\(\\[]\\s*(?:US|UK|AU)\\s*[\\)\\]])$");
+
+    private static final Pattern TRAILING_BARE_EP = Pattern.compile(
+            "^(.*?\\S)[\\s._\\-]+(\\d{2,3})$");
+
+    private static final Pattern TRAILING_PAREN_YEAR = Pattern.compile(
+            "^(.*?\\S)\\s*\\(\\s*((?:19|20)\\d{2})\\s*\\)$");
+
+    private static final Pattern COMBINING_LATIN_DIACRITICS = Pattern.compile("[\\u0300-\\u036F]+");
+
+    private static final Pattern SEQ_DECIMAL = Pattern.compile("(?<![0-9A-Za-z])([12]\\.\\d)(?![0-9A-Za-z])");
+    private static final Pattern SEQ_SMALL_INT = Pattern.compile("(?<![0-9A-Za-z])([2-9])(?![0-9A-Za-z])");
+    private static final Pattern SEQ_ROMAN = Pattern.compile(
+            "(?i)(?<![\\p{L}\\p{N}])(ii|iii|iv|vi|vii|viii|ix)(?![\\p{L}\\p{N}])");
+    private static final Pattern SEQ_PART = Pattern.compile(
+            "(?i)(?<![\\p{L}\\p{N}])(?:part|pt\\.?)\\s*[._-]?\\s*(two|three|four|five|six|seven|eight|nine|ii|iii|iv|v|vi|vii|viii|ix|[2-9])(?![\\p{L}\\p{N}])");
+    private static final Pattern SEQ_CJK_BU = Pattern.compile("第\\s*([二三四五六七八九])\\s*[部集]");
+
+    private static final Map<String, String> ROMAN_TO_ARABIC = new HashMap<>();
+    private static final Map<String, String> WORD_TO_ARABIC = new HashMap<>();
+    static {
+        ROMAN_TO_ARABIC.put("i", "1");
+        ROMAN_TO_ARABIC.put("ii", "2");
+        ROMAN_TO_ARABIC.put("iii", "3");
+        ROMAN_TO_ARABIC.put("iv", "4");
+        ROMAN_TO_ARABIC.put("v", "5");
+        ROMAN_TO_ARABIC.put("vi", "6");
+        ROMAN_TO_ARABIC.put("vii", "7");
+        ROMAN_TO_ARABIC.put("viii", "8");
+        ROMAN_TO_ARABIC.put("ix", "9");
+        ROMAN_TO_ARABIC.put("x", "10");
+        ROMAN_TO_ARABIC.put("xi", "11");
+        ROMAN_TO_ARABIC.put("xii", "12");
+        ROMAN_TO_ARABIC.put("xiii", "13");
+        ROMAN_TO_ARABIC.put("xiv", "14");
+        ROMAN_TO_ARABIC.put("xv", "15");
+
+        WORD_TO_ARABIC.put("two", "2");
+        WORD_TO_ARABIC.put("three", "3");
+        WORD_TO_ARABIC.put("four", "4");
+        WORD_TO_ARABIC.put("five", "5");
+        WORD_TO_ARABIC.put("six", "6");
+        WORD_TO_ARABIC.put("seven", "7");
+        WORD_TO_ARABIC.put("eight", "8");
+        WORD_TO_ARABIC.put("nine", "9");
+        WORD_TO_ARABIC.put("二", "2");
+        WORD_TO_ARABIC.put("三", "3");
+        WORD_TO_ARABIC.put("四", "4");
+        WORD_TO_ARABIC.put("五", "5");
+        WORD_TO_ARABIC.put("六", "6");
+        WORD_TO_ARABIC.put("七", "7");
+        WORD_TO_ARABIC.put("八", "8");
+        WORD_TO_ARABIC.put("九", "9");
+    }
+
+    /**
+     * Strictly verifies that a title-searched subtitle filename belongs to the playing video.
+     * Extracts the title portion (stripping extensions, leading group/index tags, episode markers,
+     * release/language info, and years), normalizes titles, and supports bilingual script segments
+     * and {@code @@} / {@code /} alternative names while rejecting sequel mismatches and missing
+     * expected titles.
+     */
     static boolean matchesTitle(Info info, String candidateTitle) {
         if (info == null || candidateTitle == null || candidateTitle.trim().isEmpty()) return false;
-        String candClean = candidateTitle.replaceAll("(?i)\\.(?:srt|ass|ssa|vtt|sub|zip)$", "");
-        String candNorm = normTitle(candClean);
-        if (candNorm.isEmpty()) return false;
-        java.util.Set<String> candTokens = splitTitleTokens(candClean);
 
-        String[] expected = {
-                info.seriesName,
-                info.name,
-                info.originalTitle,
-                Info.plain(info.title)
-        };
-        boolean hasAnyExpected = false;
-        for (String exp : expected) {
-            if (exp == null || exp.trim().isEmpty()) continue;
-            hasAnyExpected = true;
-            String expNorm = normTitle(exp);
-            if (expNorm.isEmpty()) continue;
-            if (candNorm.equals(expNorm)) return true;
-            // Substring match (e.g. "thematrix19991080p" contains "thematrix", or CJK title inside release name)
-            int minLen = containsCjk(expNorm) ? 2 : 4;
-            if (expNorm.length() >= minLen && candNorm.contains(expNorm)) return true;
-            if (candNorm.length() >= minLen && expNorm.contains(candNorm)
-                    && candNorm.length() * 10 >= expNorm.length() * 6) return true;
-
-            java.util.Set<String> expTokens = splitTitleTokens(exp);
-            if (!expTokens.isEmpty() && !candTokens.isEmpty()) {
-                int overlap = 0;
-                for (String t : expTokens) if (candTokens.contains(t)) overlap++;
-                if (expTokens.size() == 1) {
-                    if (overlap == 1) return true;
-                } else if (overlap * 5 >= expTokens.size() * 3) {
-                    return true;
-                }
+        List<String> expectedRaw = new ArrayList<>();
+        addExpectedTitle(expectedRaw, info.seriesName);
+        addExpectedTitle(expectedRaw, info.name);
+        addExpectedTitle(expectedRaw, info.originalTitle);
+        if (info.title != null && !info.title.trim().isEmpty()) {
+            addExpectedTitle(expectedRaw, Info.plain(info.title));
+            if (info.title.indexOf('|') >= 0) {
+                addExpectedTitle(expectedRaw, firstTitlePart(info.title));
             }
         }
-        return !hasAnyExpected;
-    }
+        if (expectedRaw.isEmpty()) return false;
 
-    private static String normTitle(String s) {
-        return s == null ? "" : s.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", "");
-    }
+        Set<String> expectedNorms = new HashSet<>();
+        Set<String> expectedSequels = new HashSet<>();
+        for (String raw : expectedRaw) {
+            String n = normalizeTitle(raw);
+            if (!n.isEmpty()) expectedNorms.add(n);
+            expectedSequels.addAll(extractSequelMarkers(raw));
+        }
+        if (expectedNorms.isEmpty()) return false;
 
-    private static boolean containsCjk(String s) {
-        for (int i = 0; i < s.length(); i++) {
-            Character.UnicodeScript sc = Character.UnicodeScript.of(s.charAt(i));
-            if (sc == Character.UnicodeScript.HAN || sc == Character.UnicodeScript.HIRAGANA
-                    || sc == Character.UnicodeScript.KATAKANA || sc == Character.UnicodeScript.HANGUL) {
+        boolean isSeries = info.season > 0 && info.episode > 0;
+        String[] atParts = candidateTitle.split("@@");
+        for (String atPart : atParts) {
+            if (atPart == null || atPart.trim().isEmpty()) continue;
+            if (matchesSingleCandidatePart(atPart, expectedNorms, expectedSequels, isSeries, info.season, info.episode)) {
                 return true;
             }
         }
         return false;
     }
 
-    private static java.util.Set<String> splitTitleTokens(String s) {
-        java.util.Set<String> out = new java.util.LinkedHashSet<>();
-        if (s == null) return out;
-        for (String p : s.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")) {
-            if (!p.isEmpty()) out.add(p);
+    private static void addExpectedTitle(List<String> out, String raw) {
+        if (raw == null) return;
+        String t = raw.trim();
+        if (t.isEmpty()) return;
+        out.add(t);
+        Matcher py = TRAILING_PAREN_YEAR.matcher(t);
+        if (py.matches()) {
+            String withoutYear = py.group(1).trim();
+            if (!withoutYear.isEmpty()) out.add(withoutYear);
+        }
+    }
+
+    private static boolean matchesSingleCandidatePart(String raw, Set<String> expectedNorms,
+            Set<String> expectedSequels, boolean isSeries, int season, int episode) {
+        String cleaned = stripExtensions(raw);
+        if (cleaned.isEmpty()) return false;
+        cleaned = stripLeadingBrackets(cleaned);
+        if (cleaned.isEmpty()) return false;
+
+        List<String> baseVariants = new ArrayList<>(2);
+        baseVariants.add(cleaned);
+        Matcher idx = LEADING_INDEX_PREFIX.matcher(cleaned);
+        if (idx.matches()) {
+            String withoutIdx = stripLeadingBrackets(idx.group(1));
+            if (!withoutIdx.isEmpty()) baseVariants.add(withoutIdx);
+        }
+
+        for (String variant : baseVariants) {
+            String titleCore = cutEpisodeAndRelease(variant);
+            if (titleCore.isEmpty()) continue;
+            List<String> titleForms = buildTitleForms(titleCore, isSeries, season, episode);
+            for (String form : titleForms) {
+                if (matchesTitleForm(form, expectedNorms, expectedSequels)) return true;
+            }
+        }
+        return false;
+    }
+
+    private static String stripExtensions(String s) {
+        String cur = s.trim();
+        for (int i = 0; i < 3; i++) {
+            String next = SUB_FILE_EXT.matcher(cur).replaceFirst("");
+            next = TRAILING_TIMESTAMP.matcher(next).replaceFirst("");
+            next = VIDEO_FILE_EXT.matcher(next).replaceFirst("");
+            next = next.trim();
+            if (next.equals(cur)) break;
+            cur = next;
+        }
+        return cur;
+    }
+
+    private static String stripLeadingBrackets(String s) {
+        String cur = s.trim();
+        while (true) {
+            Matcher m = LEADING_BRACKET_GROUP.matcher(cur);
+            if (!m.find()) break;
+            String rest = cur.substring(m.end()).trim();
+            if (rest.isEmpty()) break;
+            cur = rest;
+        }
+        return trimSeparators(cur);
+    }
+
+    private static String cutEpisodeAndRelease(String s) {
+        String cur = s;
+        Matcher ep = EPISODE_CUT.matcher(cur);
+        if (ep.find() && ep.start() > 0) {
+            String before = trimSeparators(cur.substring(0, ep.start()));
+            if (!before.isEmpty()) cur = before;
+        }
+        Matcher rel = RELEASE_OR_LANG_CUT.matcher(cur);
+        if (rel.find() && rel.start() > 0) {
+            String before = trimSeparators(cur.substring(0, rel.start()));
+            if (!before.isEmpty()) cur = before;
+        }
+        return trimSeparators(cur);
+    }
+
+    private static List<String> buildTitleForms(String titleCore, boolean isSeries, int season, int episode) {
+        LinkedHashSet<String> forms = new LinkedHashSet<>();
+        forms.add(titleCore);
+
+        // Strip trailing ambiguous language words (e.g. ".English", ".Forced") without breaking titles like "Johnny English"
+        String langTrimmed = titleCore;
+        for (int i = 0; i < 2; i++) {
+            Matcher lm = TRAILING_AMBIGUOUS_LANG.matcher(langTrimmed);
+            if (!lm.matches()) break;
+            String before = trimSeparators(lm.group(1));
+            if (before.isEmpty() || before.equals(langTrimmed)) break;
+            langTrimmed = before;
+            forms.add(langTrimmed);
+        }
+
+        // Strip release year (and anything after it) while keeping titles like "1917", "2012", "Wonder Woman 1984"
+        List<String> snapshot = new ArrayList<>(forms);
+        for (String f : snapshot) {
+            String cut1 = cutAtReleaseYear(f);
+            if (cut1 != null && !cut1.isEmpty()) {
+                forms.add(cut1);
+                String cut2 = cutAtReleaseYear(cut1);
+                if (cut2 != null && !cut2.isEmpty()) forms.add(cut2);
+            }
+        }
+
+        // Allow trailing country code (US, UK, AU) after the title
+        snapshot = new ArrayList<>(forms);
+        for (String f : snapshot) {
+            Matcher cm = TRAILING_COUNTRY_CODE.matcher(f);
+            if (cm.matches()) {
+                String before = trimSeparators(cm.group(1));
+                if (!before.isEmpty()) forms.add(before);
+            }
+        }
+
+        // For series, allow a trailing bare episode number (e.g. "House of Cards.01.srt" for S01E01)
+        if (isSeries) {
+            snapshot = new ArrayList<>(forms);
+            int combinedSe = season * 100 + episode;
+            for (String f : snapshot) {
+                Matcher bm = TRAILING_BARE_EP.matcher(f);
+                if (bm.matches()) {
+                    String numTok = bm.group(2);
+                    try {
+                        int val = Integer.parseInt(numTok);
+                        if (val == episode || (season > 0 && val == combinedSe)) {
+                            String before = trimSeparators(bm.group(1));
+                            if (!before.isEmpty()) forms.add(before);
+                        }
+                    } catch (NumberFormatException ignored) {}
+                }
+            }
+        }
+
+        return new ArrayList<>(forms);
+    }
+
+    private static String cutAtReleaseYear(String s) {
+        int maxYear = GenericMediaClient.maxValidReleaseYear();
+        Matcher m = RELEASE_YEAR_TOKEN.matcher(s);
+        int lastCut = -1;
+        while (m.find()) {
+            int y = Integer.parseInt(m.group(1));
+            if (y < 1900 || y > maxYear) continue;
+            int cutPos = m.start(1);
+            if (cutPos > 0 && (s.charAt(cutPos - 1) == '(' || s.charAt(cutPos - 1) == '[')) {
+                cutPos--;
+            }
+            String before = trimSeparators(s.substring(0, cutPos));
+            if (!before.isEmpty()) lastCut = cutPos;
+        }
+        if (lastCut <= 0) return null;
+        return trimSeparators(s.substring(0, lastCut));
+    }
+
+    private static boolean matchesTitleForm(String form, Set<String> expectedNorms, Set<String> expectedSequels) {
+        String wholeNorm = normalizeTitle(form);
+        if (!wholeNorm.isEmpty() && expectedNorms.contains(wholeNorm)) return true;
+
+        // Handle "/" or "／" separated alternative names within the title portion
+        if (form.indexOf('/') >= 0 || form.indexOf('／') >= 0) {
+            String[] slashParts = form.split("[/／]+");
+            List<String> nonEmpty = new ArrayList<>();
+            for (String p : slashParts) {
+                String t = trimSeparators(p);
+                if (!t.isEmpty()) nonEmpty.add(t);
+            }
+            if (nonEmpty.size() >= 2) {
+                for (int i = 0; i < nonEmpty.size(); i++) {
+                    if (matchesSegmentOrWhole(nonEmpty.get(i), expectedNorms, expectedSequels)
+                            && !hasConflictingSequelInSiblings(nonEmpty, i, expectedSequels)) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return matchesScriptSegments(form, expectedNorms, expectedSequels);
+    }
+
+    private static boolean matchesSegmentOrWhole(String part, Set<String> expectedNorms, Set<String> expectedSequels) {
+        String n = normalizeTitle(part);
+        if (!n.isEmpty() && expectedNorms.contains(n)) return true;
+        Matcher cm = TRAILING_COUNTRY_CODE.matcher(part);
+        if (cm.matches()) {
+            String withoutCountry = normalizeTitle(cm.group(1));
+            if (!withoutCountry.isEmpty() && expectedNorms.contains(withoutCountry)) return true;
+        }
+        return matchesScriptSegments(part, expectedNorms, expectedSequels);
+    }
+
+    private static boolean matchesScriptSegments(String text, Set<String> expectedNorms, Set<String> expectedSequels) {
+        List<String> segs = splitByScript(text);
+        if (segs.size() < 2) return false;
+        for (int i = 0; i < segs.size(); i++) {
+            String seg = segs.get(i);
+            String segNorm = normalizeTitle(seg);
+            boolean matched = !segNorm.isEmpty() && expectedNorms.contains(segNorm);
+            if (!matched) {
+                Matcher cm = TRAILING_COUNTRY_CODE.matcher(seg);
+                if (cm.matches()) {
+                    String withoutCountry = normalizeTitle(cm.group(1));
+                    matched = !withoutCountry.isEmpty() && expectedNorms.contains(withoutCountry);
+                }
+            }
+            if (matched && !hasConflictingSequelInSiblings(segs, i, expectedSequels)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasConflictingSequelInSiblings(List<String> parts, int matchedIdx, Set<String> expectedSequels) {
+        for (int j = 0; j < parts.size(); j++) {
+            if (j == matchedIdx) continue;
+            Set<String> siblingSequels = extractSequelMarkers(parts.get(j));
+            for (String seq : siblingSequels) {
+                if (!expectedSequels.contains(seq)) return true;
+            }
+        }
+        return false;
+    }
+
+    private static Set<String> extractSequelMarkers(String s) {
+        Set<String> out = new HashSet<>();
+        if (s == null || s.isEmpty()) return out;
+
+        String masked = s;
+        Matcher dm = SEQ_DECIMAL.matcher(masked);
+        StringBuffer sb = new StringBuffer();
+        while (dm.find()) {
+            out.add(dm.group(1));
+            dm.appendReplacement(sb, " ");
+        }
+        dm.appendTail(sb);
+        masked = sb.toString();
+
+        Matcher im = SEQ_SMALL_INT.matcher(masked);
+        while (im.find()) out.add(im.group(1));
+
+        Matcher rm = SEQ_ROMAN.matcher(masked);
+        while (rm.find()) {
+            String mapped = ROMAN_TO_ARABIC.get(rm.group(1).toLowerCase(Locale.ROOT));
+            if (mapped != null) out.add(mapped);
+        }
+
+        Matcher pm = SEQ_PART.matcher(masked);
+        while (pm.find()) {
+            String raw = pm.group(1).toLowerCase(Locale.ROOT);
+            String mapped = WORD_TO_ARABIC.get(raw);
+            if (mapped == null) mapped = ROMAN_TO_ARABIC.get(raw);
+            out.add(mapped != null ? mapped : raw);
+        }
+
+        Matcher cm = SEQ_CJK_BU.matcher(masked);
+        while (cm.find()) {
+            String mapped = WORD_TO_ARABIC.get(cm.group(1));
+            if (mapped != null) out.add(mapped);
         }
         return out;
+    }
+
+    private static final int SCRIPT_NONE = 0;
+    private static final int SCRIPT_CJK = 1;
+    private static final int SCRIPT_LATIN = 2;
+    private static final int SCRIPT_OTHER = 3;
+
+    private static int scriptGroup(char ch) {
+        if (!Character.isLetter(ch)) return SCRIPT_NONE;
+        Character.UnicodeScript sc = Character.UnicodeScript.of(ch);
+        if (sc == Character.UnicodeScript.HAN || sc == Character.UnicodeScript.HIRAGANA
+                || sc == Character.UnicodeScript.KATAKANA || sc == Character.UnicodeScript.HANGUL) {
+            return SCRIPT_CJK;
+        }
+        if (sc == Character.UnicodeScript.LATIN) return SCRIPT_LATIN;
+        return SCRIPT_OTHER;
+    }
+
+    /**
+     * Splits a bilingual title part into contiguous segments by script group (CJK vs Latin vs other),
+     * attaching neutral digits to whichever adjacent title segment they belong to.
+     */
+    static List<String> splitByScript(String s) {
+        List<String> out = new ArrayList<>();
+        if (s == null || s.isEmpty()) return out;
+
+        int curScript = SCRIPT_NONE;
+        StringBuilder cur = new StringBuilder();
+        StringBuilder pending = new StringBuilder();
+
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            int sg = scriptGroup(ch);
+            if (sg == SCRIPT_NONE) {
+                pending.append(ch);
+                continue;
+            }
+            if (curScript == SCRIPT_NONE) {
+                String pend = pending.toString();
+                if (hasDigit(pend) && endsWithSeparator(pend)) {
+                    String digitSeg = trimSeparators(pend);
+                    if (!digitSeg.isEmpty()) out.add(digitSeg);
+                } else {
+                    cur.append(pend);
+                }
+                pending.setLength(0);
+                cur.append(ch);
+                curScript = sg;
+            } else if (sg == curScript) {
+                cur.append(pending).append(ch);
+                pending.setLength(0);
+            } else {
+                String pend = pending.toString();
+                pending.setLength(0);
+                if (hasDigit(pend)) {
+                    if (endsWithSeparator(pend)) {
+                        int lastDig = lastDigitIndex(pend);
+                        cur.append(pend, 0, lastDig + 1);
+                        String finished = trimSeparators(cur.toString());
+                        if (!finished.isEmpty()) out.add(finished);
+                        cur.setLength(0);
+                        cur.append(ch);
+                    } else {
+                        int firstDig = firstDigitIndex(pend);
+                        String finished = trimSeparators(cur.toString());
+                        if (!finished.isEmpty()) out.add(finished);
+                        cur.setLength(0);
+                        cur.append(pend, firstDig, pend.length()).append(ch);
+                    }
+                } else {
+                    String finished = trimSeparators(cur.toString());
+                    if (!finished.isEmpty()) out.add(finished);
+                    cur.setLength(0);
+                    cur.append(ch);
+                }
+                curScript = sg;
+            }
+        }
+        if (pending.length() > 0 && hasDigit(pending.toString())) {
+            cur.append(pending);
+        }
+        String last = trimSeparators(cur.toString());
+        if (!last.isEmpty()) out.add(last);
+        return out;
+    }
+
+    private static boolean hasDigit(String s) {
+        for (int i = 0; i < s.length(); i++) {
+            if (Character.isDigit(s.charAt(i))) return true;
+        }
+        return false;
+    }
+
+    private static int firstDigitIndex(String s) {
+        for (int i = 0; i < s.length(); i++) {
+            if (Character.isDigit(s.charAt(i))) return i;
+        }
+        return -1;
+    }
+
+    private static int lastDigitIndex(String s) {
+        for (int i = s.length() - 1; i >= 0; i--) {
+            if (Character.isDigit(s.charAt(i))) return i;
+        }
+        return -1;
+    }
+
+    private static boolean endsWithSeparator(String s) {
+        if (s.isEmpty()) return false;
+        char last = s.charAt(s.length() - 1);
+        return !Character.isLetterOrDigit(last);
+    }
+
+    private static String trimSeparators(String s) {
+        if (s == null || s.isEmpty()) return "";
+        int start = 0;
+        int end = s.length();
+        while (start < end && isEdgeTrimChar(s.charAt(start))) start++;
+        while (end > start && isEdgeTrimChar(s.charAt(end - 1))) end--;
+        return s.substring(start, end);
+    }
+
+    private static boolean isEdgeTrimChar(char c) {
+        return Character.isWhitespace(c) || c == '.' || c == '_' || c == '-' || c == '–' || c == '—'
+                || c == ':' || c == ';' || c == ',' || c == '|' || c == '[' || c == ']' || c == '(' || c == ')'
+                || c == '【' || c == '】' || c == '·' || c == '・';
+    }
+
+    /**
+     * Normalizes a title for strict comparison: case-insensitive, Traditional->Simplified Chinese,
+     * Latin diacritics folded (é -> e) while preserving Japanese dakuten and Korean Hangul,
+     * "&" unified with "and", punctuation stripped, optional leading The/A/An removed,
+     * and trailing Roman numeral converted to Arabic (last token only).
+     */
+    static String normalizeTitle(String s) {
+        if (s == null) return "";
+        String t = s.trim();
+        if (t.isEmpty()) return "";
+        if (containsHan(t)) {
+            t = Traditional.toSimplified(t);
+        }
+        t = Normalizer.normalize(t, Normalizer.Form.NFKD);
+        t = COMBINING_LATIN_DIACRITICS.matcher(t).replaceAll("");
+        t = Normalizer.normalize(t, Normalizer.Form.NFC);
+        t = t.toLowerCase(Locale.ROOT);
+        t = t.replace("ø", "o").replace("ł", "l").replace("đ", "d")
+                .replace("æ", "ae").replace("œ", "oe").replace("ß", "ss");
+        t = t.replace("&", " and ");
+        t = t.replace("'", "").replace("\u2019", "").replace("\u2018", "");
+
+        String[] rawParts = t.split("[^\\p{L}\\p{N}]+");
+        List<String> tokens = new ArrayList<>();
+        for (String p : rawParts) {
+            if (!p.isEmpty()) tokens.add(p);
+        }
+        if (tokens.isEmpty()) return "";
+
+        if (tokens.size() > 1) {
+            String first = tokens.get(0);
+            if ("the".equals(first) || "a".equals(first) || "an".equals(first)) {
+                tokens.remove(0);
+            }
+        }
+        if (tokens.size() > 1) {
+            int lastIdx = tokens.size() - 1;
+            String arabic = ROMAN_TO_ARABIC.get(tokens.get(lastIdx));
+            if (arabic != null) {
+                tokens.set(lastIdx, arabic);
+            }
+        }
+
+        StringBuilder sb = new StringBuilder();
+        for (String tok : tokens) sb.append(tok);
+        return sb.toString();
+    }
+
+    private static String normTitle(String s) {
+        return s == null ? "" : s.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", "");
+    }
+
+    private static boolean containsHan(String s) {
+        for (int i = 0; i < s.length(); i++) {
+            if (Character.UnicodeScript.of(s.charAt(i)) == Character.UnicodeScript.HAN) return true;
+        }
+        return false;
     }
 
     private static void runParallel(List<Callable<List<Result>>> tasks, List<Result> out, long timeoutMs) {
@@ -1063,30 +1702,93 @@ final class OnlineSubtitles {
     }
 
 
+    private static boolean isChineseMain(String show) {
+        return show == null || show.isEmpty() || show.startsWith("zh") || "both".equals(show);
+    }
+
+    private static String normalizeKnownLang(String raw) {
+        if (raw == null || raw.trim().isEmpty()) return "";
+        String norm = normalizeLang(raw);
+        return "und".equals(norm) ? "" : norm;
+    }
+
     private static String wantedLang(String show, String audio) {
-        if (show == null || show.isEmpty() || show.startsWith("zh") || "both".equals(show)) return "zh";
+        if (isChineseMain(show)) return "zh";
         if ("src".equals(show)) return normalizeLang(audio);
         if (show.startsWith("pt")) return "pt";
         return normalizeLang(show);
     }
 
-    /** Orders candidates by target language fit, provider reliability, and duration match. */
-    static void rank(List<Result> list, String show, String audio, long videoDuration) {
-        final String target = wantedLang(show, audio);
-        final boolean preferSimp = "zh-CN".equals(show);
-        Collections.sort(list, Comparator.comparingInt(r -> score(r, target, preferSimp, videoDuration)));
+    private static String secondaryLang(String subLang, String audio) {
+        if (subLang == null || subLang.trim().isEmpty() || "off".equals(subLang)) return "";
+        if ("src".equals(subLang)) return normalizeKnownLang(audio);
+        if (subLang.startsWith("zh")) return "zh";
+        if (subLang.startsWith("pt")) return "pt";
+        return normalizeKnownLang(subLang);
     }
 
-    private static int score(Result r, String wanted, boolean preferSimp, long videoDuration) {
+    /**
+     * In automatic mode without AI configured, restricts candidates to the user's main subtitle
+     * language, configured secondary subtitle language, or English so non-Chinese users never
+     * auto-display Chinese or other unrelated languages. Unchanged when main is "src" or AI is set.
+     */
+    static void filterAutoLanguages(List<Result> list, String show, String subLang, String audio, boolean hasAi) {
+        if (list == null || list.isEmpty() || hasAi || "src".equals(show)) return;
+        String mainWanted = wantedLang(show, audio);
+        String subWanted = secondaryLang(subLang, audio);
+        list.removeIf(r -> r == null || !isAllowedAutoLang(r.lang, mainWanted, subWanted));
+    }
+
+    private static boolean isAllowedAutoLang(String candidateLang, String mainWanted, String subWanted) {
+        if (candidateLang == null || candidateLang.isEmpty() || "und".equals(candidateLang)) return false;
+        if (!mainWanted.isEmpty() && !"und".equals(mainWanted) && mainWanted.equals(candidateLang)) return true;
+        if (!subWanted.isEmpty() && !"und".equals(subWanted) && subWanted.equals(candidateLang)) return true;
+        return "en".equals(candidateLang);
+    }
+
+    /** Backwards-compatible ranking without a secondary subtitle language. */
+    static void rank(List<Result> list, String show, String audio, long videoDuration) {
+        rank(list, show, null, audio, videoDuration);
+    }
+
+    /** Orders candidates by target language fit, provider reliability, and duration match. */
+    static void rank(List<Result> list, String show, String subLang, String audio, long videoDuration) {
+        final String target = wantedLang(show, audio);
+        final boolean chineseMain = isChineseMain(show);
+        final boolean preferSimp = "zh-CN".equals(show);
+        final String subTarget = secondaryLang(subLang, audio);
+        final boolean preferSubSimp = "zh-CN".equals(subLang);
+        final String audioLang = normalizeKnownLang(audio);
+        Collections.sort(list, Comparator.comparingInt(
+                r -> score(r, target, chineseMain, preferSimp, subTarget, preferSubSimp, audioLang, videoDuration)));
+    }
+
+    private static int score(Result r, String wanted, boolean chineseMain, boolean preferSimp,
+            String subTarget, boolean preferSubSimp, String audioLang, long videoDuration) {
         int s = 0;
-        if (wanted.equals(r.lang)) {
-            if ("zh".equals(wanted)) s += (preferSimp ? !r.traditional : r.traditional) ? 0 : 10;
-        } else if ("zh".equals(r.lang)) {
-            s += (preferSimp ? !r.traditional : r.traditional) ? 30 : 40;
-        } else if ("en".equals(r.lang)) {
-            s += 60;
+        if (chineseMain) {
+            if ("zh".equals(r.lang)) {
+                s += (preferSimp ? !r.traditional : r.traditional) ? 0 : 10;
+            } else if ("en".equals(r.lang)) {
+                s += 60;
+            } else {
+                s += 100;
+            }
         } else {
-            s += 100;
+            if (!wanted.isEmpty() && !"und".equals(wanted) && wanted.equals(r.lang)) {
+                s += 0;
+            } else if (!subTarget.isEmpty() && subTarget.equals(r.lang)) {
+                s += 50;
+                if ("zh".equals(subTarget)) {
+                    s += (preferSubSimp ? !r.traditional : r.traditional) ? 0 : 10;
+                }
+            } else if (!audioLang.isEmpty() && audioLang.equals(r.lang)) {
+                s += 100;
+            } else if ("en".equals(r.lang)) {
+                s += 150;
+            } else {
+                s += 200;
+            }
         }
         // Prefer exact IMDb-matched sources (OS/SubDL/SubSource) > series-matched (Subvault) > Podnapisi > fuzzy Xunlei
         if (GD.equals(r.provider)) s += 2;

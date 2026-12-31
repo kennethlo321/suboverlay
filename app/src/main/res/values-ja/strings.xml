@@ -124,7 +124,7 @@
     <string name="pos_bottom_high">画面下部（高め）</string>
     <string name="pos_top_low">画面上部（低め）</string>
     <string name="pos_top_edge">画面最上部</string>
-    <string name="ai_disclaimer">⚠️ このアプリはオープンソースです。AI の API KEY は%1$s内にのみ保存され、字幕翻訳時に選択した AI プロバイダーへ直接送信されるだけで、他のサーバーへアップロードされることはありません。従量課金制 API をご利用の場合は使用量を確認し、上限を設定してください。料金・利用枠・翻訳精度・第三者規約に関する責任はすべて利用者に帰属し、本アプリは一切の責任を負いません。</string>
+    <string name="ai_disclaimer">⚠️ このアプリはオープンソースです。AI の API KEY は%1$s内にのみ保存され、字幕翻訳や作品名の識別時にのみ、選択した AI プロバイダーへ直接送信されます。他のサーバーへアップロードされることはありません。有料・従量課金制の API をご利用の場合は使用量を確認し、上限を設定してください。料金・利用枠・翻訳精度・第三者規約に関する責任はすべて利用者に帰属し、本アプリは一切の責任を負いません。</string>
     <string name="plat_disclaimer">⚠️ このアプリはオープンソースです。サーバー URL・アカウント・パスワード・トークンは%1$s内にのみ保存され、選択したメディアサーバーにのみ直接送信されます（他のサーバーへ送信されることはありません）。QR ログインはローカル Wi-Fi 内のみで通信します（公衆 Wi-Fi では使用しないでください）。正当な権限のあるライブラリのみで利用し、外部サービスの変更やアカウント管理・著作権等のリスクは利用者の責任となります。</string>
     <string name="whats_new_title">SubOverlay v%s の新機能</string>
     <string name="whats_new_loading">リリースノートを読み込み中…</string>
@@ -162,7 +162,7 @@
     <string name="plat_other_subtitle">ログイン不要</string>
     <string name="plat_other_none">0 件有効</string>
     <string name="plat_other_short_desc">ログイン不要。ローカル字幕の読み込みや作品名での検索に対応。</string>
-    <string name="plat_other_desc">サーバーへのログイン不要。必要な言語のローカル字幕がある場合はタイトルを送信しません（「オンライン検索優先」選択時を除く）。オンライン検索が必要な場合のみ作品識別のためにタイトルを Cinemeta に送信し、一致した場合のみ OpenSubtitles、Subvault、Podnapisi、Xunlei（設定時は SubDL/SubSource）で検索します。動画ファイルは端末外に送信されません。AI 翻訳を使うと、字幕テキストは選択した AI サービスに送信されます。</string>
+    <string name="plat_other_desc">サーバーへのログイン不要。必要な言語のローカル字幕がある場合はタイトルを送信しません（「オンライン検索優先」選択時を除く）。オンライン検索が必要な場合は作品識別のためにタイトルを Cinemeta に送信し、IMDb ID を使って Wikidata でタイトルを照合します（タイトル自体は送信しません）。一致した場合のみ OpenSubtitles、Subvault、Podnapisi、Xunlei（設定時は SubDL/SubSource）で検索します。動画ファイルは端末外に送信されません。AI 翻訳を使うと、字幕テキストが選択した AI サービスに送信されます。また、照合しても動画を識別できない場合は、タイトルも選択した AI サービスに送信されます。</string>
     <string name="plat_other_choose">+ インストール済みの他のアプリを選択</string>
     <string name="plat_other_picker_title">インストール済みプレーヤーを選択</string>
     <string name="plat_other_picker_empty">起動可能な他のアプリが見つかりません。</string>
@@ -210,6 +210,7 @@
     <string name="err_ssl">TLS/SSL 接続に失敗しました。</string>
     <string name="err_conn_failed">接続に失敗しました（%1$s）。</string>
     <string name="err_conn_failed_generic">接続に失敗しました。</string>
+    <string name="err_kodi_local_unreachable">Kodi に接続できません。まずこの端末で Kodi を開いてから、戻って再試行してください。</string>
     <string name="ai_err_bad_key">%1$s の API KEY が無効です</string>
     <string name="ai_err_quota">%1$s の1日の上限に達しました</string>
     <string name="ai_err_region">%1$s はこの地域では利用できません</string>

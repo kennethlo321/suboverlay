@@ -15,7 +15,7 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · **한국어**
 
-`886 KB` · `Android 9+ (TV / Google TV / 스마트폰 / 태블릿)` · `Fire OS 7+` · `루팅 불필요` · `PC 불필요` · `20개 언어`
+`923 KB` · `Android 9+ (TV / Google TV / 스마트폰 / 태블릿)` · `Fire OS 7+` · `루팅 불필요` · `PC 불필요` · `20개 언어`
 
 </div>
 
@@ -56,8 +56,8 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 
 1. **미디어 서버에 반드시 로그인해야 하나요?**
    **필수는 아닙니다.** SubOverlay는 두 가지 모드를 지원합니다:
-   - **미디어 서버 API 모드** (**Emby, Jellyfin, Kodi, Plex, Silo, Stremio** 및 서드파티 클라이언트 19개): 로그인하면 내장 텍스트 자막, IMDb ID, 정확한 시즌/에피소드 정보를 읽어 토큰 소비 없는 내장 자막과 AI 번역을 모두 사용할 수 있습니다.
-   - **기타 플레이어(로그인 불필요) 모드** (VLC, mpv, Next Player, Nuvio 등 16개 + 사용자 지정 앱): 서버 로그인 없이 재생 중인 제목을 **Cinemeta**로 보내 알려진 영화·시리즈인지 확인하고, **일치하는 경우에만** 온라인 자막 사이트(**OpenSubtitles, Subvault, Podnapisi, Xunlei**, 설정 시 **SubDL / SubSource**)를 검색합니다. 일치하지 않는 개인·로컬 영상의 제목은 다른 자막 사이트로 전송되지 않습니다. 파일에 필요한 자막이 이미 있으면 제목은 전혀 전송되지 않습니다. AI 번역이 필요하면 자막 텍스트는 선택한 AI 엔진으로만 전송됩니다.
+   - **미디어 서버 API 모드** (**Emby, Jellyfin, Kodi, Plex, Silo, Stremio** 및 서드파티 클라이언트 19개): 로그인하면 내장 텍스트 자막, IMDb ID, 정확한 시즌/에피소드 정보를 읽어 토큰 소비 없는 내장 자막과 AI 번역을 모두 사용할 수 있습니다. 같은 기기의 Kodi는 주소나 비밀번호가 필요 없습니다. Kodi를 먼저 연 다음 SubOverlay에서 **연결**을 누르세요.
+   - **기타 플레이어(로그인 불필요) 모드** (VLC, mpv, Next Player, Nuvio 등 16개 + 사용자 지정 앱): 서버 로그인 없이 재생 중인 제목을 **Cinemeta**로 보내 알려진 영화·시리즈인지 확인하고(어떤 언어의 제목이든 인식되며, **Wikidata**는 IMDb ID로만 확인하고 제목은 받지 않습니다), **일치하는 경우에만** 온라인 자막 사이트(**OpenSubtitles, Subvault, Podnapisi, Xunlei**, 설정 시 **SubDL / SubSource**)를 검색합니다. 일치하지 않는 개인·로컬 영상의 제목은 다른 자막 사이트로 전송되지 않습니다. 파일에 필요한 자막이 이미 있으면 제목은 전혀 전송되지 않습니다. AI 번역이 필요하면 자막 텍스트는 선택한 AI 엔진으로만 전송됩니다. 그래도 영상을 식별할 수 없고 AI 엔진이 설정되어 있으면, 원제를 찾기 위해 제목이 해당 엔진으로 전송됩니다. 동영상 파일명, 카메라 파일명, 20분 미만의 영상은 이 용도로 절대 전송되지 않습니다.
 
 2. **영상에 원하는 주 자막과 보조 자막이 이미 있으면 온라인 검색이나 AI를 호출하나요?**
    **아니요 (기본 자동 모드).** 서버의 기존 텍스트 자막을 그대로 받아 400밀리초 이내로 타임라인을 맞춘 뒤 원하는 위치에 표시합니다 — **온라인 검색 없음, AI 호출 없음, 토큰 소비 0**. (번체 중국어를 선택했는데 간체만 있을 경우 기기 내에서 무료 변환합니다.)
@@ -87,9 +87,9 @@ AI가 응답하지 않으면 설정해 둔 다른 AI로 전환할 수 있습니�
 ### 🔒 개인정보 보호 및 보안 최우선
 
 - **기기 내 하드웨어 암호화:** 모든 AI API 키와 미디어 서버 토큰은 **AndroidKeyStore AES-256-GCM**으로 기기 내부에 암호화 저장되며 외부 서버로 전송되지 않습니다.
-- **온라인 검색 전송 정보 안내**: 온라인 자막을 검색할 때 영상 제목(또는 IMDb ID)이 위 자막 사이트로 전송됩니다. **기타 플레이어(로그인 불필요)** 모드에서는 먼저 제목을 **Cinemeta**(Stremio 영화/시리즈 데이터베이스)로 보내며 일치하는 경우에만 자막 사이트를 검색합니다. **계정, 비밀번호, API KEY는 이 사이트들로 절대 전송되지 않습니다.**
+- **온라인 검색 전송 정보 안내**: 온라인 자막을 검색할 때 영상 제목(또는 IMDb ID)이 위 자막 사이트로 전송됩니다. **기타 플레이어(로그인 불필요)** 모드에서는 먼저 제목을 **Cinemeta**(Stremio 영화/시리즈 데이터베이스)로 보내며 일치하는 경우에만 자막 사이트를 검색합니다. **Wikidata**는 제목 확인을 위해 IMDb ID를 받을 수 있으며, 그래도 식별되지 않는 제목은 설정해 둔 AI 엔진으로 전송될 수 있습니다. **계정, 비밀번호, API KEY는 이 사이트들로 절대 전송되지 않습니다.**
 - **로컬 전용 QR 페이지:** 스마트폰 도우미 페이지는 QR 코드 표시 중에만 가정용 LAN의 임의 일회성 경로로 열리고 완료 즉시 닫힙니다.
-- **초경량 886 KB · 외부 라이브러리 제로:** 순수 Java로 작성된 약 886 KB APK, **Android 9+(Android TV / Google TV / 스마트폰 / 태블릿)** 및 **Fire OS 7+** 지원, 오픈소스, 광고 없음, 추적 없음.
+- **초경량 923 KB · 외부 라이브러리 제로:** 순수 Java로 작성된 약 923 KB APK, **Android 9+(Android TV / Google TV / 스마트폰 / 태블릿)** 및 **Fire OS 7+** 지원, 오픈소스, 광고 없음, 추적 없음.
 
 ### 🌏 20개 언어 완벽 지원
 

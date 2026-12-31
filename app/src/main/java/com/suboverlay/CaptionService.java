@@ -446,6 +446,9 @@ public class CaptionService extends NotificationListenerService implements Share
     private final ServerClock serverClock = new ServerClock();
     private String serverItemId;
     private MediaClient serverClient;
+    private boolean serverPollInFlight;
+    private boolean serverPollPendingImmediate;
+    private boolean serverPollPendingCheckItem;
     private AudioManager audioManager;
     private volatile boolean mediaAudioActive;
     private final AudioManager.AudioPlaybackCallback audioCallback = new AudioManager.AudioPlaybackCallback() {
@@ -485,6 +488,10 @@ public class CaptionService extends NotificationListenerService implements Share
                 screenOff = false;
                 main.post(() -> {
                     check();
+                    if (serverClockMode && !serverClockStopped && !screenOff
+                            && serverClient != null && serverItemId != null) {
+                        triggerImmediateServerPoll(false);
+                    }
                     scheduleImageSubPollIfNeeded();
                 });
             }
@@ -784,8 +791,8 @@ public class CaptionService extends NotificationListenerService implements Share
                 if (!watched.containsKey(tok)) {
                     final MediaSession.Token tokenRef = tok;
                     MediaController.Callback cb = new MediaController.Callback() {
-                        @Override public void onPlaybackStateChanged(PlaybackState s) { reselectFromWatched(); }
-                        @Override public void onMetadataChanged(MediaMetadata m) { reselectFromWatched(); }
+                        @Override public void onPlaybackStateChanged(PlaybackState s) { reselectFromWatched(true, false); }
+                        @Override public void onMetadataChanged(MediaMetadata m) { reselectFromWatched(true, true); }
                         @Override public void onSessionDestroyed() {
                             MediaController dead = watched.remove(tokenRef);
                             MediaController.Callback deadCb = watchedCallbacks.remove(tokenRef);
@@ -824,6 +831,10 @@ public class CaptionService extends NotificationListenerService implements Share
     }
 
     private void reselectFromWatched() {
+        reselectFromWatched(false, false);
+    }
+
+    private void reselectFromWatched(boolean fromCallback, boolean metadataChanged) {
         if (prefs == null || !prefs.getBoolean("on", true)) { hardStop(); return; }
         List<MediaController> list = new ArrayList<>(watched.values());
         String fgApp = front != null ? front.current() : null;
@@ -848,7 +859,7 @@ public class CaptionService extends NotificationListenerService implements Share
             }
         }
         if (player != null && found != null && player.getSessionToken().equals(found.getSessionToken())) {
-            check();
+            check(fromCallback, metadataChanged);
             return;
         }
         if (player != null || found == null) {
@@ -857,7 +868,7 @@ public class CaptionService extends NotificationListenerService implements Share
         player = found;
         activePkg = found == null ? null : found.getPackageName();
         clock.setLateMs(Clock.lateMsForPackage(activePkg));
-        check();
+        check(false, false);
     }
 
     private boolean hasOtherActiveWatchedPlayer(MediaController exclude) {
@@ -872,6 +883,10 @@ public class CaptionService extends NotificationListenerService implements Share
 
     /** A new video, a stop, or just a new position. */
     private void check() {
+        check(false, false);
+    }
+
+    private void check(boolean fromCallback, boolean metadataChanged) {
         if (prefs == null || !prefs.getBoolean("on", true)) { hardStop(); return; }
         PlaybackState s = player == null ? null : player.getPlaybackState();
         MediaMetadata m = player == null ? null : player.getMetadata();
@@ -962,12 +977,15 @@ public class CaptionService extends NotificationListenerService implements Share
             pauseTranslators(true);
             return;
         }
-        if (normalActive && serverClockMode) {
+        long metaDur = m.getLong(MediaMetadata.METADATA_KEY_DURATION);
+        boolean forceServerClock = normalActive && supportsSessions
+                && shouldUseServerClockWhenActive(activePkg, metaDur);
+        if (normalActive && !forceServerClock && serverClockMode) {
             serverClockMode = false;
             serverMetaNullMode = false;
             serverClock.reset();
             main.removeCallbacks(serverPoll);
-        } else if (serverFallback) {
+        } else if (serverFallback || forceServerClock) {
             serverClockMode = true;
             serverMetaNullMode = false;
         }
@@ -990,14 +1008,15 @@ public class CaptionService extends NotificationListenerService implements Share
         String videoKey = videoCacheKey(activePkg, title, mediaId);
         boolean seen = isVisible(s);
         if (seen && !videoKey.equals(video)) {
-            boolean keepServerMode = serverFallback;
+            boolean keepServerMode = serverFallback || forceServerClock;
             forget();
             serverClockMode = keepServerMode;
             video = videoKey;
-            if (!title.replace("|", "").isEmpty() || !mediaId.isEmpty()) {
+            if (!title.replace("|", "").isEmpty() || !mediaId.isEmpty()
+                    || "kodi".equals(MediaClient.platformForPackage(activePkg))) {
                 final String pkgSnap = activePkg;
                 final String mediaIdSnap = mediaId;
-                final long durSnap = m.getLong(MediaMetadata.METADATA_KEY_DURATION);
+                final long durSnap = metaDur;
                 final int mineSnap = load;
                 Info cached = Info.read(prefs);
                 boolean known = isCachedInfoMatch(cached, pkgSnap, title, mediaIdSnap);
@@ -1014,6 +1033,10 @@ public class CaptionService extends NotificationListenerService implements Share
                     main.postDelayed(pendingFind, FIND_DEBOUNCE_MS);
                 }
             }
+        } else if (seen && fromCallback && serverClockMode && !serverClockStopped && !screenOff
+                && serverClient != null && serverItemId != null) {
+            boolean checkItem = metadataChanged && "kodi".equals(MediaClient.platformForPackage(activePkg));
+            triggerImmediateServerPoll(checkItem);
         }
         main.removeCallbacks(watch);
         main.postDelayed(watch, longPaused ? 5000 : 1000);
@@ -1126,13 +1149,35 @@ public class CaptionService extends NotificationListenerService implements Share
         return t;
     }
 
-    /** For Silo, Info cache matches only when both title and mediaId match. */
+    /**
+     * Kodi sets MediaMetadata.METADATA_KEY_DURATION = 0 and never updates it, so Android clamps
+     * PlaybackState.getPosition() to 0. Keep serverClockMode active for Kodi when duration <= 0;
+     * all other players continue using MediaSession timing when normalActive.
+     */
+    static boolean shouldUseServerClockWhenActive(String pkg, long metadataDurationMs) {
+        return "kodi".equals(MediaClient.platformForPackage(pkg)) && metadataDurationMs <= 0L;
+    }
+
+    /** For Kodi, cached Info is reusable only when live itemId and duration both match. */
+    static boolean isKodiCachedInfoMatch(Info cached, String liveItemId, long liveDurationMs) {
+        if (cached == null || liveItemId == null || liveItemId.isEmpty()) return false;
+        if (!liveItemId.equals(cached.itemId)) return false;
+        if (liveDurationMs <= 0L && cached.duration <= 0L) return true;
+        if (liveDurationMs <= 0L || cached.duration <= 0L) return false;
+        return Math.abs(liveDurationMs - cached.duration) <= 2_000L;
+    }
+
+    /** For Silo, Info cache matches only when both title and mediaId match; Kodi verifies live itemId + duration in find(). */
     static boolean isCachedInfoMatch(Info cached, String pkg, String title, String mediaId) {
         if (cached == null || title == null || !title.equals(cached.title)) return false;
-        if ("silo".equals(MediaClient.platformForPackage(pkg))) {
+        String plat = MediaClient.platformForPackage(pkg);
+        if ("silo".equals(plat)) {
             String cur = mediaId == null ? "" : mediaId.trim();
             String old = cached.mediaId == null ? "" : cached.mediaId.trim();
             return cur.equals(old);
+        }
+        if ("kodi".equals(plat)) {
+            return false;
         }
         return true;
     }
@@ -1198,6 +1243,9 @@ public class CaptionService extends NotificationListenerService implements Share
         serverClock.reset();
         serverItemId = null;
         serverClient = null;
+        serverPollInFlight = false;
+        serverPollPendingImmediate = false;
+        serverPollPendingCheckItem = false;
         video = null;
         activeInfo = null;
         cues = null;
@@ -1339,7 +1387,7 @@ public class CaptionService extends NotificationListenerService implements Share
                     video = "server:" + itemId;
                     long nowRt = SystemClock.elapsedRealtime();
                     serverClock.reset();
-                    serverClock.onPoll(st.positionMs, st.paused, nowRt);
+                    serverClock.onPoll(st.positionMs, st.paused, st.speed, nowRt);
                     main.removeCallbacks(serverPoll);
                     if (!screenOff) main.postDelayed(serverPoll, serverClock.nextPollDelayMs(nowRt));
                 });
@@ -1367,9 +1415,26 @@ public class CaptionService extends NotificationListenerService implements Share
         });
     }
 
+    private void triggerImmediateServerPoll(boolean checkItemChange) {
+        if (!serverClockMode || serverClockStopped || screenOff || serverClient == null || serverItemId == null) return;
+        if (serverPollInFlight) {
+            serverPollPendingImmediate = true;
+            if (checkItemChange) serverPollPendingCheckItem = true;
+            return;
+        }
+        main.removeCallbacks(serverPoll);
+        pollServerClock(checkItemChange);
+    }
+
     private void pollServerClock() {
+        pollServerClock(false);
+    }
+
+    private void pollServerClock(boolean checkItemChange) {
         if (!serverClockMode || serverClockStopped || screenOff || serverClient == null || serverItemId == null) return;
         if (worker == null || worker.isShutdown()) return;
+        if (serverPollInFlight) return;
+        serverPollInFlight = true;
         final int mine = load;
         final MediaClient c = serverClient;
         final String id = serverItemId;
@@ -1377,12 +1442,14 @@ public class CaptionService extends NotificationListenerService implements Share
         final String pkgSnap = activePkg;
         final String buildModel = Build.MODEL == null ? "" : Build.MODEL;
         final String devName = globalDeviceName();
+        final boolean verifyKodiItem = checkItemChange && (c instanceof Kodi);
         worker.execute(() -> {
             try {
                 MediaClient.SessionState st = metaNull
                         ? c.deviceSession(pkgSnap, buildModel, devName)
-                        : c.sessionState(id);
+                        : (verifyKodiItem ? ((Kodi) c).sessionStateWithItem() : c.sessionState(id));
                 post(mine, () -> {
+                    serverPollInFlight = false;
                     if (!serverClockMode || screenOff) return;
                     if (st == null || !st.active || st.ambiguous) {
                         serverClockStopped = true;
@@ -1400,18 +1467,41 @@ public class CaptionService extends NotificationListenerService implements Share
                         discoverDeviceSession(pkgSnap, load);
                         return;
                     }
+                    // Kodi switched to another version/item with the same MediaMetadata title
+                    if (verifyKodiItem && st.playing != null && st.playing.itemId != null
+                            && !st.playing.itemId.isEmpty()
+                            && !isKodiCachedInfoMatch(activeInfo, st.playing.itemId, st.durationMs)) {
+                        forget();
+                        check(false, false);
+                        return;
+                    }
                     long nowRt = SystemClock.elapsedRealtime();
-                    serverClock.onPoll(st.positionMs, st.paused, nowRt);
+                    serverClock.onPoll(st.positionMs, st.paused, st.speed, nowRt);
                     updatePlayerImageSubState(st.subtitleIndex);
                     show(isVisible(player == null ? null : player.getPlaybackState()));
                     main.removeCallbacks(serverPoll);
-                    if (!screenOff) main.postDelayed(serverPoll, serverClock.nextPollDelayMs(nowRt));
+                    if (serverPollPendingImmediate) {
+                        boolean nextCheck = serverPollPendingCheckItem;
+                        serverPollPendingImmediate = false;
+                        serverPollPendingCheckItem = false;
+                        pollServerClock(nextCheck);
+                    } else if (!screenOff) {
+                        main.postDelayed(serverPoll, serverClock.nextPollDelayMs(nowRt));
+                    }
                 });
             } catch (Exception e) {
                 post(mine, () -> {
+                    serverPollInFlight = false;
                     if (serverClockMode && !serverClockStopped && !screenOff) {
                         main.removeCallbacks(serverPoll);
-                        main.postDelayed(serverPoll, serverClock.nextPollDelayMs(SystemClock.elapsedRealtime()));
+                        if (serverPollPendingImmediate) {
+                            boolean nextCheck = serverPollPendingCheckItem;
+                            serverPollPendingImmediate = false;
+                            serverPollPendingCheckItem = false;
+                            pollServerClock(nextCheck);
+                        } else {
+                            main.postDelayed(serverPoll, serverClock.nextPollDelayMs(SystemClock.elapsedRealtime()));
+                        }
                     }
                 });
             }
@@ -1436,10 +1526,15 @@ public class CaptionService extends NotificationListenerService implements Share
                 MediaClient client = initialClient;
                 if (client instanceof GenericMediaClient) {
                     ((GenericMediaClient) client).setCancelFlag(cancel);
+                } else if (client instanceof Kodi) {
+                    ((Kodi) client).setCancelFlag(cancel);
                 }
                 // The same video as last time (this service was restarted, or it was paused for long): all known already
                 Info info = Info.read(prefs);
                 boolean known = isCachedInfoMatch(info, pkg, title, mediaId);
+                if (client instanceof Kodi) {
+                    ((Kodi) client).setCachedHint(info);
+                }
                 if (known && info.itemId != null && info.itemId.startsWith("local_")
                         && !(client instanceof GenericMediaClient) && OtherPlayersConfig.isEnabled(prefs, pkg)) {
                     GenericMediaClient gc = new GenericMediaClient(pkg, this, prefs);
@@ -1489,37 +1584,51 @@ public class CaptionService extends NotificationListenerService implements Share
                     if (p == null) {
                         Log.i(TAG, "platform query platform=" + client.platformId()
                                 + " ms=" + (SystemClock.elapsedRealtime() - qStart) + " result=not_found");
-                        // For Other Players, null means neither local subtitles nor Cinemeta matched: stop silently.
+                        // For Other Players (and Kodi privacy-gated misses), stop silently.
                         if ("other".equals(client.platformId())) return;
+                        if (client instanceof Kodi && ((Kodi) client).wasPrivacyRejected()) return;
                         if (attempt < TRIES) again(pkg, title, mediaId, duration, mine, attempt + 1, 0);
                         else post(mine, () -> showImmediateNotice(NoticePolicy.KEY_NO_VIDEO, tr(R.string.notice_no_video)));
                         return;
                     }
                     if (p.music) return;
-                    info = client.info(p);
-                    info.title = title;
-                    info.mediaId = mediaId == null ? "" : mediaId;
-                    info.save(prefs);
-                    Log.i(TAG, "platform query platform=" + client.platformId()
-                            + " ms=" + (SystemClock.elapsedRealtime() - qStart)
-                            + " result=ok tracks=" + info.tracks.size() + " img=" + info.imageTracks.size());
+                    if (client instanceof Kodi
+                            && isKodiCachedInfoMatch(info, p.itemId, ((Kodi) client).lastDurationMs())
+                            && info.imdb != null && !info.imdb.isEmpty()) {
+                        known = true;
+                        Log.i(TAG, "platform query platform=kodi ms=" + (SystemClock.elapsedRealtime() - qStart)
+                                + " result=cache_hit");
+                    } else {
+                        info = client.info(p);
+                        info.title = title;
+                        info.mediaId = mediaId == null ? "" : mediaId;
+                        info.save(prefs);
+                        Log.i(TAG, "platform query platform=" + client.platformId()
+                                + " ms=" + (SystemClock.elapsedRealtime() - qStart)
+                                + " result=ok tracks=" + info.tracks.size() + " img=" + info.imageTracks.size());
+                    }
                 }
                 if (mine != load || cancel.get()) return;
                 boolean skipServerSessions = "other".equals(client.platformId()) || "silo".equals(client.platformId());
                 if (!skipServerSessions && info.itemId != null && !info.itemId.isEmpty()) {
                     final MediaClient sc = client;
                     final String sid = info.itemId;
+                    final MediaClient.SessionState initState = (client instanceof Kodi) ? ((Kodi) client).lastSessionState() : null;
                     post(mine, () -> {
                         serverClient = sc;
                         serverItemId = sid;
                         if (serverClockMode && !serverClockStopped && !screenOff) {
-                            main.removeCallbacks(serverPoll);
-                            pollServerClock();
+                            if (initState != null && initState.active && !serverClock.isInitialized()) {
+                                long nowRt = SystemClock.elapsedRealtime();
+                                serverClock.onPoll(initState.positionMs, initState.paused, initState.speed, nowRt);
+                                show(isVisible(player == null ? null : player.getPlaybackState()));
+                            }
+                            triggerImmediateServerPoll(false);
                         }
                     });
                 }
                 prepare(client, info, mine, known);
-                if (known && !skipServerSessions && mine == load) choiceInPlayer(client, info, duration, mine);
+                if (known && !skipServerSessions && !(client instanceof Kodi) && mine == load) choiceInPlayer(client, info, duration, mine);
             } catch (MkvSubtitles.CancelledException ignored) {
                 // Playback stopped or switched while scanning local subtitles or waiting on Silo: abort silently.
             } catch (Exception e) {
@@ -1687,7 +1796,7 @@ public class CaptionService extends NotificationListenerService implements Share
                 if (isLocal) {
                     boolean resolved = (client instanceof GenericMediaClient)
                             ? ((GenericMediaClient) client).ensureOnlineMetadata(info)
-                            : GenericMediaClient.resolveCinemetaInto(info);
+                            : GenericMediaClient.resolveCinemetaInto(prefs, info);
                     if (resolved) {
                         try { info.save(prefs); } catch (Exception ignored) {}
                     } else {
@@ -1700,7 +1809,7 @@ public class CaptionService extends NotificationListenerService implements Share
                     post(mine, () -> startProgressNotice(NoticePolicy.KEY_SEARCHING_ONLINE, tr(R.string.notice_searching_online)));
                     List<OnlineSubtitles.Result> found;
                     try {
-                        found = OnlineSubtitles.search(info, mainLang, false, OnlineSubtitles.Keys.from(prefs));
+                        found = OnlineSubtitles.search(info, mainLang, subLang, false, OnlineSubtitles.Keys.from(prefs), hasKey);
                     } catch (Exception ignored) {
                         Log.i(TAG, "online search results=0 ms=" + (SystemClock.elapsedRealtime() - sStart) + " status=error");
                         throw ignored;
@@ -1721,13 +1830,13 @@ public class CaptionService extends NotificationListenerService implements Share
                     if (isLocal) {
                         canSearch = (client instanceof GenericMediaClient)
                                 ? ((GenericMediaClient) client).ensureOnlineMetadata(info)
-                                : GenericMediaClient.resolveCinemetaInto(info);
+                                : GenericMediaClient.resolveCinemetaInto(prefs, info);
                     }
                     if (canSearch && mine == load) {
                         post(mine, () -> startProgressNotice(NoticePolicy.KEY_SEARCHING_ONLINE, tr(R.string.notice_searching_online)));
                         List<OnlineSubtitles.Result> found;
                         try {
-                            found = OnlineSubtitles.search(info, mainLang, false, OnlineSubtitles.Keys.from(prefs));
+                            found = OnlineSubtitles.search(info, mainLang, subLang, false, OnlineSubtitles.Keys.from(prefs), hasKey);
                         } finally {
                             post(mine, () -> endProgressNotice(NoticePolicy.KEY_SEARCHING_ONLINE));
                         }
@@ -1770,8 +1879,8 @@ public class CaptionService extends NotificationListenerService implements Share
 
     /** Searches and syncs online subtitles in background while original subtitles are visible; swaps seamlessly or falls back to deferred AI. */
     private void upgradeToOnlineInBackground(MediaClient client, Info info, Emby.Subtitle refTrack,
-            List<Srt.Cue> preloadedRef, String mainLang, String mainFam, boolean requireSync,
-            int mine, OnlineWaitGate gate, Runnable startDeferredAi) {
+            List<Srt.Cue> preloadedRef, String mainLang, String subLang, String mainFam, boolean hasKey,
+            boolean requireSync, int mine, OnlineWaitGate gate, Runnable startDeferredAi) {
         Thread t = new Thread(() -> {
             boolean adopted = false;
             try {
@@ -1779,11 +1888,11 @@ public class CaptionService extends NotificationListenerService implements Share
                 if (info.itemId != null && info.itemId.startsWith("local_")) {
                     boolean resolved = (client instanceof GenericMediaClient)
                             ? ((GenericMediaClient) client).ensureOnlineMetadata(info)
-                            : GenericMediaClient.resolveCinemetaInto(info);
+                            : GenericMediaClient.resolveCinemetaInto(prefs, info);
                     if (!resolved || isOnlineAborted(mine, gate)) return;
                     try { info.save(prefs); } catch (Exception ignored) {}
                 }
-                List<OnlineSubtitles.Result> found = OnlineSubtitles.search(info, mainLang, false, OnlineSubtitles.Keys.from(prefs));
+                List<OnlineSubtitles.Result> found = OnlineSubtitles.search(info, mainLang, subLang, false, OnlineSubtitles.Keys.from(prefs), hasKey);
                 if (isOnlineAborted(mine, gate)) return;
                 List<OnlineSubtitles.Result> matched = new ArrayList<>();
                 for (OnlineSubtitles.Result r : found) if (mainFam.equals(r.lang)) matched.add(r);
@@ -1843,7 +1952,9 @@ public class CaptionService extends NotificationListenerService implements Share
         long lastEnd = 0;
         for (Srt.Cue c : cues) if (c.end > lastEnd) lastEnd = c.end;
         if (lastEnd <= 0) return false;
-        return lastEnd >= Math.round(videoDurationMs * 0.40) && lastEnd <= Math.round(videoDurationMs * 1.50);
+        long minEnd = Math.round(videoDurationMs * 0.40);
+        long maxEnd = Math.round(videoDurationMs * 1.06) + 60_000L;
+        return lastEnd >= minEnd && lastEnd <= maxEnd;
     }
 
     /** Whether an online candidate should be accepted given optional FFsubsync reference alignment. */
@@ -2233,11 +2344,11 @@ public class CaptionService extends NotificationListenerService implements Share
                     }
                 };
                 main.postDelayed(pendingOnlineWaitTimeout, AUTO_ONLINE_BUDGET_MS);
-                upgradeToOnlineInBackground(client, info, refTrack, preloadedRef, mainLang, mainFam, requireSync, mine, gate, startAi);
+                upgradeToOnlineInBackground(client, info, refTrack, preloadedRef, mainLang, subLang, mainFam, hasKey, requireSync, mine, gate, startAi);
             } else {
                 startAi.run();
                 if (canSearchOnline && netAvailable) {
-                    upgradeToOnlineInBackground(client, info, refTrack, preloadedRef, mainLang, mainFam, requireSync, mine, null, null);
+                    upgradeToOnlineInBackground(client, info, refTrack, preloadedRef, mainLang, subLang, mainFam, hasKey, requireSync, mine, null, null);
                 }
             }
             scheduleImageSubPollIfNeeded();
@@ -2331,6 +2442,11 @@ public class CaptionService extends NotificationListenerService implements Share
         if (info == null) return "";
         if (info.itemId != null && info.itemId.startsWith("local_")) {
             if (info.imdb == null || info.imdb.isEmpty()) return "";
+            return info.name == null ? "" : info.name;
+        }
+        if (info.itemId != null && info.itemId.startsWith("kodi_")) {
+            if (info.imdb == null || info.imdb.isEmpty()) return "";
+            if (info.seriesName != null && !info.seriesName.isEmpty()) return info.seriesName;
             return info.name == null ? "" : info.name;
         }
         return Info.plain(info.title);

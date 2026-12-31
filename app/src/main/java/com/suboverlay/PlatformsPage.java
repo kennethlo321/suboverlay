@@ -1615,7 +1615,11 @@ final class PlatformsPage {
         a.page.addView(connect, a.row(10));
         a.status = a.createStatusText(a.page, "", 16, GlassUi.RED_TEXT, 6);
         a.page.addView(GlassUi.settingRow(a, a.getString(R.string.btn_back), null, v -> showPlatforms(p.id, false, "plat_tv")), a.row(8));
-        (server != null ? server : user).requestFocus();
+        if ("kodi".equals(p.id) && PlatformConfig.host(a.prefs, p.id).isEmpty()) {
+            connect.requestFocus();
+        } else {
+            (server != null ? server : user).requestFocus();
+        }
     }
 
 }

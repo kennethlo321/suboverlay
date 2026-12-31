@@ -15,7 +15,7 @@ Free, open-source, no ads, no computer needed.
 
 **English** · [繁體中文](docs/readme/README.zh-TW.md) · [简体中文](docs/readme/README.zh-CN.md) · [Bahasa Indonesia](docs/readme/README.id.md) · [Čeština](docs/readme/README.cs.md) · [Deutsch](docs/readme/README.de.md) · [Español](docs/readme/README.es.md) · [Français](docs/readme/README.fr.md) · [Italiano](docs/readme/README.it.md) · [Nederlands](docs/readme/README.nl.md) · [Polski](docs/readme/README.pl.md) · [Português (Brasil)](docs/readme/README.pt-BR.md) · [Tiếng Việt](docs/readme/README.vi.md) · [Türkçe](docs/readme/README.tr.md) · [Русский](docs/readme/README.ru.md) · [Українська](docs/readme/README.uk.md) · [हिन्दी](docs/readme/README.hi.md) · [ไทย](docs/readme/README.th.md) · [日本語](docs/readme/README.ja.md) · [한국어](docs/readme/README.ko.md)
 
-`886 KB` · `Android 9+ (TV / Google TV / Phone / Tablet)` · `Fire OS 7+` · `No Root` · `No Computer Needed` · `20 Languages`
+`923 KB` · `Android 9+ (TV / Google TV / Phone / Tablet)` · `Fire OS 7+` · `No Root` · `No Computer Needed` · `20 Languages`
 
 </div>
 
@@ -56,8 +56,8 @@ Everything is designed to be transparent and avoid wasting AI tokens:
 
 1. **Do I need to sign in to a media server?**
    **Not necessarily.** SubOverlay supports two modes:
-   - **Media Server API mode** (**Emby, Jellyfin, Kodi, Plex, Silo, Stremio** and their 19 third-party clients): signing in lets SubOverlay read embedded text tracks, IMDb IDs, and exact season/episode metadata, unlocking both zero-token embedded tracks and AI translation.
-   - **Other Players (No Sign-in) mode** (VLC, mpv, Next Player, Nuvio, etc., or any installed app you pick): no server sign-in required — SubOverlay sends the active playback title to **Cinemeta** to check whether it is a known movie or TV series, and **only if matched** searches online subtitle databases (**OpenSubtitles, Subvault, Podnapisi, Xunlei**, plus **SubDL / SubSource** if configured). Titles of unmatched local or home videos are not sent to other subtitle sites. If the file already has the subtitles you need, its title is not sent at all. If AI translation is needed, the subtitle text goes only to the AI engine you chose.
+   - **Media Server API mode** (**Emby, Jellyfin, Kodi, Plex, Silo, Stremio** and their 19 third-party clients): signing in lets SubOverlay read embedded text tracks, IMDb IDs, and exact season/episode metadata, unlocking both zero-token embedded tracks and AI translation. Kodi on the same device needs no address or password: open Kodi, then press **Connect** in SubOverlay.
+   - **Other Players (No Sign-in) mode** (VLC, mpv, Next Player, Nuvio, etc., or any installed app you pick): no server sign-in required — SubOverlay sends the active playback title to **Cinemeta** to check whether it is a known movie or TV series (titles in any language work; **Wikidata** confirms them using only the IMDb ID, never the title), and **only if matched** searches online subtitle databases (**OpenSubtitles, Subvault, Podnapisi, Xunlei**, plus **SubDL / SubSource** if configured). Titles of unmatched local or home videos are not sent to other subtitle sites. If the file already has the subtitles you need, its title is not sent at all. If AI translation is needed, the subtitle text goes only to the AI engine you chose. If a video still cannot be identified and you have set up an AI engine, its title is sent to that engine to find the original title. Video file names, camera file names, and videos under 20 minutes are never sent for this.
 
 2. **The video already has my Main & Secondary subtitles — does it search online or use AI?**
    **No (in default Auto mode).** SubOverlay downloads the existing text tracks straight from your server, snaps the secondary timeline within 400 milliseconds, and renders them at your chosen positions — **no online search, no AI calls, zero tokens spent**. (If you pick Traditional Chinese and the server only has Simplified Chinese, it converts locally for free.)
@@ -87,9 +87,9 @@ If your AI stops responding, SubOverlay can move on to another AI you have set u
 ### 🔒 Privacy & Security First
 
 - **Encrypted on-device storage:** all AI API KEYs and media server tokens are encrypted locally with **AndroidKeyStore AES-256-GCM** and never uploaded to any third-party server.
-- **Online subtitle search disclosure:** when searching for online subtitles, the video title (or IMDb ID) is sent to the subtitle sites listed above; **Other Players (No Sign-in)** mode also sends the title to **Cinemeta** (Stremio's movie/TV database) first and only searches subtitle sites if matched. **Your accounts, passwords, and API KEYs are never sent to these sites.**
+- **Online subtitle search disclosure:** when searching for online subtitles, the video title (or IMDb ID) is sent to the subtitle sites listed above; **Other Players (No Sign-in)** mode also sends the title to **Cinemeta** (Stremio's movie/TV database) first and only searches subtitle sites if matched. **Wikidata** may receive the IMDb ID to confirm a title, and a title that still cannot be identified may be sent to the AI engine you set up. **Your accounts, passwords, and API KEYs are never sent to these sites.**
 - **Local-only QR pages:** phone companion pages listen only on your home LAN at a random one-time path and close immediately after use.
-- **Ultra-lightweight (886 KB) & zero third-party libraries:** pure Java APK around 886 KB, supports **Android 9+ (Android TV / Google TV / Phone / Tablet)** & **Fire OS 7+**, open-source, no ads, no analytics, no trackers.
+- **Ultra-lightweight (923 KB) & zero third-party libraries:** pure Java APK around 923 KB, supports **Android 9+ (Android TV / Google TV / Phone / Tablet)** & **Fire OS 7+**, open-source, no ads, no analytics, no trackers.
 
 ### 🌏 20 Languages
 

@@ -15,7 +15,7 @@ Gratis, open-source, geen advertenties, geen computer nodig.
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · **Nederlands** · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`886 KB` · `Android 9+ (TV / Google TV / Telefoon / Tablet)` · `Fire OS 7+` · `Geen Root` · `Geen PC nodig` · `20 Talen`
+`923 KB` · `Android 9+ (TV / Google TV / Telefoon / Tablet)` · `Fire OS 7+` · `Geen Root` · `Geen PC nodig` · `20 Talen`
 
 </div>
 
@@ -56,8 +56,8 @@ Alles is transparant ontworpen om geen AI-tokens te verspillen:
 
 1. **Moet ik inloggen bij een mediaserver?**
    **Niet per se.** SubOverlay biedt twee modi:
-   - **Mediaserver-API-modus** (**Emby, Jellyfin, Kodi, Plex, Silo, Stremio** en hun 19 third-party clients): inloggen geeft toegang tot ingebedde tekstsporen, IMDb-ID's en exacte seizoen-/afleveringsinfo voor zowel ingebedde ondertitels zonder tokens als AI-vertaling.
-   - **Modus Andere spelers (zonder aanmelden)** (VLC, mpv, Next Player, Nuvio enz. of elke gekozen app): geen serverlogin nodig — SubOverlay stuurt de actieve titel naar **Cinemeta** om te controleren of het een bekende film of serie is, en doorzoekt **alleen bij een match** online ondertiteldatabases (**OpenSubtitles, Subvault, Podnapisi, Xunlei**, plus **SubDL / SubSource** indien ingesteld). Titels van lokale of privévideo's zonder match worden niet naar andere ondertitelsites gestuurd. Heeft het bestand al de ondertitels die je nodig hebt, dan wordt de titel helemaal niet verstuurd. Is AI-vertaling nodig, dan gaat de ondertiteltekst alleen naar de AI die je hebt gekozen.
+   - **Mediaserver-API-modus** (**Emby, Jellyfin, Kodi, Plex, Silo, Stremio** en hun 19 third-party clients): inloggen geeft toegang tot ingebedde tekstsporen, IMDb-ID's en exacte seizoen-/afleveringsinfo voor zowel ingebedde ondertitels zonder tokens als AI-vertaling. Kodi op hetzelfde apparaat heeft geen adres of wachtwoord nodig: open Kodi en druk daarna op **Verbinden** in SubOverlay.
+   - **Modus Andere spelers (zonder aanmelden)** (VLC, mpv, Next Player, Nuvio enz. of elke gekozen app): geen serverlogin nodig — SubOverlay stuurt de actieve titel naar **Cinemeta** om te controleren of het een bekende film of serie is (titels in elke taal werken; **Wikidata** controleert ze alleen aan de hand van de IMDb-ID en ontvangt nooit de titel), en doorzoekt **alleen bij een match** online ondertiteldatabases (**OpenSubtitles, Subvault, Podnapisi, Xunlei**, plus **SubDL / SubSource** indien ingesteld). Titels van lokale of privévideo's zonder match worden niet naar andere ondertitelsites gestuurd. Heeft het bestand al de ondertitels die je nodig hebt, dan wordt de titel helemaal niet verstuurd. Is AI-vertaling nodig, dan gaat de ondertiteltekst alleen naar de AI die je hebt gekozen. Als een video nog steeds niet kan worden herkend en je een AI-engine hebt ingesteld, wordt de titel naar die engine gestuurd om de originele titel te vinden. Videobestandsnamen, camerabestandsnamen en video's korter dan 20 minuten worden hiervoor nooit verzonden.
 
 2. **De video heeft al mijn hoofd- en secundaire ondertitels — zoekt hij online of gebruikt hij AI?**
    **Nee (in de standaardmodus Automatisch).** SubOverlay haalt de bestaande tekstsporen direct van je server, lijnt de secundaire track binnen 400 milliseconden uit en toont ze op jouw posities — **geen online zoekopdracht, geen AI-aanroep, nul tokens verbruikt**. (Kies je Traditioneel Chinees en heeft de server alleen Vereenvoudigd Chinees, dan wordt dit lokaal gratis omgezet.)
@@ -87,9 +87,9 @@ Reageert je AI niet meer, dan kan SubOverlay overschakelen naar een andere AI di
 ### 🔒 Privacy & veiligheid voorop
 
 - **Versleutelde lokale opslag:** alle AI-API-sleutels en servertokens worden lokaal versleuteld met **AndroidKeyStore AES-256-GCM** en nooit gedeeld met derden.
-- **Gegevens bij online zoeken:** bij het zoeken naar online ondertitels wordt de videotitel (of IMDb-ID) naar de bovenstaande ondertitelsites gestuurd; de modus **Andere spelers (zonder aanmelden)** stuurt de titel ook eerst naar **Cinemeta** (de film-/seriedatabase van Stremio) en zoekt alleen verder bij een match. **Je accounts, wachtwoorden en API KEY's worden nooit naar deze sites verzonden.**
+- **Gegevens bij online zoeken:** bij het zoeken naar online ondertitels wordt de videotitel (of IMDb-ID) naar de bovenstaande ondertitelsites gestuurd; de modus **Andere spelers (zonder aanmelden)** stuurt de titel ook eerst naar **Cinemeta** (de film-/seriedatabase van Stremio) en zoekt alleen verder bij een match. **Wikidata** kan de IMDb-ID ontvangen om een titel te bevestigen, en een titel die nog steeds niet wordt herkend kan naar de door jou ingestelde AI-engine worden gestuurd. **Je accounts, wachtwoorden en API KEY's worden nooit naar deze sites verzonden.**
 - **Lokale QR-pagina's:** de telefoonpagina draait alleen op je eigen LAN op een willekeurig eenmalig pad en sluit direct na gebruik.
-- **Ultralicht (886 KB) & geen externe bibliotheken:** pure Java-APK (886 KB), ondersteunt **Android 9+ (Android TV / Google TV / Telefoon / Tablet)** & **Fire OS 7+**, open-source, zonder advertenties of trackers.
+- **Ultralicht (923 KB) & geen externe bibliotheken:** pure Java-APK (923 KB), ondersteunt **Android 9+ (Android TV / Google TV / Telefoon / Tablet)** & **Fire OS 7+**, open-source, zonder advertenties of trackers.
 
 ### 🌏 20 talen
 

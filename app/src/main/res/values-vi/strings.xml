@@ -124,7 +124,7 @@
     <string name="pos_bottom_high">Dưới (cao hơn)</string>
     <string name="pos_top_low">Trên (thấp hơn)</string>
     <string name="pos_top_edge">Sát mép trên</string>
-    <string name="ai_disclaimer">⚠️ Ứng dụng này là mã nguồn mở. API KEY AI của bạn chỉ được lưu cục bộ %1$s và gửi trực tiếp tới nhà cung cấp AI bạn chọn để dịch phụ đề, không tải lên máy chủ nào khác. Nếu dùng API trả phí, hãy theo dõi mức sử dụng và đặt giới hạn chi tiêu. Mọi chi phí API, hạn mức sử dụng, độ chính xác bản dịch và điều khoản bên thứ ba hoàn toàn do bạn chịu trách nhiệm; ứng dụng này không chịu bất kỳ trách nhiệm nào.</string>
+    <string name="ai_disclaimer">⚠️ Ứng dụng này là mã nguồn mở. API KEY AI của bạn chỉ được lưu cục bộ %1$s và chỉ được gửi trực tiếp tới nhà cung cấp AI bạn chọn khi dịch phụ đề hoặc nhận diện tiêu đề, không tải lên máy chủ nào khác. Nếu dùng API trả phí, hãy theo dõi mức sử dụng và đặt giới hạn chi tiêu. Mọi chi phí API, hạn mức sử dụng, độ chính xác bản dịch và việc tuân thủ điều khoản bên thứ ba hoàn toàn do bạn chịu trách nhiệm; ứng dụng này không chịu bất kỳ trách nhiệm nào.</string>
     <string name="plat_disclaimer">⚠️ Ứng dụng này là mã nguồn mở. Địa chỉ máy chủ, tài khoản, mật khẩu và token chỉ được lưu cục bộ %1$s và chỉ gửi trực tiếp đến máy chủ media bạn chọn — không bao giờ gửi tới máy chủ nào khác. Đăng nhập QR chỉ truyền qua Wi-Fi nội bộ — không dùng trên mạng công cộng. Chỉ sử dụng với thư viện bạn có quyền truy cập; ứng dụng không chịu trách nhiệm về dịch vụ bên thứ ba, bảo mật tài khoản hay bản quyền.</string>
     <string name="whats_new_title">Có gì mới trong SubOverlay v%s</string>
     <string name="whats_new_loading">Đang tải ghi chú phát hành…</string>
@@ -162,7 +162,7 @@
     <string name="plat_other_subtitle">Không cần đăng nhập</string>
     <string name="plat_other_none">Đã bật 0 ứng dụng</string>
     <string name="plat_other_short_desc">Không cần đăng nhập. Đọc phụ đề cục bộ hoặc tìm theo tiêu đề.</string>
-    <string name="plat_other_desc">Không cần đăng nhập máy chủ. Khi đã có sẵn phụ đề cục bộ đúng ngôn ngữ cần dùng, tiêu đề sẽ không được gửi đi (trừ khi chọn \"Ưu tiên tìm trực tuyến\"). Khi cần tìm trực tuyến, tiêu đề được gửi tới Cinemeta để nhận diện phim lẻ hoặc phim bộ; chỉ khi khớp mới tìm trên OpenSubtitles, Subvault, Podnapisi, Xunlei (và SubDL/SubSource nếu đã thiết lập). Tệp video không bao giờ rời khỏi thiết bị. Khi dịch bằng AI, nội dung phụ đề sẽ được gửi tới dịch vụ AI đã chọn.</string>
+    <string name="plat_other_desc">Không cần đăng nhập máy chủ. Khi đã có sẵn phụ đề cục bộ đúng ngôn ngữ cần dùng, tiêu đề sẽ không được gửi đi (trừ khi chọn \"Ưu tiên tìm trực tuyến\"). Khi cần tìm trực tuyến, tiêu đề được gửi tới Cinemeta để nhận diện phim lẻ hoặc phim bộ, và có thể đối chiếu tiêu đề trên Wikidata bằng ID IMDb (không gửi tiêu đề); chỉ khi khớp mới tìm trên OpenSubtitles, Subvault, Podnapisi, Xunlei (và SubDL/SubSource nếu đã thiết lập). Tệp video không bao giờ rời khỏi thiết bị. Khi dịch bằng AI, nội dung phụ đề sẽ được gửi tới dịch vụ AI đã chọn; nếu vẫn không nhận diện được video, tiêu đề cũng sẽ được gửi.</string>
     <string name="plat_other_choose">+ Chọn ứng dụng đã cài khác</string>
     <string name="plat_other_picker_title">Chọn trình phát đã cài</string>
     <string name="plat_other_picker_empty">Không tìm thấy ứng dụng nào khác.</string>
@@ -210,6 +210,7 @@
     <string name="err_ssl">Kết nối TLS/SSL thất bại.</string>
     <string name="err_conn_failed">Kết nối thất bại (%1$s).</string>
     <string name="err_conn_failed_generic">Kết nối thất bại.</string>
+    <string name="err_kodi_local_unreachable">Không thể kết nối với Kodi. Hãy mở Kodi trên thiết bị này trước, rồi quay lại thử lại.</string>
     <string name="ai_err_bad_key">API KEY %1$s không hợp lệ</string>
     <string name="ai_err_quota">Đã hết hạn mức ngày của %1$s</string>
     <string name="ai_err_region">%1$s không khả dụng ở khu vực này</string>

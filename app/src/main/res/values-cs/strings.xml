@@ -124,7 +124,7 @@
     <string name="pos_bottom_high">Dole (výše)</string>
     <string name="pos_top_low">Nahoře (níže)</string>
     <string name="pos_top_edge">Horní okraj</string>
-    <string name="ai_disclaimer">⚠️ Tato aplikace je open source. Vaše klíče AI API jsou uloženy pouze lokálně %1$s a odesílány přímo zvolenému poskytovateli jen pro překlad titulků — nikdy se nenahrávají na jiné servery. Při použití placeného API sledujte spotřebu a nastavte limit útraty v ovládacím panelu poskytovatele. Veškeré poplatky, kvóty, přesnost překladu i podmínky třetích stran jsou na vaší odpovědnosti; tato aplikace za ně nenese žádnou odpovědnost.</string>
+    <string name="ai_disclaimer">⚠️ Tato aplikace je open source. Vaše klíče AI API jsou uloženy pouze lokálně %1$s a odesílány přímo zvolenému poskytovateli AI jen pro překlad titulků nebo rozpoznání názvu — nikdy se nenahrávají na jiné servery. Při použití placeného API sledujte spotřebu a nastavte limit útraty v ovládacím panelu poskytovatele. Za veškeré poplatky, kvóty, přesnost překladu i podmínky třetích stran odpovídáte výhradně vy; tato aplikace za ně nenese žádnou odpovědnost.</string>
     <string name="plat_disclaimer">⚠️ Tato aplikace je open source. Adresa serveru, účet, heslo i tokeny jsou uloženy pouze lokálně %1$s a odesílány přímo jen vybranému mediálnímu serveru — nikdy na jiné servery. Přihlášení přes QR funguje jen v místní Wi-Fi — nepoužívejte jej ve veřejných sítích. Používejte jen s knihovnami médií, ke kterým máte oprávnění; aplikace nenese odpovědnost za změny služeb třetích stran, zabezpečení účtu, autorská práva ani rizika používání.</string>
     <string name="whats_new_title">Novinky v SubOverlay v%s</string>
     <string name="whats_new_loading">Načítání poznámek k vydání…</string>
@@ -162,7 +162,7 @@
     <string name="plat_other_subtitle">Bez přihlášení</string>
     <string name="plat_other_none">0 povoleno</string>
     <string name="plat_other_short_desc">Bez přihlášení. Čte místní titulky nebo hledá podle názvu.</string>
-    <string name="plat_other_desc">Bez přihlášení k serveru. Pokud jsou místní titulky v požadovaném jazyce už k dispozici, název se nikam neposílá (pokud není vybráno „Nejdříve online vyhledávání“). Při online vyhledávání se název pošle do Cinemeta k rozpoznání filmu či seriálu; pouze rozpoznané tituly se hledají na OpenSubtitles, Subvault, Podnapisi, Xunlei (a nastavených SubDL/SubSource). Videosoubory nikdy neopouštějí zařízení. Při překladu pomocí AI se text titulků posílá vybrané službě AI.</string>
+    <string name="plat_other_desc">Bez přihlášení k serveru. Pokud jsou místní titulky v požadovaném jazyce už k dispozici, název se nikam neposílá (pokud není vybráno „Nejdříve online vyhledávání“). Při online vyhledávání se název pošle do Cinemeta k rozpoznání filmu či seriálu a podle IMDb ID se může ověřit přes Wikidata (samotný název se neposílá); pouze rozpoznané tituly se hledají na OpenSubtitles, Subvault, Podnapisi, Xunlei (a na SubDL/SubSource, pokud jsou nastaveny). Videosoubory nikdy neopouštějí zařízení. Při překladu pomocí AI se text titulků posílá vybrané službě AI; pokud se video stále nepodaří rozpoznat, pošle se i jeho název.</string>
     <string name="plat_other_choose">+ Vybrat jinou nainstalovanou aplikaci</string>
     <string name="plat_other_picker_title">Vybrat nainstalovaný přehrávač</string>
     <string name="plat_other_picker_empty">Nebyly nalezeny žádné další aplikace.</string>
@@ -210,6 +210,7 @@
     <string name="err_ssl">Chyba připojení TLS/SSL.</string>
     <string name="err_conn_failed">Připojení selhalo (%1$s).</string>
     <string name="err_conn_failed_generic">Připojení selhalo.</string>
+    <string name="err_kodi_local_unreachable">Nelze se připojit ke Kodi. Nejprve na tomto zařízení otevřete Kodi, pak se vraťte a zkuste to znovu.</string>
     <string name="ai_err_bad_key">Neplatný API KEY %1$s</string>
     <string name="ai_err_quota">Dosažen denní limit %1$s</string>
     <string name="ai_err_region">%1$s není v této oblasti dostupný</string>

@@ -42,12 +42,15 @@ public class InfoTest {
     }
 
     @Test public void comesBackAsItWas() throws Exception {
-        episode("1", 3).save(prefs);
+        Info ep = episode("1", 3);
+        ep.year = 1994;
+        ep.save(prefs);
         Info i = Info.read(prefs);
         assertEquals("E1", i.title);
         assertEquals("1", i.itemId);
         assertEquals("v1", i.sourceId);
         assertEquals(3, i.picked);
+        assertEquals(1994, i.year);
         assertEquals("jpn", i.tracks.get(0).language);
         assertEquals(3, i.wanted(prefs).index);
     }
@@ -56,6 +59,19 @@ public class InfoTest {
         episode("1", 3).save(prefs);
         kept.put("info", ((String) kept.get("info")).replaceAll("\"version\":\"v1\",?", ""));
         assertEquals("", Info.read(prefs).sourceId);
+    }
+
+    @Test public void oldSavedInfoWithoutYearReadsAsZero() throws Exception {
+        Info ep = episode("1", 3);
+        ep.year = 2019;
+        ep.save(prefs);
+        org.json.JSONObject raw = new org.json.JSONObject((String) kept.get("info"));
+        raw.remove("year");
+        kept.put("info", raw.toString());
+        Info read = Info.read(prefs);
+        assertNotNull(read);
+        assertEquals(0, read.year);
+        assertEquals("1", read.itemId);
     }
 
     @Test public void nothingOrRubbishIsNoInfo() {

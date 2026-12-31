@@ -124,7 +124,7 @@
     <string name="pos_bottom_high">In basso (più alto)</string>
     <string name="pos_top_low">In alto (più basso)</string>
     <string name="pos_top_edge">Bordo superiore</string>
-    <string name="ai_disclaimer">⚠️ Questa app è open source. Le tue chiavi API IA restano salvate solo %1$s e vengono inviate direttamente al provider scelto unicamente per tradurre i sottotitoli, mai caricate su altri server. Se usi un\'API a pagamento, monitora i consumi e imposta un limite di spesa. Costi, quote, accuratezza e termini di terze parti sono a tuo carico; questa app declina ogni responsabilità.</string>
+    <string name="ai_disclaimer">⚠️ Questa app è open source. Le tue chiavi API IA restano salvate solo %1$s e vengono inviate direttamente al provider IA scelto unicamente per tradurre i sottotitoli o identificare i titoli, mai caricate su altri server. Se usi un\'API a pagamento, monitora i consumi e imposta un limite di spesa. Costi API, quote, accuratezza delle traduzioni e termini di terze parti sono di tua esclusiva responsabilità; questa app declina ogni responsabilità.</string>
     <string name="plat_disclaimer">⚠️ Questa app è open source. Indirizzo del server, account, password e token restano salvati solo %1$s e vengono inviati direttamente solo al tuo server multimediale scelto. L\'accesso QR trasmette solo sulla rete Wi-Fi locale: non usarlo su reti pubbliche. Usa solo librerie autorizzate; questa app declina ogni responsabilità per servizi di terze parti, sicurezza o copyright.</string>
     <string name="whats_new_title">Novità in SubOverlay v%s</string>
     <string name="whats_new_loading">Caricamento note di rilascio…</string>
@@ -162,7 +162,7 @@
     <string name="plat_other_subtitle">Senza accesso</string>
     <string name="plat_other_none">0 attivi</string>
     <string name="plat_other_short_desc">Senza accesso. Legge sottotitoli locali o cerca per titolo.</string>
-    <string name="plat_other_desc">Nessun accesso richiesto. Se i sottotitoli locali nella lingua desiderata sono già presenti, il titolo non viene inviato (salvo che sia selezionata «Prima ricerca online»). Quando serve una ricerca online, il titolo viene inviato a Cinemeta per identificare film o serie; solo quelli riconosciuti vengono cercati su OpenSubtitles, Subvault, Podnapisi, Xunlei (e SubDL/SubSource se configurati). I file video non lasciano mai il dispositivo. Con la traduzione IA, il testo dei sottotitoli viene inviato al servizio IA scelto.</string>
+    <string name="plat_other_desc">Nessun accesso richiesto. Se i sottotitoli locali nella lingua desiderata sono già presenti, il titolo non viene inviato (salvo che sia selezionata «Prima ricerca online»). Quando serve una ricerca online, il titolo viene inviato a Cinemeta per identificare film o serie, e può essere verificato su Wikidata tramite l\'ID IMDb (senza inviare il titolo); solo quelli riconosciuti vengono cercati su OpenSubtitles, Subvault, Podnapisi, Xunlei (e SubDL/SubSource se configurati). I file video non lasciano mai il dispositivo. Con la traduzione IA, il testo dei sottotitoli viene inviato al servizio IA scelto; se non è comunque possibile identificare il video, viene inviato anche il titolo.</string>
     <string name="plat_other_choose">+ Scegli un\'altra app installata</string>
     <string name="plat_other_picker_title">Scegli lettore installato</string>
     <string name="plat_other_picker_empty">Nessun\'altra app avviabile trovata.</string>
@@ -210,6 +210,7 @@
     <string name="err_ssl">Connessione TLS/SSL non riuscita.</string>
     <string name="err_conn_failed">Connessione non riuscita (%1$s).</string>
     <string name="err_conn_failed_generic">Connessione non riuscita.</string>
+    <string name="err_kodi_local_unreachable">Impossibile connettersi a Kodi. Apri prima Kodi su questo dispositivo, poi torna indietro e riprova.</string>
     <string name="ai_err_bad_key">API KEY %1$s non valida</string>
     <string name="ai_err_quota">Quota giornaliera %1$s raggiunta</string>
     <string name="ai_err_region">%1$s non disponibile in questa regione</string>

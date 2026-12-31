@@ -124,7 +124,7 @@
     <string name="pos_bottom_high">Bas (plus haut)</string>
     <string name="pos_top_low">Haut (plus bas)</string>
     <string name="pos_top_edge">Tout en haut</string>
-    <string name="ai_disclaimer">⚠️ Cette application est open source. Vos clés API IA sont stockées uniquement %1$s et envoyées directement au fournisseur choisi pour la traduction, sans jamais être envoyées ailleurs. En cas d\'API payante, surveillez votre consommation et fixez un plafond. Les frais, quotas, la précision des traductions et les conditions tierces relèvent de votre seule responsabilité ; cette application décline toute responsabilité.</string>
+    <string name="ai_disclaimer">⚠️ Cette application est open source. Vos clés API IA sont stockées uniquement %1$s et envoyées directement au fournisseur d\'IA choisi, exclusivement pour traduire les sous-titres ou identifier les titres, sans jamais être transmises ailleurs. En cas d\'API payante, surveillez votre consommation et fixez un plafond. Les frais, les quotas, la précision des traductions et les conditions des services tiers relèvent de votre seule responsabilité ; cette application décline toute responsabilité.</string>
     <string name="plat_disclaimer">⚠️ Cette application est open source. L\'adresse du serveur, le compte, le mot de passe et les jetons restent stockés localement %1$s et sont envoyés directement uniquement à votre serveur multimédia choisi. La connexion QR fonctionne uniquement sur votre Wi-Fi local (évitez les réseaux publics). Utilisez uniquement des bibliothèques autorisées ; cette application décline toute responsabilité quant aux services tiers, à la sécurité ou aux droits d\'auteur.</string>
     <string name="whats_new_title">Nouveautés de SubOverlay v%s</string>
     <string name="whats_new_loading">Chargement des notes de version…</string>
@@ -162,7 +162,7 @@
     <string name="plat_other_subtitle">Sans connexion</string>
     <string name="plat_other_none">0 activé</string>
     <string name="plat_other_short_desc">Sans connexion. Lit les sous-titres locaux ou recherche par titre.</string>
-    <string name="plat_other_desc">Sans connexion serveur. Si des sous-titres locaux dans la langue voulue sont disponibles, le titre n\'est pas envoyé (sauf si « Recherche en ligne d\'abord » est sélectionné). Si une recherche en ligne est nécessaire, le titre est envoyé à Cinemeta pour identifier le film ou la série ; seuls les titres reconnus sont recherchés sur OpenSubtitles, Subvault, Podnapisi, Xunlei (et SubDL/SubSource s\'ils sont configurés). Les fichiers vidéo ne quittent jamais l\'appareil. Lors d\'une traduction par IA, le texte des sous-titres est envoyé au service d\'IA choisi.</string>
+    <string name="plat_other_desc">Sans connexion serveur. Si des sous-titres locaux dans la langue voulue sont disponibles, le titre n\'est pas envoyé (sauf si « Recherche en ligne d\'abord » est sélectionnée). Si une recherche en ligne est nécessaire, le titre est envoyé à Cinemeta pour identifier le film ou la série, puis vérifié si besoin sur Wikidata via l\'identifiant IMDb (sans envoyer le titre) ; seuls les titres reconnus sont recherchés sur OpenSubtitles, Subvault, Podnapisi, Xunlei (et SubDL/SubSource s\'ils sont configurés). Les fichiers vidéo ne quittent jamais l\'appareil. Lors d\'une traduction par IA, le texte des sous-titres est envoyé au service d\'IA choisi ; si la vidéo n\'est toujours pas reconnue, le titre est également envoyé.</string>
     <string name="plat_other_choose">+ Choisir une autre app installée</string>
     <string name="plat_other_picker_title">Choisir un lecteur installé</string>
     <string name="plat_other_picker_empty">Aucune autre application lançable trouvée.</string>
@@ -210,6 +210,7 @@
     <string name="err_ssl">Échec de la connexion TLS/SSL.</string>
     <string name="err_conn_failed">Échec de la connexion (%1$s).</string>
     <string name="err_conn_failed_generic">Échec de la connexion.</string>
+    <string name="err_kodi_local_unreachable">Impossible de se connecter à Kodi. Ouvrez d\'abord Kodi sur cet appareil, puis revenez réessayer.</string>
     <string name="ai_err_bad_key">Clé API %1$s invalide</string>
     <string name="ai_err_quota">Quota quotidien %1$s atteint</string>
     <string name="ai_err_region">%1$s n\'est pas disponible dans cette région</string>

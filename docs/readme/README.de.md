@@ -15,7 +15,7 @@ Kostenlos, Open Source, werbefrei, ohne PC einrichtbar.
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · **Deutsch** · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`886 KB` · `Android 9+ (TV / Google TV / Smartphone / Tablet)` · `Fire OS 7+` · `Kein Root` · `Kein PC nötig` · `20 Sprachen`
+`923 KB` · `Android 9+ (TV / Google TV / Smartphone / Tablet)` · `Fire OS 7+` · `Kein Root` · `Kein PC nötig` · `20 Sprachen`
 
 </div>
 
@@ -56,8 +56,8 @@ Alles ist transparent gestaltet, um keine KI-Tokens zu verschwenden:
 
 1. **Muss ich mich bei einem Medienserver anmelden?**
    **Nicht zwingend.** SubOverlay unterstützt zwei Modi:
-   - **Medienserver-API-Modus** (**Emby, Jellyfin, Kodi, Plex, Silo, Stremio** und ihre 19 Drittanbieter-Clients): Durch die Anmeldung liest SubOverlay eingebettete Textspuren, IMDb-IDs und Staffel-/Episodendaten aus und ermöglicht sowohl eingebettete Spuren ohne Token-Verbrauch als auch KI-Übersetzung.
-   - **Andere Player (ohne Anmeldung)** (VLC, mpv, Next Player, Nuvio usw. oder jede gewählte App): Keine Server-Anmeldung nötig — SubOverlay sendet den Titel der aktiven Wiedergabe an **Cinemeta**, um zu prüfen, ob es sich um einen bekannten Film oder eine Serie handelt, und durchsucht **nur bei einem Treffer** Online-Untertiteldatenbanken (**OpenSubtitles, Subvault, Podnapisi, Xunlei** sowie ggf. **SubDL / SubSource**). Titel nicht erkannter lokaler oder privater Videos werden nicht an andere Untertitel-Websites gesendet. Enthält die Datei bereits die benötigten Untertitel, wird der Titel gar nicht gesendet. Ist eine KI-Übersetzung nötig, geht der Untertiteltext nur an die von dir gewählte KI.
+   - **Medienserver-API-Modus** (**Emby, Jellyfin, Kodi, Plex, Silo, Stremio** und ihre 19 Drittanbieter-Clients): Durch die Anmeldung liest SubOverlay eingebettete Textspuren, IMDb-IDs und Staffel-/Episodendaten aus und ermöglicht sowohl eingebettete Spuren ohne Token-Verbrauch als auch KI-Übersetzung. Für Kodi auf demselben Gerät sind weder Adresse noch Passwort nötig: Öffne Kodi und drücke dann in SubOverlay auf **Verbinden**.
+   - **Andere Player (ohne Anmeldung)** (VLC, mpv, Next Player, Nuvio usw. oder jede gewählte App): Keine Server-Anmeldung nötig — SubOverlay sendet den Titel der aktiven Wiedergabe an **Cinemeta**, um zu prüfen, ob es sich um einen bekannten Film oder eine Serie handelt (Titel in jeder Sprache funktionieren; **Wikidata** gleicht sie nur über die IMDb-ID ab und erhält nie den Titel), und durchsucht **nur bei einem Treffer** Online-Untertiteldatenbanken (**OpenSubtitles, Subvault, Podnapisi, Xunlei** sowie ggf. **SubDL / SubSource**). Titel nicht erkannter lokaler oder privater Videos werden nicht an andere Untertitel-Websites gesendet. Enthält die Datei bereits die benötigten Untertitel, wird der Titel gar nicht gesendet. Ist eine KI-Übersetzung nötig, geht der Untertiteltext nur an die von dir gewählte KI. Wenn sich ein Video weiterhin nicht erkennen lässt und du eine KI-Engine eingerichtet hast, wird der Titel an diese Engine gesendet, um den Originaltitel zu ermitteln. Videodateinamen, Kameradateinamen und Videos unter 20 Minuten werden dafür nie gesendet.
 
 2. **Das Video hat bereits meine Haupt- und Zweituntertitel — wird online gesucht oder KI genutzt?**
    **Nein (im Standardmodus „Automatisch“).** SubOverlay lädt die vorhandenen Textspuren direkt vom Server, gleicht die Zweitspur innerhalb von 400 Millisekunden an und zeigt sie an den gewählten Positionen — **keine Online-Suche, keine KI-Aufrufe, null Tokens verbraucht**. (Bei Auswahl von Traditionellem Chinesisch wird Vereinfachtes Chinesisch lokal kostenlos umgewandelt.)
@@ -87,9 +87,9 @@ Antwortet deine KI nicht mehr, kann SubOverlay zu einer anderen von dir eingeric
 ### 🔒 Datenschutz & Sicherheit zuerst
 
 - **Verschlüsselte lokale Speicherung:** Alle KI-API-Schlüssel und Server-Tokens werden lokal per **AndroidKeyStore AES-256-GCM** verschlüsselt und niemals an Drittserver gesendet.
-- **Datenübertragung bei der Online-Suche:** Bei der Suche nach Online-Untertiteln wird der Videotitel (oder die IMDb-ID) an die oben genannten Untertitel-Websites gesendet; der Modus **Andere Player (ohne Anmeldung)** sendet den Titel zuvor an **Cinemeta** (Film-/Seriendatenbank von Stremio) und sucht nur bei einem Treffer weiter. **Konten, Passwörter und API KEYs werden niemals an diese Websites gesendet.**
+- **Datenübertragung bei der Online-Suche:** Bei der Suche nach Online-Untertiteln wird der Videotitel (oder die IMDb-ID) an die oben genannten Untertitel-Websites gesendet; der Modus **Andere Player (ohne Anmeldung)** sendet den Titel zuvor an **Cinemeta** (Film-/Seriendatenbank von Stremio) und sucht nur bei einem Treffer weiter. **Wikidata** erhält gegebenenfalls die IMDb-ID zur Titelprüfung, und ein weiterhin nicht erkannter Titel kann an die von dir eingerichtete KI-Engine gesendet werden. **Konten, Passwörter und API KEYs werden niemals an diese Websites gesendet.**
 - **Lokale QR-Seiten:** Die Smartphone-Hilfsseite läuft nur im Heim-LAN unter einer zufälligen Einmal-URL und schließt sich sofort nach Verwendung.
-- **Ultraleicht (886 KB) & ohne Drittanbieter-Bibliotheken:** Reines Java-APK (886 KB), unterstützt **Android 9+ (Android TV / Google TV / Smartphone / Tablet)** & **Fire OS 7+**, Open Source, keine Werbung, keine Tracker.
+- **Ultraleicht (923 KB) & ohne Drittanbieter-Bibliotheken:** Reines Java-APK (923 KB), unterstützt **Android 9+ (Android TV / Google TV / Smartphone / Tablet)** & **Fire OS 7+**, Open Source, keine Werbung, keine Tracker.
 
 ### 🌏 20 Sprachen
 

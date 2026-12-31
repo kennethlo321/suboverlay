@@ -15,7 +15,7 @@ Darmowe, open-source, bez reklam, bez komputera.
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · **Polski** · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`886 KB` · `Android 9+ (TV / Google TV / Telefon / Tablet)` · `Fire OS 7+` · `Bez Roota` · `Bez PC` · `20 Języków`
+`923 KB` · `Android 9+ (TV / Google TV / Telefon / Tablet)` · `Fire OS 7+` · `Bez Roota` · `Bez PC` · `20 Języków`
 
 </div>
 
@@ -56,8 +56,8 @@ Wszystko zaprojektowano przejrzyście, aby nie marnować tokenów AI:
 
 1. **Czy muszę logować się do serwera mediów?**
    **Niekoniecznie.** SubOverlay obsługuje dwa tryby:
-   - **Tryb API serwera mediów** (**Emby, Jellyfin, Kodi, Plex, Silo, Stremio** i 19 klientów firm trzecich): logowanie pozwala pobierać wbudowane ścieżki tekstowe, ID IMDb oraz numer sezonu/odcinka, odblokowując zarówno wbudowane napisy bez tokenów, jak i tłumaczenie AI.
-   - **Tryb Inne odtwarzacze (bez logowania)** (VLC, mpv, Next Player, Nuvio itd. lub dowolna wybrana aplikacja): bez logowania do serwera — SubOverlay wysyła tytuł odtwarzanego wideo do **Cinemeta**, aby sprawdzić, czy to znany film lub serial, i **tylko w razie dopasowania** przeszukuje internetowe bazy napisów (**OpenSubtitles, Subvault, Podnapisi, Xunlei** oraz **SubDL / SubSource**, jeśli skonfigurowano). Tytuły niedopasowanych nagrań lokalnych i domowych nie są wysyłane do innych serwisów z napisami. Jeśli plik ma już potrzebne napisy, tytuł w ogóle nie jest wysyłany. Gdy potrzebne jest tłumaczenie AI, tekst napisów trafia tylko do wybranego silnika AI.
+   - **Tryb API serwera mediów** (**Emby, Jellyfin, Kodi, Plex, Silo, Stremio** i 19 klientów firm trzecich): logowanie pozwala pobierać wbudowane ścieżki tekstowe, ID IMDb oraz numer sezonu/odcinka, odblokowując zarówno wbudowane napisy bez tokenów, jak i tłumaczenie AI. Kodi na tym samym urządzeniu nie wymaga adresu ani hasła: otwórz Kodi, a następnie naciśnij **Połącz** w SubOverlay.
+   - **Tryb Inne odtwarzacze (bez logowania)** (VLC, mpv, Next Player, Nuvio itd. lub dowolna wybrana aplikacja): bez logowania do serwera — SubOverlay wysyła tytuł odtwarzanego wideo do **Cinemeta**, aby sprawdzić, czy to znany film lub serial (działają tytuły w dowolnym języku; **Wikidata** weryfikuje je wyłącznie na podstawie ID IMDb i nigdy nie otrzymuje tytułu), i **tylko w razie dopasowania** przeszukuje internetowe bazy napisów (**OpenSubtitles, Subvault, Podnapisi, Xunlei** oraz **SubDL / SubSource**, jeśli skonfigurowano). Tytuły niedopasowanych nagrań lokalnych i domowych nie są wysyłane do innych serwisów z napisami. Jeśli plik ma już potrzebne napisy, tytuł w ogóle nie jest wysyłany. Gdy potrzebne jest tłumaczenie AI, tekst napisów trafia tylko do wybranego silnika AI. Jeśli wideo nadal nie zostanie rozpoznane, a masz skonfigurowany silnik AI, tytuł jest wysyłany do tego silnika w celu znalezienia oryginalnego tytułu. Nazwy plików wideo, nazwy plików z aparatu ani filmy krótsze niż 20 minut nigdy nie są w tym celu wysyłane.
 
 2. **Film ma już moje napisy główne i dodatkowe — czy aplikacja szuka online lub używa AI?**
    **Nie (w domyślnym trybie Automatycznie).** SubOverlay pobiera istniejące ścieżki tekstowe z serwera, wyrównuje dodatkową ścieżkę w granicach 400 milisekund i wyświetla je — **bez wyszukiwania online, bez wywołań AI, zero zużytych tokenów**. (Dla języka chińskiego tradycyjnego automatycznie i za darmo konwertuje lokalnie chiński uproszczony.)
@@ -87,9 +87,9 @@ Jeśli AI przestanie odpowiadać, SubOverlay może przejść na inną skonfiguro
 ### 🔒 Prywatność i bezpieczeństwo przede wszystkim
 
 - **Szyfrowane przechowywanie lokalne:** wszystkie klucze API i tokeny serwerów są szyfrowane lokalnie za pomocą **AndroidKeyStore AES-256-GCM** i nigdy nie trafiają na obce serwery.
-- **Dane wysyłane przy wyszukiwaniu online:** podczas szukania napisów online tytuł wideo (lub IMDb ID) jest wysyłany do wymienionych wyżej serwisów z napisami; tryb **Inne odtwarzacze (bez logowania)** wysyła tytuł również do **Cinemeta** (bazy filmów i seriali Stremio) i szuka dalej tylko po dopasowaniu. **Twoje konta, hasła i API KEY nigdy nie są wysyłane do tych serwisów.**
+- **Dane wysyłane przy wyszukiwaniu online:** podczas szukania napisów online tytuł wideo (lub IMDb ID) jest wysyłany do wymienionych wyżej serwisów z napisami; tryb **Inne odtwarzacze (bez logowania)** wysyła tytuł również do **Cinemeta** (bazy filmów i seriali Stremio) i szuka dalej tylko po dopasowaniu. **Wikidata** może otrzymać ID IMDb w celu potwierdzenia tytułu, a tytuł, którego nadal nie udało się rozpoznać, może zostać wysłany do skonfigurowanego przez Ciebie silnika AI. **Twoje konta, hasła i API KEY nigdy nie są wysyłane do tych serwisów.**
 - **Lokalne strony QR:** strona na telefonie działa wyłącznie w domowej sieci LAN pod losowym jednorazowym adresem i zamyka się natychmiast po użyciu.
-- **Ultralekka (886 KB) i zero zewnętrznych bibliotek:** czysta Java APK (886 KB), obsługuje **Android 9+ (Android TV / Google TV / Telefon / Tablet)** i **Fire OS 7+**, open-source, bez reklam i śledzenia.
+- **Ultralekka (923 KB) i zero zewnętrznych bibliotek:** czysta Java APK (923 KB), obsługuje **Android 9+ (Android TV / Google TV / Telefon / Tablet)** i **Fire OS 7+**, open-source, bez reklam i śledzenia.
 
 ### 🌏 20 języków
 

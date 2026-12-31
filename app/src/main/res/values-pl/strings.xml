@@ -124,7 +124,7 @@
     <string name="pos_bottom_high">Dół (wyżej)</string>
     <string name="pos_top_low">Góra (niżej)</string>
     <string name="pos_top_edge">Górna krawędź</string>
-    <string name="ai_disclaimer">⚠️ Ta aplikacja jest open source. Twoje klucze AI API są zapisywane wyłącznie lokalnie %1$s i wysyłane bezpośrednio do wybranego dostawcy tylko w celu tłumaczenia napisów — nigdy nie są przesyłane na inne serwery. Przy płatnych API kontroluj zużycie i ustaw limit wydatków w panelu dostawcy. Wszelkie opłaty, limity, jakość tłumaczenia i regulaminy podmiotów trzecich obciążają wyłącznie użytkownika; aplikacja nie ponosi żadnej odpowiedzialności.</string>
+    <string name="ai_disclaimer">⚠️ Ta aplikacja jest open source. Twoje klucze API AI są zapisywane wyłącznie lokalnie %1$s i wysyłane bezpośrednio do wybranego dostawcy AI tylko w celu tłumaczenia napisów lub rozpoznawania tytułów — nigdy nie są przesyłane na inne serwery. Przy płatnych API kontroluj zużycie i ustaw limit wydatków w panelu dostawcy. Za wszelkie opłaty API, limity, dokładność tłumaczenia oraz przestrzeganie regulaminów podmiotów trzecich odpowiadasz wyłącznie Ty; aplikacja nie ponosi żadnej odpowiedzialności.</string>
     <string name="plat_disclaimer">⚠️ Ta aplikacja jest open source. Adres serwera, konto, hasło i tokeny są przechowywane wyłącznie lokalnie %1$s i wysyłane bezpośrednio tylko do wybranego serwera multimediów — nigdy na inne serwery. Logowanie QR działa tylko w lokalnej sieci Wi-Fi — nie używaj w sieciach publicznych. Korzystaj wyłącznie z bibliotek multimediów, do których masz uprawnienia; aplikacja nie ponosi odpowiedzialności za zmiany usług zewnętrznych, bezpieczeństwo konta, prawa autorskie ani ryzyko użytkowania.</string>
     <string name="whats_new_title">Nowości w SubOverlay v%s</string>
     <string name="whats_new_loading">Ładowanie listy zmian…</string>
@@ -162,7 +162,7 @@
     <string name="plat_other_subtitle">Bez logowania</string>
     <string name="plat_other_none">0 włączonych</string>
     <string name="plat_other_short_desc">Bez logowania. Czyta lokalne napisy lub szuka po tytule.</string>
-    <string name="plat_other_desc">Bez logowania do serwera. Gdy lokalne napisy w wybranym języku są już dostępne, tytuł nie jest wysyłany (chyba że wybrano „Najpierw szukaj online”). Przy wyszukiwaniu online tytuł trafia do Cinemeta w celu identyfikacji filmu lub serialu; tylko dopasowane tytuły są wyszukiwane w OpenSubtitles, Subvault, Podnapisi, Xunlei (oraz skonfigurowanych SubDL/SubSource). Pliki wideo nigdy nie opuszczają urządzenia. Podczas tłumaczenia AI tekst napisów jest wysyłany do wybranego dostawcy AI.</string>
+    <string name="plat_other_desc">Bez logowania do serwera. Gdy lokalne napisy w wybranym języku są już dostępne, tytuł nie jest wysyłany (chyba że wybrano „Najpierw szukaj online”). Przy wyszukiwaniu online tytuł trafia do Cinemeta w celu identyfikacji filmu lub serialu i może być weryfikowany w Wikidata na podstawie ID IMDb (bez wysyłania tytułu); tylko dopasowane tytuły są wyszukiwane w OpenSubtitles, Subvault, Podnapisi, Xunlei (oraz skonfigurowanych SubDL/SubSource). Pliki wideo nigdy nie opuszczają urządzenia. Podczas tłumaczenia AI tekst napisów jest wysyłany do wybranego dostawcy AI; jeśli wideo nadal nie zostanie rozpoznane, wysyłany jest też tytuł.</string>
     <string name="plat_other_choose">+ Wybierz inną zainstalowaną aplikację</string>
     <string name="plat_other_picker_title">Wybierz zainstalowany odtwarzacz</string>
     <string name="plat_other_picker_empty">Nie znaleziono innych aplikacji.</string>
@@ -210,6 +210,7 @@
     <string name="err_ssl">Błąd połączenia TLS/SSL.</string>
     <string name="err_conn_failed">Błąd połączenia (%1$s).</string>
     <string name="err_conn_failed_generic">Błąd połączenia.</string>
+    <string name="err_kodi_local_unreachable">Nie można połączyć się z Kodi. Najpierw otwórz Kodi na tym urządzeniu, a potem wróć i spróbuj ponownie.</string>
     <string name="ai_err_bad_key">Nieprawidłowy API KEY %1$s</string>
     <string name="ai_err_quota">Osiągnięto dzienny limit %1$s</string>
     <string name="ai_err_region">%1$s jest niedostępny w tym regionie</string>

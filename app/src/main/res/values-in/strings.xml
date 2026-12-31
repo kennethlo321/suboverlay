@@ -124,7 +124,7 @@
     <string name="pos_bottom_high">Bawah (lebih tinggi)</string>
     <string name="pos_top_low">Atas (lebih rendah)</string>
     <string name="pos_top_edge">Tepi atas</string>
-    <string name="ai_disclaimer">⚠️ Aplikasi ini bersumber terbuka. API KEY AI Anda hanya disimpan secara lokal %1$s dan dikirim langsung ke penyedia AI pilihan Anda khusus untuk terjemahan subtitle — tidak pernah diunggah ke server lain. Jika memakai API berbayar, pantau penggunaan dan tetapkan batas biaya. Seluruh biaya API, kuota, akurasi terjemahan, dan ketentuan pihak ketiga menjadi tanggung jawab Anda sepenuhnya; aplikasi ini tidak bertanggung jawab atas hal tersebut.</string>
+    <string name="ai_disclaimer">⚠️ Aplikasi ini bersumber terbuka. API KEY AI Anda hanya disimpan secara lokal %1$s dan dikirim langsung ke penyedia AI pilihan Anda khusus untuk menerjemahkan subtitle atau mengenali judul — tidak pernah diunggah ke server lain. Jika memakai API berbayar, pantau penggunaan dan tetapkan batas biaya. Seluruh biaya API, kuota, akurasi terjemahan, dan ketentuan pihak ketiga menjadi tanggung jawab Anda sepenuhnya; aplikasi ini tidak bertanggung jawab atas hal tersebut.</string>
     <string name="plat_disclaimer">⚠️ Aplikasi ini bersumber terbuka. Alamat server, akun, kata sandi, dan token hanya disimpan secara lokal %1$s dan hanya dikirim langsung ke server media pilihan Anda — tidak pernah ke server lain. Masuk via QR hanya bekerja di Wi-Fi lokal — jangan gunakan di jaringan publik. Gunakan hanya pada pustaka media yang sah; aplikasi ini tidak bertanggung jawab atas perubahan layanan pihak ketiga, keamanan akun, atau hak cipta.</string>
     <string name="whats_new_title">Yang baru di SubOverlay v%s</string>
     <string name="whats_new_loading">Memuat catatan rilis…</string>
@@ -162,7 +162,7 @@
     <string name="plat_other_subtitle">Tanpa Login</string>
     <string name="plat_other_none">0 aktif</string>
     <string name="plat_other_short_desc">Tanpa login. Baca subtitle lokal atau cari berdasarkan judul.</string>
-    <string name="plat_other_desc">Tanpa login server. Jika subtitle lokal dalam bahasa yang dibutuhkan sudah tersedia, judul tidak dikirim (kecuali \"Cari Online Dulu\" dipilih). Saat perlu mencari online, judul dikirim ke Cinemeta untuk mengenali film atau serial; hanya yang cocok yang dicari di OpenSubtitles, Subvault, Podnapisi, Xunlei (dan SubDL/SubSource jika diatur). File video tidak pernah meninggalkan perangkat. Saat menggunakan terjemahan AI, teks subtitle dikirim ke penyedia AI yang dipilih.</string>
+    <string name="plat_other_desc">Tanpa login server. Jika subtitle lokal dalam bahasa yang dibutuhkan sudah tersedia, judul tidak dikirim (kecuali \"Cari Online Dulu\" dipilih). Saat perlu mencari online, judul dikirim ke Cinemeta untuk mengenali film atau serial, lalu dapat diverifikasi di Wikidata menggunakan ID IMDb (judul tidak dikirim); hanya yang cocok yang dicari di OpenSubtitles, Subvault, Podnapisi, Xunlei (dan SubDL/SubSource jika diatur). File video tidak pernah meninggalkan perangkat. Saat menggunakan terjemahan AI, teks subtitle dikirim ke penyedia AI yang dipilih; jika video masih belum dikenali, judulnya juga akan dikirim.</string>
     <string name="plat_other_choose">+ Pilih aplikasi terpasang lain</string>
     <string name="plat_other_picker_title">Pilih pemutar terpasang</string>
     <string name="plat_other_picker_empty">Tidak ada aplikasi lain yang ditemukan.</string>
@@ -210,6 +210,7 @@
     <string name="err_ssl">Koneksi TLS/SSL gagal.</string>
     <string name="err_conn_failed">Koneksi gagal (%1$s).</string>
     <string name="err_conn_failed_generic">Koneksi gagal.</string>
+    <string name="err_kodi_local_unreachable">Tidak dapat terhubung ke Kodi. Buka Kodi di perangkat ini terlebih dahulu, lalu kembali dan coba lagi.</string>
     <string name="ai_err_bad_key">API KEY %1$s tidak valid</string>
     <string name="ai_err_quota">Kuota harian %1$s tercapai</string>
     <string name="ai_err_region">%1$s tidak tersedia di wilayah ini</string>

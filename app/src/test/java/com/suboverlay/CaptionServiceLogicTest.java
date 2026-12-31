@@ -56,6 +56,33 @@ public class CaptionServiceLogicTest {
         assertTrue(CaptionService.cueSpanPlausible(movie61Min, Collections.emptyList()));
     }
 
+    @Test public void cueSpanEnforces106PercentPlus60SecondsUpperBoundAnd40PercentLowerBound() {
+        // The Lion King 1994 = 89 min -> maxEnd = round(89m * 1.06) + 60s = 5_720_400 ms (95.34 min)
+        long lionKing1994 = 89L * 60_000L;
+        long maxAllowed = Math.round(lionKing1994 * 1.06) + 60_000L;
+        long minAllowed = Math.round(lionKing1994 * 0.40);
+
+        assertTrue(CaptionService.cueSpanPlausible(lionKing1994,
+                Collections.singletonList(new Srt.Cue(1000L, maxAllowed, "At upper bound"))));
+        assertFalse(CaptionService.cueSpanPlausible(lionKing1994,
+                Collections.singletonList(new Srt.Cue(1000L, maxAllowed + 1L, "Over upper bound"))));
+
+        // 2019 Lion King subtitle ending at ~112 min must be rejected for 89-min 1994 movie
+        assertFalse(CaptionService.cueSpanPlausible(lionKing1994,
+                Collections.singletonList(new Srt.Cue(1000L, 112L * 60_000L, "2019 remake sub"))));
+
+        // Lower bound 0.40 unchanged
+        assertTrue(CaptionService.cueSpanPlausible(lionKing1994,
+                Collections.singletonList(new Srt.Cue(1000L, minAllowed, "At lower bound"))));
+        assertFalse(CaptionService.cueSpanPlausible(lionKing1994,
+                Collections.singletonList(new Srt.Cue(1000L, minAllowed - 1L, "Under lower bound"))));
+
+        // Dune 1984 (136 min) rejects Dune 2021 subtitle ending at 150 min
+        long dune1984 = 136L * 60_000L;
+        assertFalse(CaptionService.cueSpanPlausible(dune1984,
+                Collections.singletonList(new Srt.Cue(1000L, 150L * 60_000L, "2021 Dune sub"))));
+    }
+
     @Test public void foregroundPersistenceStaysOnForTvWhileEnabledAndConnectedAndPlaybackOnlyForPhone() {
         // TV idle (no video yet): stay in foreground
         assertTrue(CaptionService.shouldKeepForeground(true, true, true, false));

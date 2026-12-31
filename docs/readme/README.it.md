@@ -15,7 +15,7 @@ Gratuito, open source, senza pubblicità, senza bisogno di PC.
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · **Italiano** · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`886 KB` · `Android 9+ (TV / Google TV / Smartphone / Tablet)` · `Fire OS 7+` · `Senza Root` · `Senza PC` · `20 Lingue`
+`923 KB` · `Android 9+ (TV / Google TV / Smartphone / Tablet)` · `Fire OS 7+` · `Senza Root` · `Senza PC` · `20 Lingue`
 
 </div>
 
@@ -56,8 +56,8 @@ Tutto è trasparente e pensato per non sprecare token IA:
 
 1. **Devo accedere a un media server?**
    **Non necessariamente.** SubOverlay supporta due modalità:
-   - **Modalità API Media Server** (**Emby, Jellyfin, Kodi, Plex, Silo, Stremio** e i loro 19 client di terze parti): l'accesso consente di leggere tracce testuali integrate, ID IMDb e stagione/episodio esatti, attivando sia tracce integrate a zero token sia traduzione IA.
-   - **Modalità Altri lettori (senza accesso)** (VLC, mpv, Next Player, Nuvio, ecc. o qualsiasi app scelta): nessun accesso al server richiesto — SubOverlay invia il titolo in riproduzione a **Cinemeta** per verificare se si tratta di un film o di una serie conosciuta e **solo in caso di corrispondenza** cerca nei database di sottotitoli online (**OpenSubtitles, Subvault, Podnapisi, Xunlei**, più **SubDL / SubSource** se configurati). I titoli dei video locali o personali senza corrispondenza non vengono inviati ad altri siti di sottotitoli. Se il file contiene già i sottotitoli che ti servono, il titolo non viene inviato. Se serve la traduzione IA, il testo dei sottotitoli viene inviato solo al motore IA che hai scelto.
+   - **Modalità API Media Server** (**Emby, Jellyfin, Kodi, Plex, Silo, Stremio** e i loro 19 client di terze parti): l'accesso consente di leggere tracce testuali integrate, ID IMDb e stagione/episodio esatti, attivando sia tracce integrate a zero token sia traduzione IA. Kodi sullo stesso dispositivo non richiede indirizzo né password: apri Kodi, poi premi **Connetti** in SubOverlay.
+   - **Modalità Altri lettori (senza accesso)** (VLC, mpv, Next Player, Nuvio, ecc. o qualsiasi app scelta): nessun accesso al server richiesto — SubOverlay invia il titolo in riproduzione a **Cinemeta** per verificare se si tratta di un film o di una serie conosciuta (funzionano titoli in qualsiasi lingua; **Wikidata** li verifica usando solo l'ID IMDb, senza mai ricevere il titolo) e **solo in caso di corrispondenza** cerca nei database di sottotitoli online (**OpenSubtitles, Subvault, Podnapisi, Xunlei**, più **SubDL / SubSource** se configurati). I titoli dei video locali o personali senza corrispondenza non vengono inviati ad altri siti di sottotitoli. Se il file contiene già i sottotitoli che ti servono, il titolo non viene inviato. Se serve la traduzione IA, il testo dei sottotitoli viene inviato solo al motore IA che hai scelto. Se comunque non è possibile identificare il video e hai configurato un motore IA, il titolo viene inviato a quel motore per trovare il titolo originale. I nomi dei file video, i nomi dei file della fotocamera e i video di durata inferiore a 20 minuti non vengono mai inviati per questo scopo.
 
 2. **Il video ha già i miei sottotitoli principale e secondario: cerca online o usa l'IA?**
    **No (in modalità Auto predefinita).** SubOverlay scarica le tracce testuali esistenti dal server, allinea la traccia secondaria entro 400 millisecondi e le mostra nelle posizioni scelte — **nessuna ricerca online, nessuna chiamata IA, zero token spesi**. (Se scegli cinese tradizionale ed è disponibile solo il semplificato, converte localmente gratis.)
@@ -87,9 +87,9 @@ Se la tua IA non risponde più, SubOverlay può passare a un'altra IA che hai co
 ### 🔒 Privacy e sicurezza prima di tutto
 
 - **Archiviazione locale cifrata:** tutte le chiavi API e i token server sono cifrati localmente con **AndroidKeyStore AES-256-GCM** e mai inviati a terzi.
-- **Dati inviati durante la ricerca online:** quando cerchi sottotitoli online, il titolo del video (o l'ID IMDb) viene inviato ai siti di sottotitoli elencati sopra; la modalità **Altri lettori (senza accesso)** invia il titolo anche a **Cinemeta** (il database film/serie di Stremio) e prosegue sui siti di sottotitoli solo se trova una corrispondenza. **Account, password e API KEY non vengono mai inviati a questi siti.**
+- **Dati inviati durante la ricerca online:** quando cerchi sottotitoli online, il titolo del video (o l'ID IMDb) viene inviato ai siti di sottotitoli elencati sopra; la modalità **Altri lettori (senza accesso)** invia il titolo anche a **Cinemeta** (il database film/serie di Stremio) e prosegue sui siti di sottotitoli solo se trova una corrispondenza. **Wikidata** può ricevere l'ID IMDb per confermare un titolo, e un titolo che non è comunque possibile identificare può essere inviato al motore IA che hai configurato. **Account, password e API KEY non vengono mai inviati a questi siti.**
 - **Pagine QR solo in rete locale:** la pagina mobile è attiva solo sulla tua LAN domestica su un percorso casuale monouso e si chiude subito dopo l'uso.
-- **Ultraleggera (886 KB) e zero librerie esterne:** APK in puro Java (886 KB), supporta **Android 9+ (Android TV / Google TV / Smartphone / Tablet)** e **Fire OS 7+**, open source, senza pubblicità né tracker.
+- **Ultraleggera (923 KB) e zero librerie esterne:** APK in puro Java (923 KB), supporta **Android 9+ (Android TV / Google TV / Smartphone / Tablet)** e **Fire OS 7+**, open source, senza pubblicità né tracker.
 
 ### 🌏 20 lingue
 

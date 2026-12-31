@@ -124,7 +124,7 @@
     <string name="adb_pair_no_connect">已配对，但找不到无线调试连接端口。请确认“无线调试”保持开启。</string>
     <string name="adb_pair_auth_failed">连接后验证失败，请重新配对。</string>
     <string name="adb_pair_failed">配对失败：%1$s</string>
-    <string name="ai_disclaimer">⚠️ 本应用为开源软件，你的 AI API KEY 仅存储在%1$s，仅在翻译字幕时直接发送至你所选的 AI 服务商，绝不会上传至任何第三方服务器。如使用按量计费的 AI API，请自行留意额度与费用，并建议在服务商后台设置消费上限。所有 API 费用、配额消耗、翻译准确度及第三方服务条款与风险均由用户自行承担，本应用概不负责。</string>
+    <string name="ai_disclaimer">⚠️ 本应用为开源软件，你的 AI API KEY 仅存储在%1$s，仅在翻译字幕或识别片名时直接发送至你所选的 AI 服务商，绝不会上传至任何其他服务器。如使用按量计费的 AI API，请自行留意额度与费用，并建议在服务商后台设置消费上限。所有 API 费用、配额消耗、翻译准确度及第三方服务条款与风险均由用户自行承担，本应用概不负责。</string>
     <string name="plat_disclaimer">⚠️ 本应用为开源软件，你的服务器地址、账号、密码与访问令牌仅存储在%1$s，只会直接发送至你所选的媒体服务器，绝不会上传至任何其他服务器。扫码登录仅通过局域网传输，请勿在公共 Wi-Fi 下使用。本应用仅供个人合法媒体库访问，对第三方平台服务变更、账号安全、内容版权或任何使用风险概不负责。</string>
     <string name="whats_new_title">SubOverlay v%s 更新内容</string>
     <string name="whats_new_loading">正在加载更新日志…</string>
@@ -162,7 +162,7 @@
     <string name="plat_other_subtitle">无需登录</string>
     <string name="plat_other_none">已开启 0 个</string>
     <string name="plat_other_short_desc">无需登录，可读取本地字幕，或按片名搜索字幕。</string>
-    <string name="plat_other_desc">无需登录服务器。本地已有所需语言的字幕时，不会发送片名（除非选择“优先在线搜索”）。需要联网搜索时，会将片名发送至 Cinemeta 匹配电影或剧集；仅在匹配成功时才会向 OpenSubtitles、Subvault、Podnapisi、迅雷（以及已设置的 SubDL／SubSource）搜索字幕。视频文件不会离开设备。使用 AI 翻译时，字幕文本会发送至所选的 AI 服务。</string>
+    <string name="plat_other_desc">无需登录服务器。本地已有所需语言的字幕时，不会发送片名（除非选择“优先在线搜索”）。需要联网搜索时，会将片名发送至 Cinemeta 匹配电影或剧集，并通过 IMDb 编号向 Wikidata 核对片名（不发送片名）；仅在匹配成功时才会向 OpenSubtitles、Subvault、Podnapisi、迅雷（以及已设置的 SubDL／SubSource）搜索字幕。视频文件不会离开设备。使用 AI 翻译时，字幕文本会发送至所选的 AI 服务；仍无法识别视频时，也会发送片名。</string>
     <string name="plat_other_choose">+ 选择其他已安装应用</string>
     <string name="plat_other_picker_title">选择已安装的播放器</string>
     <string name="plat_other_picker_empty">未找到其他可启动的应用。</string>
@@ -210,6 +210,7 @@
     <string name="err_ssl">TLS/SSL 安全连接失败。</string>
     <string name="err_conn_failed">连接失败（%1$s）。</string>
     <string name="err_conn_failed_generic">连接失败。</string>
+    <string name="err_kodi_local_unreachable">无法连接到 Kodi。请先在此设备打开 Kodi，再返回重试。</string>
     <string name="ai_err_bad_key">%1$s API KEY 无效</string>
     <string name="ai_err_quota">%1$s 已达每日配额上限</string>
     <string name="ai_err_region">%1$s 在当前地区不可用</string>

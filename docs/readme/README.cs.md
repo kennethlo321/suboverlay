@@ -15,7 +15,7 @@ Zdarma, open-source, bez reklam, bez nutnosti PC.
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · **Čeština** · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`886 KB` · `Android 9+ (TV / Google TV / Telefon / Tablet)` · `Fire OS 7+` · `Bez Rootu` · `Bez PC` · `20 Jazyků`
+`923 KB` · `Android 9+ (TV / Google TV / Telefon / Tablet)` · `Fire OS 7+` · `Bez Rootu` · `Bez PC` · `20 Jazyků`
 
 </div>
 
@@ -56,8 +56,8 @@ Vše je navrženo transparentně tak, aby nedocházelo ke zbytečné spotřebě 
 
 1. **Musím se přihlásit k mediálnímu serveru?**
    **Ne nutně.** SubOverlay podporuje dva režimy:
-   - **Režim API mediálního serveru** (**Emby, Jellyfin, Kodi, Plex, Silo, Stremio** a jejich 19 klientů třetích stran): přihlášení umožní číst vložené textové stopy, IMDb ID a přesnou sérii/epizodu, čímž zpřístupní vložené titulky bez tokenů i AI překlad.
-   - **Režim Další přehrávače (bez přihlášení)** (VLC, mpv, Next Player, Nuvio atd. nebo jakákoli zvolená aplikace): bez přihlášení — SubOverlay odešle název přehrávaného videa do **Cinemeta**, aby ověřil, zda jde o známý film či seriál, a **pouze při nalezení shody** prohledá online databáze titulků (**OpenSubtitles, Subvault, Podnapisi, Xunlei** a případně **SubDL / SubSource**). Názvy neznámých lokálních a domácích videí se neodesílají na jiné weby s titulky. Pokud soubor už obsahuje potřebné titulky, název se neodesílá vůbec. Je-li potřeba AI překlad, text titulků se odešle jen vybranému AI enginu.
+   - **Režim API mediálního serveru** (**Emby, Jellyfin, Kodi, Plex, Silo, Stremio** a jejich 19 klientů třetích stran): přihlášení umožní číst vložené textové stopy, IMDb ID a přesnou sérii/epizodu, čímž zpřístupní vložené titulky bez tokenů i AI překlad. Kodi na stejném zařízení nepotřebuje adresu ani heslo: otevřete Kodi a poté v SubOverlay stiskněte **Připojit**.
+   - **Režim Další přehrávače (bez přihlášení)** (VLC, mpv, Next Player, Nuvio atd. nebo jakákoli zvolená aplikace): bez přihlášení — SubOverlay odešle název přehrávaného videa do **Cinemeta**, aby ověřil, zda jde o známý film či seriál (fungují názvy v jakémkoli jazyce; **Wikidata** je ověřují pouze podle IMDb ID a samotný název nikdy nedostávají), a **pouze při nalezení shody** prohledá online databáze titulků (**OpenSubtitles, Subvault, Podnapisi, Xunlei** a případně **SubDL / SubSource**). Názvy neznámých lokálních a domácích videí se neodesílají na jiné weby s titulky. Pokud soubor už obsahuje potřebné titulky, název se neodesílá vůbec. Je-li potřeba AI překlad, text titulků se odešle jen vybranému AI enginu. Pokud se video stále nepodaří rozpoznat a máte nastavený AI engine, název se mu odešle k nalezení původního názvu. Názvy videosouborů, názvy souborů z fotoaparátu ani videa kratší než 20 minut se za tímto účelem nikdy neodesílají.
 
 2. **Video už obsahuje mé hlavní i vedlejší titulky — hledá online nebo používá AI?**
    **Ne (ve výchozím režimu Automaticky).** SubOverlay stáhne existující textové stopy přímo ze serveru, zarovná vedlejší stopu v rozmezí 400 milisekund a zobrazí je — **žádné online hledání, žádné volání AI, nulová spotřeba tokenů**. (Při volbě tradiční čínštiny lokálně zdarma převede zjednodušenou čínštinu.)
@@ -87,9 +87,9 @@ Pokud AI přestane odpovídat, SubOverlay může přejít na jinou AI, kterou m�
 ### 🔒 Soukromí a bezpečnost na prvním místě
 
 - **Šifrované lokální úložiště:** všechny API klíče a serverové tokeny jsou lokálně šifrovány pomocí **AndroidKeyStore AES-256-GCM** a nikdy se neposílají třetím stranám.
-- **Přenos dat při online vyhledávání:** při hledání online titulků se název videa (nebo IMDb ID) odesílá na výše uvedené weby s titulky; režim **Další přehrávače (bez přihlášení)** navíc nejprve odešle název do **Cinemeta** (databáze filmů a seriálů Stremio) a na weby s titulky hledá až po nalezení shody. **Vaše účty, hesla ani API KEY se na tyto weby nikdy neodesílají.**
+- **Přenos dat při online vyhledávání:** při hledání online titulků se název videa (nebo IMDb ID) odesílá na výše uvedené weby s titulky; režim **Další přehrávače (bez přihlášení)** navíc nejprve odešle název do **Cinemeta** (databáze filmů a seriálů Stremio) a na weby s titulky hledá až po nalezení shody. **Wikidata** mohou k ověření názvu obdržet IMDb ID a název, který se stále nepodaří rozpoznat, se může odeslat vámi nastavenému AI enginu. **Vaše účty, hesla ani API KEY se na tyto weby nikdy neodesílají.**
 - **Lokální QR stránky:** pomocná stránka běží pouze v domácí LAN na náhodné jednorázové adrese a ihned po použití se zavře.
-- **Ultralehká (886 KB) a bez externích knihoven:** čistá Java APK (886 KB), podpora **Android 9+ (Android TV / Google TV / Telefon / Tablet)** a **Fire OS 7+**, open-source, bez reklam a sledování.
+- **Ultralehká (923 KB) a bez externích knihoven:** čistá Java APK (923 KB), podpora **Android 9+ (Android TV / Google TV / Telefon / Tablet)** a **Fire OS 7+**, open-source, bez reklam a sledování.
 
 ### 🌏 20 jazyků
 

@@ -26,23 +26,29 @@ interface MediaClient {
         final long durationMs;
         final boolean ambiguous;
         final int subtitleIndex;
+        final float speed;
 
         SessionState(boolean active, boolean paused, long positionMs, long serverNowMs, long checkInMs) {
-            this(active, paused, positionMs, serverNowMs, checkInMs, null, "", 0L, false, -1);
+            this(active, paused, positionMs, serverNowMs, checkInMs, null, "", 0L, false, -1, 0f);
         }
 
         SessionState(boolean active, boolean paused, long positionMs, long serverNowMs, long checkInMs, int subtitleIndex) {
-            this(active, paused, positionMs, serverNowMs, checkInMs, null, "", 0L, false, subtitleIndex);
+            this(active, paused, positionMs, serverNowMs, checkInMs, null, "", 0L, false, subtitleIndex, 0f);
         }
 
         SessionState(boolean active, boolean paused, long positionMs, long serverNowMs, long checkInMs,
                      Emby.Playing playing, String title, long durationMs, boolean ambiguous) {
             this(active, paused, positionMs, serverNowMs, checkInMs, playing, title, durationMs, ambiguous,
-                    playing != null ? playing.subtitle : -1);
+                    playing != null ? playing.subtitle : -1, 0f);
         }
 
         SessionState(boolean active, boolean paused, long positionMs, long serverNowMs, long checkInMs,
                      Emby.Playing playing, String title, long durationMs, boolean ambiguous, int subtitleIndex) {
+            this(active, paused, positionMs, serverNowMs, checkInMs, playing, title, durationMs, ambiguous, subtitleIndex, 0f);
+        }
+
+        SessionState(boolean active, boolean paused, long positionMs, long serverNowMs, long checkInMs,
+                     Emby.Playing playing, String title, long durationMs, boolean ambiguous, int subtitleIndex, float speed) {
             this.active = active;
             this.paused = paused;
             this.positionMs = positionMs;
@@ -53,6 +59,7 @@ interface MediaClient {
             this.durationMs = Math.max(0L, durationMs);
             this.ambiguous = ambiguous;
             this.subtitleIndex = subtitleIndex;
+            this.speed = speed > 0f ? speed : 0f;
         }
     }
 

@@ -124,7 +124,7 @@
     <string name="adb_pair_no_connect">已配對，但找不到無線偵錯連接埠。請確認「無線偵錯」保持開啟。</string>
     <string name="adb_pair_auth_failed">連線後驗證失敗，請重新配對。</string>
     <string name="adb_pair_failed">配對失敗：%1$s</string>
-    <string name="ai_disclaimer">⚠️ 本應用程式為開源軟體，你的 AI API KEY 僅儲存在%1$s，只會於翻譯字幕時直接傳送至你所選的 AI 服務商，絕不會上傳至任何第三方伺服器。如使用按量計費的 AI API，請自行留意額度、費用並建議於服務商後台設定消費上限。所有 API 費用、配額消耗、翻譯準確度及第三方服務條款與風險均由使用者自行承擔，本應用程式概不負責。</string>
+    <string name="ai_disclaimer">⚠️ 本應用程式為開源軟體，你的 AI API KEY 僅儲存在%1$s，只會於翻譯字幕或辨認片名時直接傳送至你所選的 AI 服務商，絕不會上傳至任何其他伺服器。如使用依用量計費的 AI API，請自行留意額度與費用，並建議在服務商後台設定費用上限。所有 API 費用、配額消耗、翻譯準確度及第三方服務條款與風險均由使用者自行承擔，本應用程式概不負責。</string>
     <string name="plat_disclaimer">⚠️ 本應用程式為開源軟體，你的伺服器網址、帳號、密碼與存取權杖僅儲存在%1$s，只會直接傳送至你所選的媒體伺服器，絕不會上傳至任何其他伺服器。QR Code 登入僅透過區域網路傳輸，請勿於公共 Wi-Fi 使用。本應用程式僅供個人合法媒體庫存取，對第三方平台服務變更、帳號安全、內容版權或任何使用風險概不負責。</string>
     <string name="whats_new_title">SubOverlay v%s 更新內容</string>
     <string name="whats_new_loading">正在載入更新日誌…</string>
@@ -162,7 +162,7 @@
     <string name="plat_other_subtitle">無需登入</string>
     <string name="plat_other_none">已開啟 0 個</string>
     <string name="plat_other_short_desc">不用登入，可讀取本機字幕，或用片名搜尋字幕。</string>
-    <string name="plat_other_desc">免登入伺服器。本機已有所需語言的字幕時，不會傳送片名（除非選擇「優先線上搜尋」）。需要上網搜尋時，會將片名傳送至 Cinemeta 比對電影或影集；僅在比對成功時才會向 OpenSubtitles、Subvault、Podnapisi、迅雷（以及已設定的 SubDL／SubSource）搜尋字幕。影片檔案不會離開裝置。使用 AI 翻譯時，字幕文字會傳送至所選的 AI 服務。</string>
+    <string name="plat_other_desc">免登入伺服器。本機已有所需語言的字幕時，不會傳送片名（除非選擇「優先線上搜尋」）。需要上網搜尋時，會將片名傳送至 Cinemeta 比對電影或影集，並以 IMDb 編號向 Wikidata 核對片名（不傳送片名）；僅在比對成功時才會向 OpenSubtitles、Subvault、Podnapisi、迅雷（以及已設定的 SubDL／SubSource）搜尋字幕。影片檔案不會離開裝置。使用 AI 翻譯時，字幕文字會傳送至所選的 AI 服務；仍無法辨認影片時，也會傳送片名。</string>
     <string name="plat_other_choose">+ 選擇其他已安裝應用程式</string>
     <string name="plat_other_picker_title">選擇已安裝的播放器</string>
     <string name="plat_other_picker_empty">找不到其他可啟動的應用程式。</string>
@@ -210,6 +210,7 @@
     <string name="err_ssl">TLS/SSL 安全連線失敗。</string>
     <string name="err_conn_failed">連線失敗（%1$s）。</string>
     <string name="err_conn_failed_generic">連線失敗。</string>
+    <string name="err_kodi_local_unreachable">無法連線至 Kodi。請先在此裝置開啟 Kodi，再返回重試。</string>
     <string name="ai_err_bad_key">%1$s API KEY 無效</string>
     <string name="ai_err_quota">%1$s 已達每日配額上限</string>
     <string name="ai_err_region">%1$s 在目前地區無法使用</string>

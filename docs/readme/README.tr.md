@@ -15,7 +15,7 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · **Türkçe** · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`886 KB` · `Android 9+ (TV / Google TV / Telefon / Tablet)` · `Fire OS 7+` · `Root Gerekmez` · `PC Gerekmez` · `20 Dil`
+`923 KB` · `Android 9+ (TV / Google TV / Telefon / Tablet)` · `Fire OS 7+` · `Root Gerekmez` · `PC Gerekmez` · `20 Dil`
 
 </div>
 
@@ -56,8 +56,8 @@ Her şey şeffaf olacak ve gereksiz yapay zeka jetonu harcamayacak şekilde tasa
 
 1. **Bir medya sunucusunda oturum açmam gerekiyor mu?**
    **Şart değil.** SubOverlay iki mod sunar:
-   - **Medya Sunucusu API modu** (**Emby, Jellyfin, Kodi, Plex, Silo, Stremio** ve 19 üçüncü taraf istemci): oturum açmak gömülü metin altyazılarını, IMDb kimliğini ve sezon/bölüm bilgisini okur; hem sıfır jetonlu gömülü altyazıları hem de yapay zeka çevirisini etkinleştirir.
-   - **Diğer Oynatıcılar (Oturumsuz) modu** (VLC, mpv, Next Player, Nuvio vb. veya seçtiğiniz herhangi bir uygulama): sunucu oturumu gerekmez — SubOverlay oynatılan başlığı bilinen bir film veya dizi olup olmadığını kontrol etmek için **Cinemeta**'ya gönderir ve **yalnızca eşleşme bulunursa** çevrimiçi altyazı veritabanlarında (**OpenSubtitles, Subvault, Podnapisi, Xunlei** ve ayarlandıysa **SubDL / SubSource**) arama yapar. Eşleşmeyen yerel veya kişisel videoların adları başka altyazı sitelerine gönderilmez. Dosyada ihtiyacınız olan altyazılar zaten varsa ad hiç gönderilmez. Yapay zekâ çevirisi gerekirse altyazı metni yalnızca seçtiğiniz yapay zekâ motoruna gönderilir.
+   - **Medya Sunucusu API modu** (**Emby, Jellyfin, Kodi, Plex, Silo, Stremio** ve 19 üçüncü taraf istemci): oturum açmak gömülü metin altyazılarını, IMDb kimliğini ve sezon/bölüm bilgisini okur; hem sıfır jetonlu gömülü altyazıları hem de yapay zeka çevirisini etkinleştirir. Aynı cihazdaki Kodi için adres veya parola gerekmez: Kodi'yi açın, ardından SubOverlay'de **Bağlan** düğmesine basın.
+   - **Diğer Oynatıcılar (Oturumsuz) modu** (VLC, mpv, Next Player, Nuvio vb. veya seçtiğiniz herhangi bir uygulama): sunucu oturumu gerekmez — SubOverlay oynatılan başlığı bilinen bir film veya dizi olup olmadığını kontrol etmek için **Cinemeta**'ya gönderir (herhangi bir dildeki başlıklar çalışır; **Wikidata** bunları yalnızca IMDb kimliğiyle doğrular, başlığı asla almaz) ve **yalnızca eşleşme bulunursa** çevrimiçi altyazı veritabanlarında (**OpenSubtitles, Subvault, Podnapisi, Xunlei** ve ayarlandıysa **SubDL / SubSource**) arama yapar. Eşleşmeyen yerel veya kişisel videoların adları başka altyazı sitelerine gönderilmez. Dosyada ihtiyacınız olan altyazılar zaten varsa ad hiç gönderilmez. Yapay zekâ çevirisi gerekirse altyazı metni yalnızca seçtiğiniz yapay zekâ motoruna gönderilir. Video hâlâ tanınamıyorsa ve bir yapay zekâ motoru ayarladıysanız, özgün başlığı bulmak için başlık bu motora gönderilir. Video dosya adları, kamera dosya adları ve 20 dakikadan kısa videolar bunun için asla gönderilmez.
 
 2. **Videoda istediğim ana ve ikincil altyazılar zaten varsa çevrimiçi arama veya yapay zeka kullanılır mı?**
    **Hayır (varsayılan Otomatik modda).** SubOverlay mevcut metin altyazılarını doğrudan sunucudan indirir, ikincil zaman çizelgesini 400 milisaniye içinde hizalar ve gösterir — **çevrimiçi arama yok, yapay zeka çağrısı yok, sıfır jeton**.
@@ -87,9 +87,9 @@ Yapay zeka yanıt vermezse SubOverlay, ayarladığınız başka bir yapay zekaya
 ### 🔒 Önce Gizlilik ve Güvenlik
 
 - **Şifreli yerel depolama:** tüm API anahtarları ve sunucu belirteçleri **AndroidKeyStore AES-256-GCM** ile cihazda şifrelenir ve hiçbir üçüncü tarafa gönderilmez.
-- **Çevrimiçi arama veri bildirimi:** çevrimiçi altyazı aranırken video adı (veya IMDb ID) yukarıdaki altyazı sitelerine gönderilir; **Diğer Oynatıcılar (Oturumsuz)** modu başlığı önce **Cinemeta**'ya (Stremio film/dizi veritabanı) gönderir ve yalnızca eşleşme bulunursa altyazı sitelerinde arama yapar. **Hesaplarınız, parolalarınız ve API KEY'leriniz bu sitelere asla gönderilmez.**
+- **Çevrimiçi arama veri bildirimi:** çevrimiçi altyazı aranırken video adı (veya IMDb ID) yukarıdaki altyazı sitelerine gönderilir; **Diğer Oynatıcılar (Oturumsuz)** modu başlığı önce **Cinemeta**'ya (Stremio film/dizi veritabanı) gönderir ve yalnızca eşleşme bulunursa altyazı sitelerinde arama yapar. **Wikidata**, başlığı doğrulamak için IMDb ID'yi alabilir; hâlâ tanınamayan bir başlık da ayarladığınız yapay zekâ motoruna gönderilebilir. **Hesaplarınız, parolalarınız ve API KEY'leriniz bu sitelere asla gönderilmez.**
 - **Yalnızca yerel ağ QR sayfaları:** telefon sayfası yalnızca ev ağınızda rastgele tek kullanımlık bir adreste çalışır ve hemen kapanır.
-- **Ultra hafif (886 KB) ve sıfır harici kütüphane:** saf Java APK (886 KB), **Android 9+ (Android TV / Google TV / Telefon / Tablet)** ve **Fire OS 7+** desteği, açık kaynaklı, reklamsız, izleyicisiz.
+- **Ultra hafif (923 KB) ve sıfır harici kütüphane:** saf Java APK (923 KB), **Android 9+ (Android TV / Google TV / Telefon / Tablet)** ve **Fire OS 7+** desteği, açık kaynaklı, reklamsız, izleyicisiz.
 
 ### 🌏 20 Dil
 

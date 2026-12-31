@@ -21,12 +21,14 @@ final class Stremio implements MediaClient {
     private static final int MAX = 8 * 1024 * 1024;
 
     String authKey;
+    SharedPreferences prefs;
     private JSONObject lastMatched;
 
     Stremio() {}
 
     static Stremio fromPrefs(SharedPreferences prefs) {
         Stremio s = new Stremio();
+        s.prefs = prefs;
         s.authKey = PlatformConfig.token(prefs, "stremio");
         return s;
     }
@@ -95,7 +97,7 @@ final class Stremio implements MediaClient {
 
     @Override public Emby.Playing playing(String shown, long duration, boolean lastTry) throws IOException, JSONException {
         if (authKey == null || authKey.isEmpty() || "configured".equals(authKey)) {
-            return fallbackFromTitle(shown);
+            return fallbackFromTitle(shown, duration);
         }
         java.util.List<LibraryEntry> items;
         long now = System.currentTimeMillis();
@@ -123,7 +125,7 @@ final class Stremio implements MediaClient {
                 }
             }
         }
-        if (items == null) return fallbackFromTitle(shown);
+        if (items == null) return fallbackFromTitle(shown, duration);
 
         LibraryEntry best = null;
         int bestFit = 0;
@@ -133,18 +135,20 @@ final class Stremio implements MediaClient {
         }
         // B16: Never guess with recently watched video; fall back to GenericMediaClient title identification
         lastMatchedEntry = best;
-        if (lastMatchedEntry == null) return fallbackFromTitle(shown);
+        if (lastMatchedEntry == null) return fallbackFromTitle(shown, duration);
         Emby.Playing p = new Emby.Playing();
         p.itemId = lastMatchedEntry.videoId.isEmpty() ? lastMatchedEntry.id : lastMatchedEntry.videoId;
         return p;
     }
 
     private GenericMediaClient.ParsedTitle lastFallbackParsed;
+    private long lastFallbackDuration;
 
-    private Emby.Playing fallbackFromTitle(String shown) {
+    private Emby.Playing fallbackFromTitle(String shown, long duration) {
         if (shown == null || shown.replace("|", "").trim().isEmpty()) return null;
         lastMatchedEntry = null;
         lastFallbackParsed = GenericMediaClient.parseTitle(shown);
+        lastFallbackDuration = Math.max(0L, duration);
         if (lastFallbackParsed.query.isEmpty()) return null;
         Emby.Playing p = new Emby.Playing();
         p.itemId = "stremio_" + Integer.toHexString(shown.hashCode());
@@ -177,8 +181,11 @@ final class Stremio implements MediaClient {
             out.name = lastFallbackParsed.fullQuery;
             out.season = lastFallbackParsed.season;
             out.episode = lastFallbackParsed.episode;
+            out.duration = lastFallbackDuration;
             if (out.season > 0 || out.episode > 0) out.seriesName = out.name;
-            GenericMediaClient.resolveCinemetaInto(out);
+            SharedPreferences lookupPrefs = (lastFallbackParsed.looksLikeFilename || lastFallbackParsed.looksLikeCamera)
+                    ? null : prefs;
+            GenericMediaClient.resolveCinemetaInto(lookupPrefs, out);
             if (out.imdb != null && !out.imdb.isEmpty()) {
                 out.itemId = out.imdb + (out.season > 0 ? ":" + out.season + ":" + out.episode : "");
             }

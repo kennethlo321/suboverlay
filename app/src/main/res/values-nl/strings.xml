@@ -124,7 +124,7 @@
     <string name="pos_bottom_high">Onder (hoger)</string>
     <string name="pos_top_low">Boven (lager)</string>
     <string name="pos_top_edge">Bovenrand</string>
-    <string name="ai_disclaimer">⚠️ Deze app is open source. Je AI-API-sleutels worden alleen lokaal %1$s opgeslagen en uitsluitend voor ondertitelvertaling rechtstreeks naar je gekozen AI-aanbieder gestuurd — nooit naar andere servers geüpload. Houd bij betaalde API\'s je verbruik in de gaten en stel een bestedingslimiet in. Alle API-kosten, quota, vertaalnauwkeurigheid en voorwaarden van derden zijn jouw verantwoordelijkheid; deze app aanvaardt geen aansprakelijkheid.</string>
+    <string name="ai_disclaimer">⚠️ Deze app is open source. Je AI-API-sleutels worden alleen lokaal %1$s opgeslagen en uitsluitend voor ondertitelvertaling of titelherkenning rechtstreeks naar je gekozen AI-aanbieder gestuurd — nooit naar andere servers geüpload. Houd bij betaalde API\'s je verbruik in de gaten en stel een bestedingslimiet in. Alle API-kosten, quota, vertaalnauwkeurigheid en voorwaarden van derden zijn jouw verantwoordelijkheid; deze app aanvaardt geen aansprakelijkheid.</string>
     <string name="plat_disclaimer">⚠️ Deze app is open source. Serveradres, account, wachtwoord en tokens worden alleen lokaal %1$s opgeslagen en uitsluitend rechtstreeks naar je gekozen mediaserver gestuurd. QR-inloggen werkt alleen op je lokale wifi — gebruik dit niet op openbare netwerken. Gebruik alleen geautoriseerde mediabibliotheken; deze app aanvaardt geen aansprakelijkheid voor diensten van derden, accountbeveiliging of auteursrecht.</string>
     <string name="whats_new_title">Nieuw in SubOverlay v%s</string>
     <string name="whats_new_loading">Release-opmerkingen laden…</string>
@@ -162,7 +162,7 @@
     <string name="plat_other_subtitle">Zonder inloggen</string>
     <string name="plat_other_none">0 ingeschakeld</string>
     <string name="plat_other_short_desc">Zonder inloggen. Lees lokale ondertitels of zoek op titel.</string>
-    <string name="plat_other_desc">Geen serverlogin nodig. Als er al lokale ondertitels in de gewenste taal zijn, wordt de titel niet verzonden (tenzij \'Eerst online zoeken\' is gekozen). Bij online zoeken wordt de titel naar Cinemeta gestuurd om films of series te herkennen; alleen herkende titels worden gezocht op OpenSubtitles, Subvault, Podnapisi, Xunlei (en SubDL/SubSource indien ingesteld). Videobestanden verlaten het apparaat nooit. Bij AI-vertaling wordt de ondertiteltekst naar de gekozen AI-aanbieder gestuurd.</string>
+    <string name="plat_other_desc">Geen serverlogin nodig. Als er al lokale ondertitels in de gewenste taal zijn, wordt de titel niet verzonden (tenzij \'Eerst online zoeken\' is gekozen). Bij online zoeken wordt de titel naar Cinemeta gestuurd om films of series te herkennen, en kan de titel met de IMDb-ID op Wikidata worden gecontroleerd (zonder de titel te verzenden); alleen herkende titels worden gezocht op OpenSubtitles, Subvault, Podnapisi, Xunlei (en SubDL/SubSource indien ingesteld). Videobestanden verlaten het apparaat nooit. Bij AI-vertaling wordt de ondertiteltekst naar de gekozen AI-aanbieder gestuurd; als een video nog steeds niet wordt herkend, wordt ook de titel gestuurd.</string>
     <string name="plat_other_choose">+ Andere geïnstalleerde app kiezen</string>
     <string name="plat_other_picker_title">Geïnstalleerde speler kiezen</string>
     <string name="plat_other_picker_empty">Geen andere startbare apps gevonden.</string>
@@ -210,6 +210,7 @@
     <string name="err_ssl">TLS/SSL-verbinding mislukt.</string>
     <string name="err_conn_failed">Verbinding mislukt (%1$s).</string>
     <string name="err_conn_failed_generic">Verbinding mislukt.</string>
+    <string name="err_kodi_local_unreachable">Kan geen verbinding maken met Kodi. Open eerst Kodi op dit apparaat, kom daarna terug en probeer het opnieuw.</string>
     <string name="ai_err_bad_key">%1$s API KEY ongeldig</string>
     <string name="ai_err_quota">Daglimiet van %1$s bereikt</string>
     <string name="ai_err_region">%1$s is niet beschikbaar in deze regio</string>

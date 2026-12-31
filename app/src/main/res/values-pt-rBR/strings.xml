@@ -124,7 +124,7 @@
     <string name="pos_bottom_high">Inferior (mais alto)</string>
     <string name="pos_top_low">Superior (mais baixo)</string>
     <string name="pos_top_edge">Borda superior</string>
-    <string name="ai_disclaimer">⚠️ Este app é de código aberto. Suas chaves de API de IA ficam salvas apenas %1$s e são enviadas diretamente ao provedor escolhido só para traduzir legendas — nunca enviadas a outros servidores. Se usar uma API paga, monitore seu uso e defina limites de gasto. Todos os custos, cotas, precisão das traduções e termos de terceiros são de sua exclusiva responsabilidade; este app não assume nenhuma responsabilidade.</string>
+    <string name="ai_disclaimer">⚠️ Este app é de código aberto. Suas chaves de API de IA ficam salvas apenas %1$s e são enviadas diretamente ao provedor de IA escolhido só para traduzir legendas ou identificar títulos — nunca para outros servidores. Se usar uma API paga, monitore seu uso e defina limites de gasto. Custos de API, cotas, precisão das traduções e termos de terceiros são de sua exclusiva responsabilidade; este app não assume nenhuma responsabilidade.</string>
     <string name="plat_disclaimer">⚠️ Este app é de código aberto. Endereço do servidor, conta, senha e tokens ficam salvos apenas %1$s e são enviados diretamente apenas ao servidor de mídia escolhido. O login por QR usa somente seu Wi-Fi local — não use em redes públicas. Use apenas com bibliotecas autorizadas; este app não se responsabiliza por alterações de terceiros, segurança da conta ou direitos autorais.</string>
     <string name="whats_new_title">Novidades no SubOverlay v%s</string>
     <string name="whats_new_loading">Carregando notas da versão…</string>
@@ -162,7 +162,7 @@
     <string name="plat_other_subtitle">Sem login</string>
     <string name="plat_other_none">0 ativados</string>
     <string name="plat_other_short_desc">Sem login. Lê legendas locais ou busca pelo título.</string>
-    <string name="plat_other_desc">Sem login no servidor. Quando já há legendas locais no idioma desejado, o título não é enviado (exceto se \"Busca online primeiro\" estiver selecionado). Ao buscar online, o título é enviado ao Cinemeta para identificar filmes ou séries; somente os correspondentes são buscados em OpenSubtitles, Subvault, Podnapisi, Xunlei (e SubDL/SubSource se configurados). Os arquivos de vídeo nunca saem do dispositivo. Na tradução por IA, o texto das legendas é enviado ao provedor de IA escolhido.</string>
+    <string name="plat_other_desc">Sem login no servidor. Quando já há legendas locais no idioma desejado, o título não é enviado (exceto se a opção \"Busca online primeiro\" estiver selecionada). Ao buscar online, o título é enviado ao Cinemeta para identificar filmes ou séries, e pode ser verificado no Wikidata usando apenas o ID do IMDb (sem enviar o título); somente os títulos identificados são buscados em OpenSubtitles, Subvault, Podnapisi, Xunlei (e SubDL/SubSource, se configurados). Os arquivos de vídeo nunca saem do dispositivo. Na tradução por IA, o texto das legendas é enviado ao provedor de IA escolhido; se o vídeo ainda não puder ser identificado, o título também é enviado.</string>
     <string name="plat_other_choose">+ Escolher outro app instalado</string>
     <string name="plat_other_picker_title">Escolher player instalado</string>
     <string name="plat_other_picker_empty">Nenhum outro aplicativo encontrado.</string>
@@ -210,6 +210,7 @@
     <string name="err_ssl">Falha na conexão TLS/SSL.</string>
     <string name="err_conn_failed">Falha na conexão (%1$s).</string>
     <string name="err_conn_failed_generic">Falha na conexão.</string>
+    <string name="err_kodi_local_unreachable">Não foi possível conectar ao Kodi. Abra o Kodi primeiro neste dispositivo, depois volte e tente novamente.</string>
     <string name="ai_err_bad_key">API KEY do %1$s inválida</string>
     <string name="ai_err_quota">Cota diária do %1$s atingida</string>
     <string name="ai_err_region">%1$s indisponível nesta região</string>

@@ -124,7 +124,7 @@
     <string name="pos_bottom_high">Alt (daha yüksek)</string>
     <string name="pos_top_low">Üst (daha alçak)</string>
     <string name="pos_top_edge">En üst kenar</string>
-    <string name="ai_disclaimer">⚠️ Bu uygulama açık kaynaklıdır. Yapay zeka API anahtarlarınız yalnızca %1$s yerel olarak saklanır ve sadece altyazı çevirisi için doğrudan seçtiğiniz sağlayıcıya gönderilir — başka hiçbir sunucuya yüklenmez. Ücretli bir API kullanıyorsanız kullanımınızı takip edin ve sağlayıcı panelinizden harcama limiti koyun. Tüm ücretler, kotalar, çeviri doğruluğu ve üçüncü taraf şartları tamamen sizin sorumluluğunuzdadır; bu uygulama hiçbir sorumluluk kabul etmez.</string>
+    <string name="ai_disclaimer">⚠️ Bu uygulama açık kaynaklıdır. Yapay zeka API anahtarlarınız yalnızca %1$s yerel olarak saklanır ve sadece altyazı çevirisi veya başlık tanıma için seçtiğiniz yapay zeka sağlayıcısına doğrudan gönderilir — başka hiçbir sunucuya yüklenmez. Ücretli bir API kullanıyorsanız kullanımınızı takip edin ve sağlayıcı panelinizden harcama limiti belirleyin. Tüm ücretler, kotalar, çeviri doğruluğu ve üçüncü taraf şartları tamamen sizin sorumluluğunuzdadır; bu uygulama hiçbir sorumluluk kabul etmez.</string>
     <string name="plat_disclaimer">⚠️ Bu uygulama açık kaynaklıdır. Sunucu adresi, hesap, parola ve belirteçler yalnızca %1$s yerel olarak saklanır ve yalnızca doğrudan seçtiğiniz medya sunucusuna gönderilir — başka hiçbir sunucuya gönderilmez. QR ile giriş yalnızca yerel Wi-Fi ağında çalışır — halka açık ağlarda kullanmayın. Yalnızca erişim yetkiniz olan kitaplıklarla kullanın; uygulama üçüncü taraf hizmet değişiklikleri, hesap güvenliği, telif hakkı veya kullanım risklerinden sorumlu değildir.</string>
     <string name="whats_new_title">SubOverlay v%s Yenilikleri</string>
     <string name="whats_new_loading">Sürüm notları yükleniyor…</string>
@@ -162,7 +162,7 @@
     <string name="plat_other_subtitle">Girişsiz</string>
     <string name="plat_other_none">0 açık</string>
     <string name="plat_other_short_desc">Giriş gerekmez. Yerel altyazıları okur veya adla arar.</string>
-    <string name="plat_other_desc">Sunucu girişi gerekmez. Gerekli dilde yerel altyazı zaten varsa başlık gönderilmez («Önce Çevrimiçi Ara» seçili değilse). Çevrimiçi arama gerektiğinde başlık film veya dizi tanıma için Cinemeta\'ya gönderilir; yalnızca eşleşenler OpenSubtitles, Subvault, Podnapisi, Xunlei (ve ayarlıysa SubDL/SubSource) üzerinde aranır. Video dosyaları cihazdan asla çıkmaz. Yapay zeka çevirisi kullanıldığında altyazı metni seçilen yapay zeka sağlayıcısına gönderilir.</string>
+    <string name="plat_other_desc">Sunucu girişi gerekmez. İstenen dilde yerel altyazı zaten varsa başlık gönderilmez («Önce Çevrimiçi Ara» seçili değilse). Çevrimiçi arama gerektiğinde başlık film veya dizi tanıma için Cinemeta\'ya gönderilir ve gerekirse IMDb kimliğiyle Wikidata\'da başlık doğrulanır (başlık gönderilmez); yalnızca eşleşen başlıklar OpenSubtitles, Subvault, Podnapisi, Xunlei (ve ayarlıysa SubDL/SubSource) üzerinde aranır. Video dosyaları cihazdan asla çıkmaz. Yapay zeka çevirisi kullanıldığında altyazı metni seçilen yapay zeka sağlayıcısına gönderilir; video hâlâ tanınamazsa başlık da gönderilir.</string>
     <string name="plat_other_choose">+ Yüklü başka uygulama seç</string>
     <string name="plat_other_picker_title">Yüklü oynatıcı seç</string>
     <string name="plat_other_picker_empty">Başka başlatılabilir uygulama bulunamadı.</string>
@@ -210,6 +210,7 @@
     <string name="err_ssl">TLS/SSL bağlantısı başarısız.</string>
     <string name="err_conn_failed">Bağlantı başarısız (%1$s).</string>
     <string name="err_conn_failed_generic">Bağlantı başarısız.</string>
+    <string name="err_kodi_local_unreachable">Kodi bağlantısı kurulamıyor. Önce bu cihazda Kodi\'yi açın, ardından geri dönüp tekrar deneyin.</string>
     <string name="ai_err_bad_key">%1$s API KEY geçersiz</string>
     <string name="ai_err_quota">%1$s günlük kotasına ulaşıldı</string>
     <string name="ai_err_region">%1$s bu bölgede kullanılamıyor</string>

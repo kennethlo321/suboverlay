@@ -124,7 +124,7 @@
     <string name="pos_bottom_high">Unten (höher)</string>
     <string name="pos_top_low">Oben (tiefer)</string>
     <string name="pos_top_edge">Ganz oben</string>
-    <string name="ai_disclaimer">⚠️ Diese App ist Open Source. Deine KI-API-Schlüssel werden nur lokal %1$s gespeichert und ausschließlich zur Untertitelübersetzung direkt an deinen gewählten Anbieter gesendet – niemals auf andere Server hochgeladen. Bei kostenpflichtigen APIs behalte deinen Verbrauch im Blick und lege ein Ausgabenlimit fest. Alle API-Kosten, Kontingente, Übersetzungsqualität und Drittanbieter-Bedingungen liegen in deiner Verantwortung; diese App übernimmt keine Haftung.</string>
+    <string name="ai_disclaimer">⚠️ Diese App ist Open Source. Deine KI-API-Schlüssel werden nur lokal %1$s gespeichert und ausschließlich zur Untertitelübersetzung oder Titelerkennung direkt an deinen gewählten KI-Anbieter gesendet – niemals auf andere Server hochgeladen. Behalte bei kostenpflichtigen APIs deinen Verbrauch im Blick und lege ein Ausgabenlimit fest. API-Kosten, Kontingente, Übersetzungsqualität und Drittanbieter-Bedingungen liegen allein in deiner Verantwortung; diese App übernimmt keine Haftung.</string>
     <string name="plat_disclaimer">⚠️ Diese App ist Open Source. Serveradresse, Konto, Passwort und Token werden nur lokal %1$s gespeichert und direkt nur an deinen gewählten Medienserver gesendet. Die QR-Anmeldung läuft nur im lokalen WLAN – nicht in öffentlichen Netzen verwenden. Nur für berechtigte Mediatheken nutzen; die App übernimmt keine Haftung für Drittanbieter, Kontosicherheit oder Urheberrechte.</string>
     <string name="whats_new_title">Neu in SubOverlay v%s</string>
     <string name="whats_new_loading">Änderungsprotokoll wird geladen…</string>
@@ -162,7 +162,7 @@
     <string name="plat_other_subtitle">Ohne Anmeldung</string>
     <string name="plat_other_none">0 aktiviert</string>
     <string name="plat_other_short_desc">Ohne Anmeldung. Lokale Untertitel lesen oder nach Titel suchen.</string>
-    <string name="plat_other_desc">Ohne Server-Anmeldung. Sind lokale Untertitel in der gewünschten Sprache vorhanden, wird kein Titel gesendet (außer „Online-Suche zuerst“ ist gewählt). Bei einer Online-Suche wird der Titel zur Erkennung an Cinemeta gesendet; nur erkannte Filme/Serien werden bei OpenSubtitles, Subvault, Podnapisi, Xunlei (und konfiguriertem SubDL/SubSource) gesucht. Videodateien verlassen das Gerät nie. Bei KI-Übersetzung wird der Untertiteltext an den gewählten KI-Anbieter gesendet.</string>
+    <string name="plat_other_desc">Ohne Server-Anmeldung. Sind lokale Untertitel in der gewünschten Sprache vorhanden, wird kein Titel gesendet (außer „Online-Suche zuerst“ ist gewählt). Bei einer Online-Suche wird der Titel zur Erkennung an Cinemeta gesendet und bei Bedarf per IMDb-ID über Wikidata abgeglichen (ohne den Titel zu senden); nur erkannte Filme/Serien werden bei OpenSubtitles, Subvault, Podnapisi, Xunlei (sowie bei SubDL/SubSource, sofern konfiguriert) gesucht. Videodateien verlassen das Gerät nie. Bei KI-Übersetzung wird der Untertiteltext an den gewählten KI-Anbieter gesendet; lässt sich ein Video weiterhin nicht erkennen, wird auch der Titel gesendet.</string>
     <string name="plat_other_choose">+ Andere installierte App wählen</string>
     <string name="plat_other_picker_title">Installierten Player wählen</string>
     <string name="plat_other_picker_empty">Keine weiteren startbaren Apps gefunden.</string>
@@ -210,6 +210,7 @@
     <string name="err_ssl">TLS/SSL-Verbindung fehlgeschlagen.</string>
     <string name="err_conn_failed">Verbindung fehlgeschlagen (%1$s).</string>
     <string name="err_conn_failed_generic">Verbindung fehlgeschlagen.</string>
+    <string name="err_kodi_local_unreachable">Verbindung zu Kodi fehlgeschlagen. Öffne zuerst Kodi auf diesem Gerät, kehre dann zurück und versuche es erneut.</string>
     <string name="ai_err_bad_key">%1$s API KEY ungültig</string>
     <string name="ai_err_quota">%1$s Tageslimit erreicht</string>
     <string name="ai_err_region">%1$s ist in dieser Region nicht verfügbar</string>

@@ -15,7 +15,7 @@ Gratis, open-source, tanpa iklan, tanpa komputer.
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · **Bahasa Indonesia** · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`886 KB` · `Android 9+ (TV / Google TV / Ponsel / Tablet)` · `Fire OS 7+` · `Tanpa Root` · `Tanpa PC` · `20 Bahasa`
+`923 KB` · `Android 9+ (TV / Google TV / Ponsel / Tablet)` · `Fire OS 7+` · `Tanpa Root` · `Tanpa PC` · `20 Bahasa`
 
 </div>
 
@@ -56,8 +56,8 @@ Semuanya dirancang transparan agar tidak memboroskan token AI:
 
 1. **Apakah saya wajib login ke server media?**
    **Tidak selalu.** SubOverlay mendukung dua mode:
-   - **Mode API Server Media** (**Emby, Jellyfin, Kodi, Plex, Silo, Stremio** dan 19 klien pihak ketiga): login memungkinkan pembacaan trek teks bawaan, ID IMDb, serta info musim/episode akurat, sehingga mendukung trek bawaan tanpa token maupun terjemahan AI.
-   - **Mode Pemutar Lain (Tanpa Login)** (VLC, mpv, Next Player, Nuvio, dll., atau aplikasi pilihan Anda): tanpa perlu login server — SubOverlay mengirim judul yang sedang diputar ke **Cinemeta** untuk memeriksa apakah itu film atau serial yang dikenal, dan **hanya jika cocok** mencari di basis data subtitle online (**OpenSubtitles, Subvault, Podnapisi, Xunlei**, ditambah **SubDL / SubSource** jika diatur). Judul video lokal atau pribadi yang tidak cocok tidak dikirim ke situs subtitle lain. Jika file sudah memiliki subtitle yang Anda perlukan, judulnya sama sekali tidak dikirim. Jika perlu terjemahan AI, teks subtitle hanya dikirim ke mesin AI pilihan Anda.
+   - **Mode API Server Media** (**Emby, Jellyfin, Kodi, Plex, Silo, Stremio** dan 19 klien pihak ketiga): login memungkinkan pembacaan trek teks bawaan, ID IMDb, serta info musim/episode akurat, sehingga mendukung trek bawaan tanpa token maupun terjemahan AI. Kodi di perangkat yang sama tidak memerlukan alamat atau kata sandi: buka Kodi, lalu tekan **Hubungkan** di SubOverlay.
+   - **Mode Pemutar Lain (Tanpa Login)** (VLC, mpv, Next Player, Nuvio, dll., atau aplikasi pilihan Anda): tanpa perlu login server — SubOverlay mengirim judul yang sedang diputar ke **Cinemeta** untuk memeriksa apakah itu film atau serial yang dikenal (judul dalam bahasa apa pun bisa dikenali; **Wikidata** memverifikasinya hanya dengan ID IMDb dan tidak pernah menerima judul), dan **hanya jika cocok** mencari di basis data subtitle online (**OpenSubtitles, Subvault, Podnapisi, Xunlei**, ditambah **SubDL / SubSource** jika diatur). Judul video lokal atau pribadi yang tidak cocok tidak dikirim ke situs subtitle lain. Jika file sudah memiliki subtitle yang Anda perlukan, judulnya sama sekali tidak dikirim. Jika perlu terjemahan AI, teks subtitle hanya dikirim ke mesin AI pilihan Anda. Jika video masih belum bisa dikenali dan Anda telah mengatur mesin AI, judulnya akan dikirim ke mesin tersebut untuk mencari judul aslinya. Nama file video, nama file kamera, dan video berdurasi kurang dari 20 menit tidak pernah dikirim untuk keperluan ini.
 
 2. **Video sudah punya subtitle utama & sekunder yang saya mau — apakah tetap mencari online atau memakai AI?**
    **Tidak (di mode Otomatis bawaan).** SubOverlay mengunduh trek teks yang ada langsung dari server, menyelaraskan trek sekunder dalam 400 milidetik, dan menampilkannya — **tanpa pencarian online, tanpa panggilan AI, nol token terpakai**.
@@ -87,9 +87,9 @@ Jika AI tidak merespons, SubOverlay dapat beralih ke AI lain yang sudah kamu atu
 ### 🔒 Privasi & Keamanan Utama
 
 - **Penyimpanan lokal terenkripsi:** semua kunci API dan token server dienkripsi lokal dengan **AndroidKeyStore AES-256-GCM** dan tidak pernah dikirim ke pihak ketiga.
-- **Pengungkapan pencarian subtitle online:** saat mencari subtitle online, judul video (atau IMDb ID) dikirim ke situs subtitle di atas; mode **Pemutar Lain (Tanpa Login)** juga mengirim judul ke **Cinemeta** (basis data film/serial Stremio) dan hanya mencari ke situs subtitle jika cocok. **Akun, kata sandi, dan API KEY kamu tidak pernah dikirim ke situs-situs ini.**
+- **Pengungkapan pencarian subtitle online:** saat mencari subtitle online, judul video (atau IMDb ID) dikirim ke situs subtitle di atas; mode **Pemutar Lain (Tanpa Login)** juga mengirim judul ke **Cinemeta** (basis data film/serial Stremio) dan hanya mencari ke situs subtitle jika cocok. **Wikidata** mungkin menerima ID IMDb untuk memastikan judul, dan judul yang masih belum dikenali mungkin dikirim ke mesin AI yang kamu atur. **Akun, kata sandi, dan API KEY kamu tidak pernah dikirim ke situs-situs ini.**
 - **Halaman QR lokal saja:** halaman pendamping hanya aktif sementara di LAN rumah pada alamat acak sekali pakai dan langsung ditutup.
-- **Super ringan (886 KB) & tanpa pustaka pihak ketiga:** APK Java murni (886 KB), mendukung **Android 9+ (Android TV / Google TV / Ponsel / Tablet)** & **Fire OS 7+**, open-source, tanpa iklan dan tanpa pelacak.
+- **Super ringan (923 KB) & tanpa pustaka pihak ketiga:** APK Java murni (923 KB), mendukung **Android 9+ (Android TV / Google TV / Ponsel / Tablet)** & **Fire OS 7+**, open-source, tanpa iklan dan tanpa pelacak.
 
 ### 🌏 20 Bahasa
 

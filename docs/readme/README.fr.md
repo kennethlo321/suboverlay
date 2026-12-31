@@ -15,7 +15,7 @@ Gratuit, open source, sans publicité, sans ordinateur.
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · **Français** · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`886 Ko` · `Android 9+ (TV / Google TV / Smartphone / Tablette)` · `Fire OS 7+` · `Sans Root` · `Sans PC` · `20 Langues`
+`923 Ko` · `Android 9+ (TV / Google TV / Smartphone / Tablette)` · `Fire OS 7+` · `Sans Root` · `Sans PC` · `20 Langues`
 
 </div>
 
@@ -56,8 +56,8 @@ Tout est pensé pour rester transparent et économiser vos jetons IA :
 
 1. **Dois-je me connecter à un serveur multimédia ?**
    **Pas forcément.** SubOverlay propose deux modes :
-   - **Mode API serveur multimédia** (**Emby, Jellyfin, Kodi, Plex, Silo, Stremio** et leurs 19 clients tiers) : la connexion permet de lire les pistes texte intégrées, l'ID IMDb et la saison/épisode exacts, activant les pistes intégrées sans jeton et la traduction IA.
-   - **Mode Autres lecteurs (sans connexion)** (VLC, mpv, Next Player, Nuvio, etc., ou toute appli choisie) : aucune connexion requise — SubOverlay envoie le titre en cours de lecture à **Cinemeta** pour vérifier s'il s'agit d'un film ou d'une série connue, et **uniquement en cas de correspondance** recherche sur les bases de sous-titres en ligne (**OpenSubtitles, Subvault, Podnapisi, Xunlei**, ainsi que **SubDL / SubSource** si configurés). Les titres des vidéos locales ou personnelles sans correspondance ne sont pas envoyés à d'autres sites de sous-titres. Si le fichier contient déjà les sous-titres voulus, le titre n'est pas envoyé du tout. Si une traduction IA est nécessaire, le texte des sous-titres est envoyé uniquement au moteur d'IA que vous avez choisi.
+   - **Mode API serveur multimédia** (**Emby, Jellyfin, Kodi, Plex, Silo, Stremio** et leurs 19 clients tiers) : la connexion permet de lire les pistes texte intégrées, l'ID IMDb et la saison/épisode exacts, activant les pistes intégrées sans jeton et la traduction IA. Kodi sur le même appareil ne nécessite ni adresse ni mot de passe : ouvrez Kodi, puis appuyez sur **Connecter** dans SubOverlay.
+   - **Mode Autres lecteurs (sans connexion)** (VLC, mpv, Next Player, Nuvio, etc., ou toute appli choisie) : aucune connexion requise — SubOverlay envoie le titre en cours de lecture à **Cinemeta** pour vérifier s'il s'agit d'un film ou d'une série connue (les titres dans n'importe quelle langue fonctionnent ; **Wikidata** les vérifie uniquement via l'ID IMDb, sans jamais recevoir le titre), et **uniquement en cas de correspondance** recherche sur les bases de sous-titres en ligne (**OpenSubtitles, Subvault, Podnapisi, Xunlei**, ainsi que **SubDL / SubSource** si configurés). Les titres des vidéos locales ou personnelles sans correspondance ne sont pas envoyés à d'autres sites de sous-titres. Si le fichier contient déjà les sous-titres voulus, le titre n'est pas envoyé du tout. Si une traduction IA est nécessaire, le texte des sous-titres est envoyé uniquement au moteur d'IA que vous avez choisi. Si une vidéo n'est toujours pas reconnue et que vous avez configuré un moteur d'IA, son titre est envoyé à ce moteur afin de trouver le titre original. Les noms de fichiers vidéo, les noms de fichiers issus d'un appareil photo et les vidéos de moins de 20 minutes ne sont jamais envoyés à cette fin.
 
 2. **La vidéo contient déjà mes sous-titres principal et secondaire : y a-t-il une recherche en ligne ou un appel IA ?**
    **Non (en mode Auto par défaut).** SubOverlay récupère les pistes texte existantes directement depuis votre serveur, aligne la piste secondaire à 400 millisecondes près et les affiche — **aucune recherche en ligne, aucun appel IA, zéro jeton consommé**. (Si vous choisissez le chinois traditionnel et que seul le simplifié existe, il est converti localement gratuitement.)
@@ -87,9 +87,9 @@ Si votre IA ne répond plus, SubOverlay peut passer à une autre IA que vous ave
 ### 🔒 Confidentialité et sécurité avant tout
 
 - **Stockage local chiffré :** toutes les clés API et jetons serveur sont chiffrés localement avec **AndroidKeyStore AES-256-GCM** et jamais transmis à un tiers.
-- **Transparence sur la recherche en ligne :** lors d'une recherche de sous-titres en ligne, le titre de la vidéo (ou l'ID IMDb) est envoyé aux sites de sous-titres ci-dessus ; le mode **Autres lecteurs (sans connexion)** envoie également le titre à **Cinemeta** (base de films et séries de Stremio) et n'interroge les sites de sous-titres qu'en cas de correspondance. **Vos comptes, mots de passe et API KEY ne sont jamais envoyés à ces sites.**
+- **Transparence sur la recherche en ligne :** lors d'une recherche de sous-titres en ligne, le titre de la vidéo (ou l'ID IMDb) est envoyé aux sites de sous-titres ci-dessus ; le mode **Autres lecteurs (sans connexion)** envoie également le titre à **Cinemeta** (base de films et séries de Stremio) et n'interroge les sites de sous-titres qu'en cas de correspondance. **Wikidata** peut recevoir l'ID IMDb pour confirmer un titre, et un titre qui reste non reconnu peut être envoyé au moteur d'IA que vous avez configuré. **Vos comptes, mots de passe et API KEY ne sont jamais envoyés à ces sites.**
 - **Pages QR strictement locales :** la page mobile n'écoute que sur votre réseau domestique à une adresse aléatoire à usage unique et se ferme aussitôt.
-- **Ultralégère (886 Ko) et zéro dépendance tierce :** APK Java pur (886 Ko), compatible **Android 9+ (Android TV / Google TV / Smartphone / Tablette)** et **Fire OS 7+**, open source, sans pub ni traceur.
+- **Ultralégère (923 Ko) et zéro dépendance tierce :** APK Java pur (923 Ko), compatible **Android 9+ (Android TV / Google TV / Smartphone / Tablette)** et **Fire OS 7+**, open source, sans pub ni traceur.
 
 ### 🌏 20 langues
 

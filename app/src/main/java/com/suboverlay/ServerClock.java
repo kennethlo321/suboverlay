@@ -103,7 +103,17 @@ final class ServerClock {
      * Returns {@code true} if the clock snapped (initial sync, seek > 1.5s, or play/pause transition).
      */
     boolean onPoll(long polledServerMs, boolean nowPaused, long nowRt) {
+        return onPoll(polledServerMs, nowPaused, 0f, nowRt);
+    }
+
+    /**
+     * Ingests a freshly polled server position, play/pause state, and optional server-reported playback speed
+     * (pass {@code <= 0f} when the server does not report speed so speed is estimated from polls).
+     */
+    boolean onPoll(long polledServerMs, boolean nowPaused, float reportedSpeed, long nowRt) {
         long clampedServerMs = Math.max(0L, polledServerMs);
+        boolean hasExplicitSpeed = !nowPaused && reportedSpeed > 0f;
+        float explicitSpeed = hasExplicitSpeed ? Math.max(MIN_SPEED, Math.min(MAX_SPEED, reportedSpeed)) : 0f;
 
         // First poll or pause/resume state change -> snap immediately and reset history
         if (!initialized || paused != nowPaused) {
@@ -114,12 +124,14 @@ final class ServerClock {
             anchorRtMs = nowRt;
             lastReportedPosMs = clampedServerMs;
             clearHistory();
-            if (!wasInit) {
+            if (hasExplicitSpeed) {
+                speed = explicitSpeed;
+            } else if (!wasInit) {
                 speed = 1.0f;
             }
             if (!nowPaused) {
                 fastPollUntilRt = nowRt + FAST_WINDOW_MS;
-                recordSpeedSample(clampedServerMs, nowRt);
+                if (!hasExplicitSpeed) recordSpeedSample(clampedServerMs, nowRt);
             } else {
                 fastPollUntilRt = 0L;
             }
@@ -134,6 +146,17 @@ final class ServerClock {
             return false;
         }
 
+        // Server explicitly reported a playback speed change (e.g. Kodi 1.0x -> 1.5x)
+        if (hasExplicitSpeed && Math.abs(explicitSpeed - speed) > 0.01f) {
+            speed = explicitSpeed;
+            anchorPosMs = clampedServerMs;
+            anchorRtMs = nowRt;
+            lastReportedPosMs = clampedServerMs;
+            clearHistory();
+            fastPollUntilRt = nowRt + FAST_WINDOW_MS;
+            return true;
+        }
+
         // Continuous playing poll: compute how much slew we applied since the previous poll
         long dtSinceAnchor = Math.max(0L, nowRt - anchorRtMs);
         long appliedSlewMs = Math.round(dtSinceAnchor * (double) slewRateDelta);
@@ -142,7 +165,7 @@ final class ServerClock {
 
         // Large single error (> 1.5s, e.g. user seeked, or initial run-ahead on non-1x speed)
         if (Math.abs(errMs) > SNAP_THRESHOLD_MS) {
-            boolean consistentRate = isConsistentPlaybackStep(clampedServerMs, nowRt);
+            boolean consistentRate = !hasExplicitSpeed && isConsistentPlaybackStep(clampedServerMs, nowRt);
             anchorPosMs = clampedServerMs;
             anchorRtMs = nowRt;
             lastReportedPosMs = clampedServerMs;
@@ -150,7 +173,11 @@ final class ServerClock {
             driftHead = 0;
             slewRateDelta = 0.0f;
             fastPollUntilRt = nowRt + FAST_WINDOW_MS;
-            if (consistentRate) {
+            if (hasExplicitSpeed) {
+                speed = explicitSpeed;
+                sampleCount = 0;
+                sampleHead = 0;
+            } else if (consistentRate) {
                 recordSpeedSample(clampedServerMs, nowRt);
                 updateSpeedEstimate();
             } else {
@@ -172,8 +199,12 @@ final class ServerClock {
             }
         }
         recordDrift(errMs);
-        recordSpeedSample(clampedServerMs, nowRt);
-        updateSpeedEstimate();
+        if (hasExplicitSpeed) {
+            speed = explicitSpeed;
+        } else {
+            recordSpeedSample(clampedServerMs, nowRt);
+            updateSpeedEstimate();
+        }
 
         // Smoothly correct persistent bias when median of recent errors exceeds 300ms
         slewRateDelta = 0.0f;

@@ -359,4 +359,409 @@ public class OnlineSubtitlesTest {
         assertFalse(OnlineSubtitles.matchesCandidate(ep, wrongEp));
         assertTrue(OnlineSubtitles.matchesCandidate(ep, rightEp));
     }
+
+    @Test public void filterCandidatesExcludesMismatchedMovieYearsButPreservesTitleNumbers() {
+        // The Lion King (1994) excludes 2019 on title-searched providers, keeps 1994, 1995 (+-1), and no-year
+        Info lk = new Info();
+        lk.name = "The Lion King";
+        lk.originalTitle = "The Lion King";
+        lk.year = 1994;
+
+        OnlineSubtitles.Result pn2019 = new OnlineSubtitles.Result(
+                OnlineSubtitles.PN, "p1", "The.Lion.King.2019.1080p.BluRay", url("https", PN_HOST, "/subtitles/p1/download"), "en", false, 0);
+        OnlineSubtitles.Result xl2019 = new OnlineSubtitles.Result(
+                OnlineSubtitles.XL, "x1", "The.Lion.King.2019.CHT.srt", url("https", XL_HOST, "/lk2019.srt"), "zh", true, 0);
+        OnlineSubtitles.Result sdNoImdb2019 = new OnlineSubtitles.Result(
+                OnlineSubtitles.SD, "s1", "The.Lion.King.2019.WEB-DL", url("https", SD_DL_HOST, "/subtitle/1.zip"), "en", false, 0);
+        OnlineSubtitles.Result ssNoImdb2019 = new OnlineSubtitles.Result(
+                OnlineSubtitles.SS, "ss1", "The.Lion.King.2019.BluRay", url("https", SS_API_HOST, "/api/v1/subtitles/1/download"), "en", false, 0);
+        OnlineSubtitles.Result pn1994 = new OnlineSubtitles.Result(
+                OnlineSubtitles.PN, "p2", "The.Lion.King.1994.1080p.BluRay", url("https", PN_HOST, "/subtitles/p2/download"), "en", false, 0);
+        OnlineSubtitles.Result pn1995 = new OnlineSubtitles.Result(
+                OnlineSubtitles.PN, "p3", "The.Lion.King.1995.DVD", url("https", PN_HOST, "/subtitles/p3/download"), "en", false, 0);
+        OnlineSubtitles.Result pnNoYear = new OnlineSubtitles.Result(
+                OnlineSubtitles.PN, "p4", "The.Lion.King.1080p.BluRay", url("https", PN_HOST, "/subtitles/p4/download"), "en", false, 0);
+
+        assertFalse(OnlineSubtitles.matchesCandidate(lk, pn2019));
+        assertFalse(OnlineSubtitles.matchesCandidate(lk, xl2019));
+        assertFalse(OnlineSubtitles.matchesCandidate(lk, sdNoImdb2019));
+        assertFalse(OnlineSubtitles.matchesCandidate(lk, ssNoImdb2019));
+        assertTrue(OnlineSubtitles.matchesCandidate(lk, pn1994));
+        assertTrue(OnlineSubtitles.matchesCandidate(lk, pn1995));
+        assertTrue(OnlineSubtitles.matchesCandidate(lk, pnNoYear));
+
+        // When IMDb is present, SubDL / SubSource are IMDb-searched (not title-searched)
+        lk.imdb = "tt0110357";
+        assertTrue(OnlineSubtitles.matchesCandidate(lk, sdNoImdb2019));
+        assertTrue(OnlineSubtitles.matchesCandidate(lk, ssNoImdb2019));
+        // Podnapisi & Xunlei are still title-searched even with IMDb
+        assertFalse(OnlineSubtitles.matchesCandidate(lk, pn2019));
+        assertFalse(OnlineSubtitles.matchesCandidate(lk, xl2019));
+
+        // Series are NOT filtered by movie year rule
+        Info series = new Info();
+        series.seriesName = "Cold Case Files";
+        series.name = "Cold Case Files";
+        series.season = 1;
+        series.episode = 1;
+        series.year = 1999;
+        OnlineSubtitles.Result epSub = new OnlineSubtitles.Result(
+                OnlineSubtitles.PN, "e1", "Cold.Case.Files.2017.S01E01.720p", url("https", PN_HOST, "/subtitles/e1/download"), "en", false, 0);
+        assertTrue(OnlineSubtitles.matchesMovieYear(series, epSub.title));
+
+        // Movies whose titles contain year-like numbers must NOT treat title numbers as release years
+        Info m1917 = new Info();
+        m1917.name = "1917";
+        m1917.originalTitle = "1917";
+        m1917.year = 2019;
+        assertTrue(OnlineSubtitles.matchesMovieYear(m1917, "1917.1080p.BluRay.srt"));
+        assertTrue(OnlineSubtitles.matchesMovieYear(m1917, "1917.2019.1080p.BluRay.srt"));
+        assertFalse(OnlineSubtitles.matchesMovieYear(m1917, "1917.2024.1080p.srt"));
+
+        Info m2012 = new Info();
+        m2012.name = "2012";
+        m2012.originalTitle = "2012";
+        m2012.year = 2009;
+        assertTrue(OnlineSubtitles.matchesMovieYear(m2012, "2012.1080p.BluRay.srt"));
+        assertTrue(OnlineSubtitles.matchesMovieYear(m2012, "2012.2009.720p.srt"));
+        assertFalse(OnlineSubtitles.matchesMovieYear(m2012, "2012.2018.1080p.srt"));
+
+        Info br2049 = new Info();
+        br2049.name = "Blade Runner 2049";
+        br2049.originalTitle = "Blade Runner 2049";
+        br2049.year = 2017;
+        assertTrue(OnlineSubtitles.matchesMovieYear(br2049, "Blade.Runner.2049.1080p.BluRay.srt"));
+        assertTrue(OnlineSubtitles.matchesMovieYear(br2049, "Blade.Runner.2049.2017.2160p.srt"));
+        assertFalse(OnlineSubtitles.matchesMovieYear(br2049, "Blade.Runner.1982.1080p.srt"));
+
+        Info ww1984 = new Info();
+        ww1984.name = "Wonder Woman 1984";
+        ww1984.originalTitle = "Wonder Woman";
+        ww1984.year = 2020;
+        assertTrue(OnlineSubtitles.matchesMovieYear(ww1984, "Wonder.Woman.1984.1080p.WEB-DL.srt"));
+        assertTrue(OnlineSubtitles.matchesMovieYear(ww1984, "Wonder.Woman.1984.2020.1080p.srt"));
+        assertFalse(OnlineSubtitles.matchesMovieYear(ww1984, "Wonder.Woman.2017.1080p.srt"));
+
+        Info dr2000 = new Info();
+        dr2000.name = "Death Race 2000";
+        dr2000.originalTitle = "Death Race";
+        dr2000.year = 1975;
+        assertTrue(OnlineSubtitles.matchesMovieYear(dr2000, "Death.Race.2000.DVDRip.srt"));
+        assertTrue(OnlineSubtitles.matchesMovieYear(dr2000, "Death.Race.2000.1975.1080p.srt"));
+        assertFalse(OnlineSubtitles.matchesMovieYear(dr2000, "Death.Race.2008.1080p.srt"));
+    }
+
+    private static OnlineSubtitles.Result xlResult(String id, String title, long durationMs) {
+        return new OnlineSubtitles.Result(
+                OnlineSubtitles.XL, id, title, url("https", XL_HOST, "/" + id + ".srt"), "en", false, durationMs);
+    }
+
+    private static OnlineSubtitles.Result osResult(String id, String lang, boolean trad) {
+        return new OnlineSubtitles.Result(
+                OnlineSubtitles.OS, id, "", url("https", STREMIO_SUB_HOST, "/file/" + id), lang, trad, 0);
+    }
+
+    @Test public void strictTitleMatchRealWorldAcceptAndRejectCases() {
+        // The Office S01E01
+        Info office = new Info();
+        office.seriesName = "The Office";
+        office.season = 1;
+        office.episode = 1;
+        office.year = 2005;
+        assertTrue(OnlineSubtitles.matchesCandidate(office, xlResult("o1", "The Office [1.01] Pilot.srt", 0)));
+        assertTrue(OnlineSubtitles.matchesCandidate(office, xlResult("o2", "The.Office.S01E01.x264.720p.DD2.0.BiT-HDTV.chs.srt", 0)));
+        assertTrue(OnlineSubtitles.matchesCandidate(office, xlResult("o3", "The Office S01E01 Pilot 720p h264-CtrlHD(ED2000.COM).mkv_1467529890.srt", 0)));
+        assertTrue(OnlineSubtitles.matchesCandidate(office, xlResult("o4", "The.Office.US.S01E01.720p.srt", 0)));
+        assertTrue(OnlineSubtitles.matchesCandidate(office, xlResult("o5", "[SubGroup]The.Office.1x01.srt", 0)));
+        assertTrue(OnlineSubtitles.matchesCandidate(office, xlResult("o6", "1. The Office E01.srt", 0)));
+        assertFalse(OnlineSubtitles.matchesCandidate(office, xlResult("o7", "The Office [1.02] Diversity Day.srt", 0)));
+
+        // House of Cards S01E01 & S02E01 (2013)
+        Info hoc = new Info();
+        hoc.seriesName = "House of Cards";
+        hoc.season = 1;
+        hoc.episode = 1;
+        hoc.year = 2013;
+        assertTrue(OnlineSubtitles.matchesCandidate(hoc, xlResult("h1", "House.of.Cards.S01E01.720p.BluRay.x264-DEiMOS.srt", 0)));
+        assertTrue(OnlineSubtitles.matchesCandidate(hoc, xlResult("h2", "House of Cards.01.srt", 0)));
+        assertTrue(OnlineSubtitles.matchesCandidate(hoc, xlResult("h3", "纸牌屋.House.of.Cards.S01E01.srt", 0)));
+        assertFalse(OnlineSubtitles.matchesCandidate(hoc, xlResult("h4", "House of Cards.02.srt", 0)));
+        // Earlier series year (>1 year before 2013) rejected; later season year kept
+        assertFalse(OnlineSubtitles.matchesCandidate(hoc, xlResult("h5", "House.of.Cards.1990.S01E01.720p.srt", 0)));
+        assertFalse(OnlineSubtitles.matchesCandidate(hoc, xlResult("h6", "House.of.Cards.2011.S01E01.srt", 0)));
+        assertTrue(OnlineSubtitles.matchesCandidate(hoc, xlResult("h7", "House.of.Cards.2012.S01E01.srt", 0)));
+        Info hocS2 = new Info();
+        hocS2.seriesName = "House of Cards";
+        hocS2.season = 2;
+        hocS2.episode = 1;
+        hocS2.year = 2013;
+        assertTrue(OnlineSubtitles.matchesCandidate(hocS2, xlResult("h8", "House.of.Cards.2013.S02E01.srt", 0)));
+        assertTrue(OnlineSubtitles.matchesCandidate(hocS2, xlResult("h9", "House.of.Cards.2014.S02E01.srt", 0)));
+
+        // The Lion King (1994, 88 min)
+        Info lk = new Info();
+        lk.name = "The Lion King";
+        lk.originalTitle = "The Lion King";
+        lk.year = 1994;
+        lk.duration = 88L * 60_000L;
+        assertTrue(OnlineSubtitles.matchesCandidate(lk, xlResult("l1", "The.Lion.King.1994.BluRay.1080p.x264.DTS-MySilu.chs&eng.ass", 88L * 60_000L)));
+        assertTrue(OnlineSubtitles.matchesCandidate(lk, xlResult("l2", "2-狮子王-The.Lion.King-1080I-8GB-2碟-DTS国英三声轨.srt", 88L * 60_000L)));
+        assertTrue(OnlineSubtitles.matchesCandidate(lk, xlResult("l3", "The.Lion.King.狮子王.1994.srt", 88L * 60_000L)));
+        assertTrue(OnlineSubtitles.matchesCandidate(lk, xlResult("l4", "狮子王-The.Lion.King-1080I.srt", 88L * 60_000L)));
+        assertFalse(OnlineSubtitles.matchesCandidate(lk, xlResult("l5", "The.Lion.King.2019.1080p.srt", 88L * 60_000L)));
+        assertFalse(OnlineSubtitles.matchesCandidate(lk, xlResult("l6", "The Lion King 2 Simba's Pride.srt", 88L * 60_000L)));
+        assertFalse(OnlineSubtitles.matchesCandidate(lk, xlResult("l7", "The.Lion.King.1.5.srt", 88L * 60_000L)));
+        assertFalse(OnlineSubtitles.matchesCandidate(lk, xlResult("l8", "狮子王3.ass", 88L * 60_000L)));
+        // Even when expected includes Chinese title, sequel must still be rejected
+        Info lkZh = new Info();
+        lkZh.name = "狮子王";
+        lkZh.originalTitle = "The Lion King";
+        lkZh.year = 1994;
+        assertFalse(OnlineSubtitles.matchesCandidate(lkZh, xlResult("lz1", "狮子王3.ass", 0)));
+        assertFalse(OnlineSubtitles.matchesCandidate(lkZh, xlResult("lz2", "狮子王3-The.Lion.King.1994.srt", 0)));
+        assertFalse(OnlineSubtitles.matchesCandidate(lkZh, xlResult("lz3", "獅子王 2 - The.Lion.King.srt", 0)));
+        assertFalse(OnlineSubtitles.matchesCandidate(lkZh, xlResult("lz4", "狮子王-The Lion King 2 Simba's Pride.srt", 0)));
+        assertFalse(OnlineSubtitles.matchesCandidate(lkZh, xlResult("lz5", "The Lion King / 狮子王2.srt", 0)));
+        assertTrue(OnlineSubtitles.matchesCandidate(lkZh, xlResult("lz6", "獅子王.1994.1080p.srt", 0)));
+        assertTrue(OnlineSubtitles.matchesCandidate(lkZh, xlResult("lz7", "The Lion King / 狮子王.1994.srt", 0)));
+        assertTrue(OnlineSubtitles.matchesCandidate(lkZh, xlResult("lz8", "狮子王@@The.Lion.King.1994.srt", 0)));
+
+        // Cold Case Files S01E01 vs Cold Case S01E01
+        Info ccf = new Info();
+        ccf.seriesName = "Cold Case Files";
+        ccf.season = 1;
+        ccf.episode = 1;
+        ccf.duration = 44L * 60_000L;
+        assertFalse(OnlineSubtitles.matchesCandidate(ccf, xlResult("c1", "Cold Case S01E01 720p HDTV DD2.0 x264-Hype.srt", 44L * 60_000L)));
+        assertFalse(OnlineSubtitles.matchesCandidate(ccf, xlResult("c2", "Cold.Case.S01E01.Look.Again.srt", 44L * 60_000L)));
+        assertFalse(OnlineSubtitles.matchesCandidate(ccf, xlResult("c3",
+                "BBC History Cold Case S01E01 Ipswich Man@@BBC.History.Cold.Case.1of4.Ipswich.Man.PDTV.XviD.MP3.MVGroup.org.eng.srt", 44L * 60_000L)));
+        assertTrue(OnlineSubtitles.matchesCandidate(ccf, xlResult("c4", "Cold.Case.Files.S01E01.720p.srt", 44L * 60_000L)));
+
+        // Reverse: Cold Case rejects Cold Case Files
+        Info cc = new Info();
+        cc.seriesName = "Cold Case";
+        cc.season = 1;
+        cc.episode = 1;
+        assertFalse(OnlineSubtitles.matchesCandidate(cc, xlResult("c5", "Cold.Case.Files.S01E01.srt", 0)));
+        assertTrue(OnlineSubtitles.matchesCandidate(cc, xlResult("c6", "Cold.Case.S01E01.Look.Again.srt", 0)));
+    }
+
+    @Test public void strictTitleMatchNormalizationSpecialTitlesAndEmptyExpected() {
+        // Dune rejects Dune Part Two
+        Info dune = new Info();
+        dune.name = "Dune";
+        dune.year = 2021;
+        assertFalse(OnlineSubtitles.matchesCandidate(dune, xlResult("d1", "Dune.Part.Two.2024.1080p.srt", 0)));
+        assertFalse(OnlineSubtitles.matchesTitle(dune, "Dune.Part.Two.2024"));
+        assertTrue(OnlineSubtitles.matchesCandidate(dune, xlResult("d2", "Dune.2021.1080p.srt", 0)));
+
+        // Alien rejects Aliens and Alien 3
+        Info alien = new Info();
+        alien.name = "Alien";
+        alien.year = 1979;
+        assertFalse(OnlineSubtitles.matchesTitle(alien, "Aliens.1986"));
+        assertFalse(OnlineSubtitles.matchesTitle(alien, "Alien.3"));
+        assertTrue(OnlineSubtitles.matchesCandidate(alien, xlResult("a1", "Alien.1979.1080p.srt", 0)));
+
+        // Short & numeric titles: It, Up, 1917, 2012
+        Info it = new Info();
+        it.name = "It";
+        it.year = 2017;
+        assertTrue(OnlineSubtitles.matchesCandidate(it, xlResult("it1", "It.2017.1080p.BluRay.srt", 0)));
+        assertFalse(OnlineSubtitles.matchesTitle(it, "It.Chapter.Two.2019.srt"));
+
+        Info up = new Info();
+        up.name = "Up";
+        up.year = 2009;
+        assertTrue(OnlineSubtitles.matchesCandidate(up, xlResult("up1", "Up.2009.720p.BluRay.srt", 0)));
+        assertFalse(OnlineSubtitles.matchesTitle(up, "Up.in.the.Air.2009.srt"));
+
+        Info m1917 = new Info();
+        m1917.name = "1917";
+        m1917.year = 2019;
+        assertTrue(OnlineSubtitles.matchesCandidate(m1917, xlResult("y1", "1917.2019.1080p.BluRay.srt", 0)));
+        assertTrue(OnlineSubtitles.matchesCandidate(m1917, xlResult("y2", "1917.1080p.BluRay.srt", 0)));
+
+        Info m2012 = new Info();
+        m2012.name = "2012";
+        m2012.year = 2009;
+        assertTrue(OnlineSubtitles.matchesCandidate(m2012, xlResult("y3", "2012.2009.720p.BluRay.srt", 0)));
+        assertTrue(OnlineSubtitles.matchesCandidate(m2012, xlResult("y4", "2012.1080p.BluRay.srt", 0)));
+
+        // Punctuation, accents, digits inside word
+        Info mi = new Info();
+        mi.name = "Mission: Impossible - Fallout";
+        mi.year = 2018;
+        assertTrue(OnlineSubtitles.matchesCandidate(mi, xlResult("mi1", "Mission.Impossible.Fallout.2018.1080p.srt", 0)));
+
+        Info amelie = new Info();
+        amelie.name = "Amélie";
+        amelie.year = 2001;
+        assertTrue(OnlineSubtitles.matchesCandidate(amelie, xlResult("am1", "Amelie.2001.srt", 0)));
+
+        Info se7en = new Info();
+        se7en.name = "Se7en";
+        se7en.year = 1995;
+        assertTrue(OnlineSubtitles.matchesCandidate(se7en, xlResult("s7", "Se7en.1995.1080p.srt", 0)));
+
+        // & vs and, leading The/A/An, trailing Roman numeral only
+        Info law = new Info();
+        law.seriesName = "Law & Order";
+        law.season = 1;
+        law.episode = 1;
+        assertTrue(OnlineSubtitles.matchesTitle(law, "Law.and.Order.S01E01.720p.srt"));
+
+        Info quiet = new Info();
+        quiet.name = "A Quiet Place";
+        assertTrue(OnlineSubtitles.matchesTitle(quiet, "Quiet.Place.2018.1080p.srt"));
+
+        Info rocky2 = new Info();
+        rocky2.name = "Rocky II";
+        assertTrue(OnlineSubtitles.matchesTitle(rocky2, "Rocky.2.1979.1080p.srt"));
+
+        Info henry = new Info();
+        henry.name = "Henry II of England";
+        assertFalse(OnlineSubtitles.matchesTitle(henry, "Henry.2.of.England.srt"));
+
+        // CJK: Simplified/Traditional equivalence, Japanese dakuten preserved, Korean exact
+        Info cjkEp = new Info();
+        cjkEp.seriesName = "紙牌屋";
+        cjkEp.season = 1;
+        cjkEp.episode = 1;
+        assertTrue(OnlineSubtitles.matchesTitle(cjkEp, "纸牌屋.第一季第1集.chs.srt"));
+
+        Info jp = new Info();
+        jp.name = "ドラゴンボール";
+        assertTrue(OnlineSubtitles.matchesTitle(jp, "ドラゴンボール.1080p.srt"));
+        assertFalse(OnlineSubtitles.matchesTitle(jp, "トラコンホール.1080p.srt"));
+
+        Info ko = new Info();
+        ko.name = "기생충";
+        assertTrue(OnlineSubtitles.matchesTitle(ko, "기생충.2019.1080p.srt"));
+
+        // Empty expected titles must be rejected
+        Info empty = new Info();
+        assertFalse(OnlineSubtitles.matchesTitle(empty, "The.Lion.King.1994.srt"));
+        assertFalse(OnlineSubtitles.matchesCandidate(empty, xlResult("e0", "The.Lion.King.1994.srt", 0)));
+    }
+
+    @Test public void rankForNonChineseFollowsMainSubAudioEnOtherWithoutChineseBias() {
+        // Spanish user with French secondary on Japanese audio: es -> fr -> ja -> en -> zh/de
+        List<OnlineSubtitles.Result> list = new java.util.ArrayList<>();
+        list.add(osResult("zh-t", "zh", true));
+        list.add(osResult("zh-s", "zh", false));
+        list.add(osResult("de", "de", false));
+        list.add(osResult("en", "en", false));
+        list.add(osResult("ja", "ja", false));
+        list.add(osResult("fr", "fr", false));
+        list.add(osResult("es", "es", false));
+
+        OnlineSubtitles.rank(list, "es", "fr", "ja", 3600_000L);
+        assertEquals("es", list.get(0).id);
+        assertEquals("fr", list.get(1).id);
+        assertEquals("ja", list.get(2).id);
+        assertEquals("en", list.get(3).id);
+        // Chinese is no longer ranked before English (or audio)
+        int enIdx = -1, zhIdx = -1;
+        for (int i = 0; i < list.size(); i++) {
+            if ("en".equals(list.get(i).id)) enIdx = i;
+            if ("zh-t".equals(list.get(i).id)) zhIdx = i;
+        }
+        assertTrue(enIdx >= 0 && zhIdx > enIdx);
+
+        // Spanish user without secondary subtitle on Korean audio: es -> ko -> en -> zh
+        List<OnlineSubtitles.Result> noSub = new java.util.ArrayList<>();
+        noSub.add(osResult("zh", "zh", true));
+        noSub.add(osResult("en", "en", false));
+        noSub.add(osResult("ko", "ko", false));
+        OnlineSubtitles.rank(noSub, "es", "off", "ko", 3600_000L);
+        assertEquals("ko", noSub.get(0).id);
+        assertEquals("en", noSub.get(1).id);
+        assertEquals("zh", noSub.get(2).id);
+
+        // Spanish user who explicitly configured zh-TW as secondary subtitle: es -> zh-TW -> zh-CN -> ja -> en -> fr
+        List<OnlineSubtitles.Result> zhSub = new java.util.ArrayList<>();
+        zhSub.add(osResult("fr", "fr", false));
+        zhSub.add(osResult("en", "en", false));
+        zhSub.add(osResult("ja", "ja", false));
+        zhSub.add(osResult("zh-s", "zh", false));
+        zhSub.add(osResult("zh-t", "zh", true));
+        OnlineSubtitles.rank(zhSub, "es", "zh-TW", "ja", 3600_000L);
+        assertEquals("zh-t", zhSub.get(0).id);
+        assertEquals("zh-s", zhSub.get(1).id);
+        assertEquals("ja", zhSub.get(2).id);
+        assertEquals("en", zhSub.get(3).id);
+        assertEquals("fr", zhSub.get(4).id);
+
+        // Chinese main ranking remains unchanged (zh-CN prefers simplified, then traditional, then en, then other)
+        List<OnlineSubtitles.Result> zhMain = new java.util.ArrayList<>();
+        zhMain.add(osResult("ja", "ja", false));
+        zhMain.add(osResult("en", "en", false));
+        zhMain.add(osResult("zh-t", "zh", true));
+        zhMain.add(osResult("zh-s", "zh", false));
+        OnlineSubtitles.rank(zhMain, "zh-CN", "off", "ja", 3600_000L);
+        assertEquals("zh-s", zhMain.get(0).id);
+        assertEquals("zh-t", zhMain.get(1).id);
+        assertEquals("en", zhMain.get(2).id);
+        assertEquals("ja", zhMain.get(3).id);
+    }
+
+    @Test public void filterAutoLanguagesRestrictsWithoutAiAndAllowsWithAiOrSrc() {
+        // Without AI: Spanish main, no secondary -> only es and en allowed (zh/ja/fr removed)
+        List<OnlineSubtitles.Result> noAi = new java.util.ArrayList<>();
+        noAi.add(osResult("zh", "zh", true));
+        noAi.add(osResult("ja", "ja", false));
+        noAi.add(osResult("fr", "fr", false));
+        noAi.add(osResult("en", "en", false));
+        noAi.add(osResult("es", "es", false));
+        OnlineSubtitles.filterAutoLanguages(noAi, "es", "off", "ja", false);
+        assertEquals(2, noAi.size());
+        assertEquals("en", noAi.get(0).id);
+        assertEquals("es", noAi.get(1).id);
+
+        // Without AI when only non-allowed languages exist -> empty (treated as not found)
+        List<OnlineSubtitles.Result> onlyOther = new java.util.ArrayList<>();
+        onlyOther.add(osResult("zh", "zh", false));
+        onlyOther.add(osResult("ru", "ru", false));
+        OnlineSubtitles.filterAutoLanguages(onlyOther, "es", "off", "ja", false);
+        assertTrue(onlyOther.isEmpty());
+
+        // Without AI with secondary language configured: main, sub, and en allowed
+        List<OnlineSubtitles.Result> withSub = new java.util.ArrayList<>();
+        withSub.add(osResult("zh", "zh", false));
+        withSub.add(osResult("ja", "ja", false));
+        withSub.add(osResult("fr", "fr", false));
+        withSub.add(osResult("en", "en", false));
+        OnlineSubtitles.filterAutoLanguages(withSub, "es", "fr", "ja", false);
+        assertEquals(2, withSub.size());
+        assertEquals("fr", withSub.get(0).id);
+        assertEquals("en", withSub.get(1).id);
+
+        // Without AI with secondary = "src": original audio language is also allowed
+        List<OnlineSubtitles.Result> withSrcSub = new java.util.ArrayList<>();
+        withSrcSub.add(osResult("zh", "zh", false));
+        withSrcSub.add(osResult("ja", "ja", false));
+        withSrcSub.add(osResult("en", "en", false));
+        OnlineSubtitles.filterAutoLanguages(withSrcSub, "es", "src", "ja", false);
+        assertEquals(2, withSrcSub.size());
+        assertEquals("ja", withSrcSub.get(0).id);
+        assertEquals("en", withSrcSub.get(1).id);
+
+        // Without AI when main = "src": behavior unchanged (all kept)
+        List<OnlineSubtitles.Result> srcMain = new java.util.ArrayList<>();
+        srcMain.add(osResult("zh", "zh", false));
+        srcMain.add(osResult("ja", "ja", false));
+        srcMain.add(osResult("fr", "fr", false));
+        OnlineSubtitles.filterAutoLanguages(srcMain, "src", "off", "ja", false);
+        assertEquals(3, srcMain.size());
+
+        // With AI configured: unrestricted (all languages kept because AI can translate)
+        List<OnlineSubtitles.Result> withAi = new java.util.ArrayList<>();
+        withAi.add(osResult("zh", "zh", false));
+        withAi.add(osResult("ja", "ja", false));
+        withAi.add(osResult("fr", "fr", false));
+        OnlineSubtitles.filterAutoLanguages(withAi, "es", "off", "ja", true);
+        assertEquals(3, withAi.size());
+    }
 }

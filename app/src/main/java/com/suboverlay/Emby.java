@@ -15,7 +15,8 @@ final class Emby extends Jellyfin {
     static final class Failure extends IOException {
         enum Reason {
             EMPTY_HOST, SERVER_NOT_FOUND, NOT_SERVER, BAD_CREDENTIALS,
-            MISSING_CREDENTIALS, REDIRECT_FAILED, FILE_TOO_LARGE, HTTP_ERROR, UNSUPPORTED, OTHER
+            MISSING_CREDENTIALS, REDIRECT_FAILED, FILE_TOO_LARGE, HTTP_ERROR, UNSUPPORTED,
+            KODI_UNREACHABLE, OTHER
         }
         final int code;
         final Reason reason;

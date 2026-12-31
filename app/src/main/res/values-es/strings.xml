@@ -124,7 +124,7 @@
     <string name="pos_bottom_high">Abajo (más alto)</string>
     <string name="pos_top_low">Arriba (más bajo)</string>
     <string name="pos_top_edge">Borde superior</string>
-    <string name="ai_disclaimer">⚠️ Esta app es de código abierto. Tus claves API de IA se guardan solo %1$s y se envían directamente al proveedor elegido para traducir, nunca a otros servidores. Si usas una API de pago, controla tu consumo y fija un límite de gasto. Todos los cargos, cuotas, precisión y términos de terceros son tu responsabilidad; esta app no asume ninguna responsabilidad.</string>
+    <string name="ai_disclaimer">⚠️ Esta app es de código abierto. Tus claves API de IA se guardan solo %1$s y se envían directamente al proveedor de IA elegido únicamente para traducir subtítulos o identificar títulos, nunca a otros servidores. Si usas una API de pago, controla tu consumo y fija un límite de gasto. Todos los cargos de la API, las cuotas, la precisión de las traducciones y los términos de terceros son de tu exclusiva responsabilidad; esta app no asume ninguna responsabilidad.</string>
     <string name="plat_disclaimer">⚠️ Esta app es de código abierto. La dirección del servidor, usuario, contraseña y tokens se guardan solo %1$s y se envían directamente solo a tu servidor multimedia elegido. El inicio de sesión por QR usa solo tu Wi-Fi local; no lo uses en redes públicas. Úsala solo con bibliotecas autorizadas; esta app no asume responsabilidad por cambios de terceros, seguridad o derechos de autor.</string>
     <string name="whats_new_title">Novedades de SubOverlay v%s</string>
     <string name="whats_new_loading">Cargando notas de la versión…</string>
@@ -162,7 +162,7 @@
     <string name="plat_other_subtitle">Sin cuenta</string>
     <string name="plat_other_none">0 activados</string>
     <string name="plat_other_short_desc">Sin inicio de sesión. Lee subtítulos locales o busca por título.</string>
-    <string name="plat_other_desc">Sin iniciar sesión. Si ya hay subtítulos locales en el idioma necesario, no se envía el título (salvo que esté seleccionada «Búsqueda en línea primero»). Cuando hace falta buscar en línea, el título se envía a Cinemeta para identificar películas o series; solo las coincidencias se buscan en OpenSubtitles, Subvault, Podnapisi, Xunlei (y SubDL/SubSource si están configurados). Los archivos de vídeo nunca salen del dispositivo. Al usar traducción con IA, el texto de los subtítulos se envía al proveedor de IA elegido.</string>
+    <string name="plat_other_desc">Sin iniciar sesión. Si ya hay subtítulos locales en el idioma necesario, no se envía el título (salvo que esté seleccionada «Búsqueda en línea primero»). Cuando hace falta buscar en línea, el título se envía a Cinemeta para identificar películas o series, y puede verificarse en Wikidata usando solo el ID de IMDb (sin enviar el título); solo las coincidencias se buscan en OpenSubtitles, Subvault, Podnapisi, Xunlei (y SubDL/SubSource si están configurados). Los archivos de vídeo nunca salen del dispositivo. Al usar traducción con IA, el texto de los subtítulos se envía al proveedor de IA elegido; si el vídeo sigue sin reconocerse, también se envía el título.</string>
     <string name="plat_other_choose">+ Elegir otra app instalada</string>
     <string name="plat_other_picker_title">Elegir reproductor instalado</string>
     <string name="plat_other_picker_empty">No se encontraron otras apps disponibles.</string>
@@ -210,6 +210,7 @@
     <string name="err_ssl">Error de conexión TLS/SSL.</string>
     <string name="err_conn_failed">Error de conexión (%1$s).</string>
     <string name="err_conn_failed_generic">Error de conexión.</string>
+    <string name="err_kodi_local_unreachable">No se puede conectar con Kodi. Abre Kodi primero en este dispositivo, luego vuelve e inténtalo de nuevo.</string>
     <string name="ai_err_bad_key">API KEY de %1$s no válida</string>
     <string name="ai_err_quota">Cuota diaria de %1$s alcanzada</string>
     <string name="ai_err_region">%1$s no está disponible en esta región</string>

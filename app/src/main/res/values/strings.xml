@@ -124,7 +124,7 @@
     <string name="adb_pair_no_connect">Paired, but could not find the Wireless debugging port. Ensure Wireless debugging stays on.</string>
     <string name="adb_pair_auth_failed">Connected but authorization failed. Try pairing again.</string>
     <string name="adb_pair_failed">Pairing failed: %1$s</string>
-    <string name="ai_disclaimer">⚠️ This app is open-source. Your AI API keys are stored locally %1$s only and sent directly to your chosen AI provider solely for subtitle translation—never uploaded to any other server. If using a paid or metered AI API, monitor your usage and set spending limits in your provider dashboard. All API charges, quota usage, translation accuracy, and third-party terms are your sole responsibility; this app assumes no liability.</string>
+    <string name="ai_disclaimer">⚠️ This app is open-source. Your AI API keys are stored locally %1$s only and sent directly to your chosen AI provider solely for subtitle translation or title identification—never uploaded to any other server. If using a paid or metered AI API, monitor your usage and set spending limits in your provider dashboard. All API charges, quota usage, translation accuracy, and third-party terms are your sole responsibility; this app assumes no liability.</string>
     <string name="plat_disclaimer">⚠️ This app is open-source. Your media server address, account, password, and access tokens are stored locally %1$s only and sent directly only to your chosen media server—never to any other server. QR sign-in transmits data over your local Wi-Fi only—do not use on public networks. Use only with media libraries you are authorized to access; this app assumes no liability for third-party service changes, account security, copyright, or usage risks.</string>
     <string name="whats_new_title">What\'s new in SubOverlay v%s</string>
     <string name="whats_new_loading">Loading release notes…</string>
@@ -162,7 +162,7 @@
     <string name="plat_other_subtitle">No Sign-in</string>
     <string name="plat_other_none">0 enabled</string>
     <string name="plat_other_short_desc">No sign-in. Read local subtitles or search by title.</string>
-    <string name="plat_other_desc">No server sign-in needed. When local subtitles in your chosen language are available, titles are not sent (unless \"Online Search First\" is selected). When online search is needed, titles are sent to Cinemeta to identify movies/shows; only matched titles are searched on OpenSubtitles, Subvault, Podnapisi, Xunlei (and SubDL/SubSource if configured). Video files never leave your device. When using AI translation, subtitle text is sent to your chosen AI provider.</string>
+    <string name="plat_other_desc">No server sign-in needed. When local subtitles in your chosen language are available, titles are not sent (unless \"Online Search First\" is selected). When online search is needed, titles are sent to Cinemeta to identify movies/shows, and Wikidata may be checked by IMDb ID to verify titles (without sending the title); only matched titles are searched on OpenSubtitles, Subvault, Podnapisi, Xunlei (and SubDL/SubSource if configured). Video files never leave your device. When using AI translation, subtitle text is sent to your chosen AI provider; if a video still cannot be identified, the title is also sent.</string>
     <string name="plat_other_choose">+ Choose another installed app</string>
     <string name="plat_other_picker_title">Choose installed player</string>
     <string name="plat_other_picker_empty">No other launchable apps found.</string>
@@ -210,6 +210,7 @@
     <string name="err_ssl">TLS/SSL secure connection failed.</string>
     <string name="err_conn_failed">Connection failed (%1$s).</string>
     <string name="err_conn_failed_generic">Connection failed.</string>
+    <string name="err_kodi_local_unreachable">Cannot connect to Kodi. Open Kodi on this device first, then come back and try again.</string>
     <string name="ai_err_bad_key">%1$s API key is invalid</string>
     <string name="ai_err_quota">%1$s daily quota reached</string>
     <string name="ai_err_region">%1$s is not available in this region</string>

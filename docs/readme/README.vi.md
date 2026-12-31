@@ -15,7 +15,7 @@ Miễn phí, mã nguồn mở, không quảng cáo, không cần máy tính.
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · **Tiếng Việt** · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`886 KB` · `Android 9+ (TV / Google TV / Điện thoại / Máy tính bảng)` · `Fire OS 7+` · `Không Root` · `Không cần PC` · `20 Ngôn ngữ`
+`923 KB` · `Android 9+ (TV / Google TV / Điện thoại / Máy tính bảng)` · `Fire OS 7+` · `Không Root` · `Không cần PC` · `20 Ngôn ngữ`
 
 </div>
 
@@ -56,8 +56,8 @@ Mọi thứ được thiết kế minh bạch để không lãng phí token AI:
 
 1. **Tôi có bắt buộc phải đăng nhập máy chủ media không?**
    **Không bắt buộc.** SubOverlay có hai chế độ:
-   - **Chế độ API Máy chủ Media** (**Emby, Jellyfin, Kodi, Plex, Silo, Stremio** và 19 ứng dụng bên thứ ba): đăng nhập giúp đọc phụ đề văn bản nhúng, IMDb ID và mùa/tập chính xác, hỗ trợ cả phụ đề nhúng miễn phí token lẫn dịch AI.
-   - **Chế độ Trình phát khác (không đăng nhập)** (VLC, mpv, Next Player, Nuvio, v.v. hoặc bất kỳ ứng dụng nào bạn chọn): không cần đăng nhập máy chủ — SubOverlay gửi tên video đang phát tới **Cinemeta** để kiểm tra xem có phải phim hay phim bộ đã biết không, và **chỉ khi khớp** mới tìm trên các kho phụ đề trực tuyến (**OpenSubtitles, Subvault, Podnapisi, Xunlei**, cùng **SubDL / SubSource** nếu đã thiết lập). Tên video cá nhân hoặc video cục bộ không khớp sẽ không được gửi tới các trang phụ đề khác. Nếu tệp đã có phụ đề bạn cần, tên video hoàn toàn không được gửi đi. Khi cần dịch AI, nội dung phụ đề chỉ được gửi tới công cụ AI bạn chọn.
+   - **Chế độ API Máy chủ Media** (**Emby, Jellyfin, Kodi, Plex, Silo, Stremio** và 19 ứng dụng bên thứ ba): đăng nhập giúp đọc phụ đề văn bản nhúng, IMDb ID và mùa/tập chính xác, hỗ trợ cả phụ đề nhúng miễn phí token lẫn dịch AI. Kodi trên cùng thiết bị không cần địa chỉ hay mật khẩu: hãy mở Kodi, rồi nhấn **Kết nối** trong SubOverlay.
+   - **Chế độ Trình phát khác (không đăng nhập)** (VLC, mpv, Next Player, Nuvio, v.v. hoặc bất kỳ ứng dụng nào bạn chọn): không cần đăng nhập máy chủ — SubOverlay gửi tên video đang phát tới **Cinemeta** để kiểm tra xem có phải phim hay phim bộ đã biết không (tiêu đề bằng ngôn ngữ nào cũng được; **Wikidata** chỉ đối chiếu bằng IMDb ID và không bao giờ nhận tiêu đề), và **chỉ khi khớp** mới tìm trên các kho phụ đề trực tuyến (**OpenSubtitles, Subvault, Podnapisi, Xunlei**, cùng **SubDL / SubSource** nếu đã thiết lập). Tên video cá nhân hoặc video cục bộ không khớp sẽ không được gửi tới các trang phụ đề khác. Nếu tệp đã có phụ đề bạn cần, tên video hoàn toàn không được gửi đi. Khi cần dịch AI, nội dung phụ đề chỉ được gửi tới công cụ AI bạn chọn. Nếu vẫn không nhận diện được video và bạn đã thiết lập công cụ AI, tiêu đề sẽ được gửi tới công cụ đó để tìm tên gốc. Tên tệp video, tên tệp từ máy ảnh và video dài dưới 20 phút không bao giờ được gửi cho mục đích này.
 
 2. **Video đã có sẵn phụ đề chính & phụ tôi muốn — ứng dụng có tìm mạng hay gọi AI không?**
    **Không (ở chế độ Tự động mặc định).** SubOverlay tải trực tiếp phụ đề văn bản từ máy chủ, căn chỉnh phụ đề phụ trong 400 mili giây và hiển thị — **không tìm trực tuyến, không gọi AI, 0 token tiêu tốn**.
@@ -87,9 +87,9 @@ Nếu AI không phản hồi, SubOverlay có thể chuyển sang AI khác mà b�
 ### 🔒 Ưu tiên quyền riêng tư & bảo mật
 
 - **Lưu trữ mã hóa trên thiết bị:** toàn bộ khóa API và mã đăng nhập máy chủ được mã hóa cục bộ bằng **AndroidKeyStore AES-256-GCM**, không gửi tới máy chủ bên thứ ba.
-- **Dữ liệu gửi khi tìm phụ đề trực tuyến:** khi tìm phụ đề trực tuyến, tên phim (hoặc IMDb ID) sẽ được gửi đến các trang phụ đề nêu trên; chế độ **Trình phát khác (không đăng nhập)** cũng gửi tên phim đến **Cinemeta** (cơ sở dữ liệu phim/series của Stremio) trước và chỉ tìm trên các trang phụ đề khi khớp. **Tài khoản, mật khẩu và API KEY của bạn không bao giờ được gửi tới các trang này.**
+- **Dữ liệu gửi khi tìm phụ đề trực tuyến:** khi tìm phụ đề trực tuyến, tên phim (hoặc IMDb ID) sẽ được gửi đến các trang phụ đề nêu trên; chế độ **Trình phát khác (không đăng nhập)** cũng gửi tên phim đến **Cinemeta** (cơ sở dữ liệu phim/series của Stremio) trước và chỉ tìm trên các trang phụ đề khi khớp. **Wikidata** có thể nhận IMDb ID để xác nhận tiêu đề, và tiêu đề vẫn chưa nhận diện được có thể được gửi tới công cụ AI mà bạn đã thiết lập. **Tài khoản, mật khẩu và API KEY của bạn không bao giờ được gửi tới các trang này.**
 - **Trang QR chỉ trong mạng nội bộ:** trang hỗ trợ điện thoại chỉ chạy trên mạng LAN tại đường dẫn ngẫu nhiên dùng một lần rồi đóng ngay.
-- **Siêu nhẹ (886 KB) & không thư viện bên thứ ba:** APK viết thuần Java (886 KB), hỗ trợ **Android 9+ (Android TV / Google TV / Điện thoại / Máy tính bảng)** & **Fire OS 7+**, mã nguồn mở, không quảng cáo, không theo dõi.
+- **Siêu nhẹ (923 KB) & không thư viện bên thứ ba:** APK viết thuần Java (923 KB), hỗ trợ **Android 9+ (Android TV / Google TV / Điện thoại / Máy tính bảng)** & **Fire OS 7+**, mã nguồn mở, không quảng cáo, không theo dõi.
 
 ### 🌏 20 Ngôn ngữ
 
