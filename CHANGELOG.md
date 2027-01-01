@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.3 · 2027-01-01
+
+### Fixed
+
+- **Subtitles cut off at the bottom of the TV:** when a subtitle went from one line to two, the second line could end up below the edge of the screen. Both lines now stay fully on screen, at every subtitle size and with two languages.
+
 ## 1.1.2 · 2026-12-31
 
 ### Added

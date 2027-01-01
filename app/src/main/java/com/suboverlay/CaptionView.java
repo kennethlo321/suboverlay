@@ -2,6 +2,7 @@ package com.suboverlay;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.os.Build;
@@ -153,6 +154,92 @@ final class CaptionView extends LinearLayout {
     /** Extra top inset in portrait so a top-edge notice clears phone status bars / cutouts. */
     static int portraitTopSafeMarginPx(int screenWidthPx, int screenHeightPx) {
         return screenWidthPx < screenHeightPx ? Math.round(screenHeightPx * 0.045f) : 0;
+    }
+
+    static final int FIXED_LINES_PER_TRACK = 3;
+    static final float FIXED_LINE_HEIGHT_MULT = 1.45f;
+    static final float FIXED_HEIGHT_MAX_FRAC = 0.60f;
+
+    /**
+     * Pure decision for whether overlay windows should use a fixed height instead of WRAP_CONTENT.
+     * TV devices (UI_MODE_TYPE_TELEVISION / Fire TV) and devices without a touchscreen use a fixed
+     * height so multi-line cues never trigger unreliable WindowManager vertical repositioning.
+     * Phones and tablets with touchscreens keep WRAP_CONTENT so large overlay windows never block
+     * touch input on Android 12+.
+     */
+    static boolean shouldUseFixedOverlayHeight(boolean isTvMode, boolean hasTouchscreen) {
+        return isTvMode || !hasTouchscreen;
+    }
+
+    static boolean useFixedOverlayHeight(Context c) {
+        if (c == null) return false;
+        boolean isTv = CaptionService.isTelevision(c);
+        PackageManager pm = c.getPackageManager();
+        boolean hasTouch = pm == null || pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN);
+        return shouldUseFixedOverlayHeight(isTv, hasTouch);
+    }
+
+    /** Inner LinearLayout gravity matching window edge alignment (top -> TOP, bottom -> BOTTOM). */
+    static int contentGravityFor(boolean top) {
+        return Gravity.CENTER_HORIZONTAL | (top ? Gravity.TOP : Gravity.BOTTOM);
+    }
+
+    private static int blockHeightForLines(float textPx, int lines) {
+        if (textPx <= 0f || lines <= 0) return 0;
+        int edge = Math.round(textPx / 8f);
+        int vPad = (edge / 2) * 2;
+        return (int) Math.ceil(textPx * FIXED_LINE_HEIGHT_MULT * lines) + vPad;
+    }
+
+    /**
+     * Pure fixed overlay window height calculator for TV / non-touch devices.
+     * Fits 3 lines of main subtitle, plus 3 lines of secondary subtitle when bilingual in the same
+     * window (MODE_BOTH with bilingual=true), capped at 60% of screen height.
+     */
+    static int fixedOverlayHeightPx(int mode, boolean bilingual, int screenWidthPx, int screenHeightPx,
+                                    int mainScalePct, int subScalePct) {
+        if (screenHeightPx <= 0) return 0;
+        int raw;
+        if (mode == MODE_NOTICE) {
+            float noticePx = noticeTextSizePx(screenWidthPx, screenHeightPx);
+            raw = blockHeightForLines(noticePx, FIXED_LINES_PER_TRACK);
+        } else if (mode == MODE_SUB_ONLY) {
+            float subPx = textSizePx(screenWidthPx, screenHeightPx, subScalePct, true);
+            raw = blockHeightForLines(subPx, FIXED_LINES_PER_TRACK);
+        } else {
+            float mainPx = textSizePx(screenWidthPx, screenHeightPx, mainScalePct, false);
+            raw = blockHeightForLines(mainPx, FIXED_LINES_PER_TRACK);
+            if (mode == MODE_BOTH && bilingual) {
+                float subPx = textSizePx(screenWidthPx, screenHeightPx, subScalePct, true);
+                raw += blockHeightForLines(subPx, FIXED_LINES_PER_TRACK);
+            }
+        }
+        int cap = Math.round(screenHeightPx * FIXED_HEIGHT_MAX_FRAC);
+        return Math.max(1, Math.min(raw, Math.max(1, cap)));
+    }
+
+    /**
+     * Pure growth-only decision when content overflows a fixed-height TV overlay window.
+     * Returns a taller height (> currentHeightPx) bounded by availableHeightPx when requiredHeightPx
+     * exceeds currentHeightPx; otherwise returns currentHeightPx (never shrinks for short cues).
+     */
+    static int nextFixedHeightOnOverflow(int currentHeightPx, int requiredHeightPx, int availableHeightPx) {
+        int maxAllowed = Math.max(currentHeightPx, availableHeightPx);
+        if (requiredHeightPx <= currentHeightPx) return currentHeightPx;
+        int target = Math.min(requiredHeightPx, maxAllowed);
+        return target > currentHeightPx ? target : currentHeightPx;
+    }
+
+    void setVerticalEdge(boolean top) {
+        setGravity(contentGravityFor(top));
+    }
+
+    int measureRequiredHeightPx(int windowWidthPx) {
+        if (windowWidthPx <= 0) return 0;
+        int wSpec = MeasureSpec.makeMeasureSpec(windowWidthPx, MeasureSpec.EXACTLY);
+        int hSpec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+        measure(wSpec, hSpec);
+        return getMeasuredHeight();
     }
 
     /** Returns the index in COLOR_HEXES for the given hex string, or -1 if unrecognized. */

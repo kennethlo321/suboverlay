@@ -400,8 +400,11 @@ public class CaptionService extends NotificationListenerService implements Share
     private MediaController player;
     private String activePkg;                           // package name of the active signed-in media player
     private CaptionView view;
+    private int viewFixedHeightPx;
     private CaptionView subView;                        // independent secondary overlay when sub_pos is top/bottom or temp top
+    private int subViewFixedHeightPx;
     private CaptionView noticeView;                     // dedicated top status banner (never replaces subtitles)
+    private int noticeViewFixedHeightPx;
     private String video;                               // what is playing, as the player describes it
     private Info activeInfo;                            // current playing video's metadata & subtitle tracks
     private List<Srt.Cue> cues;                         // the original, which the translations follow
@@ -3068,9 +3071,9 @@ public class CaptionService extends NotificationListenerService implements Share
         if (next >= 0) main.postDelayed(tick, Math.max(16L, (long) Math.ceil((next - now) / speed)));
     }
 
-    private WindowManager.LayoutParams overlayParams(boolean top, int marginPx) {
+    private WindowManager.LayoutParams overlayParams(boolean top, int marginPx, int heightPx) {
         WindowManager.LayoutParams p = new WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                heightPx, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
         p.gravity = top ? Gravity.TOP : Gravity.BOTTOM;
@@ -3087,6 +3090,7 @@ public class CaptionService extends NotificationListenerService implements Share
         boolean hasSubs = noticeSession.hasSubtitles() || (cues != null && !cues.isEmpty());
         boolean mainTop = CaptionView.isTop(prefs);
         int mainMarginPx = CaptionView.mainMargin(this, prefs);
+        boolean fixed = CaptionView.useFixedOverlayHeight(this);
 
         boolean two = layers[1] != null;
         boolean split = two && (CaptionView.isSubSplit(prefs) || suppressMainForImageSub);
@@ -3101,7 +3105,7 @@ public class CaptionService extends NotificationListenerService implements Share
         int topSubtitleBottomPx = 0;
         if (mainOccupiesTop) {
             int estH = Math.round(CaptionView.textSizePx(width, height, CaptionView.mainScale(prefs), false) * (two && !split ? 3.8f : 2.5f));
-            int measuredH = view != null ? view.getHeight() : 0;
+            int measuredH = view != null ? (fixed ? view.measureRequiredHeightPx(width) : view.getHeight()) : 0;
             topSubtitleBottomPx = Math.max(topSubtitleBottomPx, mainMarginPx + Math.max(measuredH, estH));
         }
         if (subOccupiesTop) {
@@ -3109,7 +3113,7 @@ public class CaptionService extends NotificationListenerService implements Share
                     ? CaptionView.marginFor(this, "top")
                     : CaptionView.subMargin(this, prefs);
             int estH = Math.round(CaptionView.textSizePx(width, height, CaptionView.subScale(prefs), true) * 1.8f);
-            int measuredH = subView != null ? subView.getHeight() : 0;
+            int measuredH = subView != null ? (fixed ? subView.measureRequiredHeightPx(width) : subView.getHeight()) : 0;
             topSubtitleBottomPx = Math.max(topSubtitleBottomPx, subMarginPx + Math.max(measuredH, estH));
         }
 
@@ -3148,31 +3152,88 @@ public class CaptionService extends NotificationListenerService implements Share
         }
         WindowManager wm = getSystemService(WindowManager.class);
         if (wm == null) return;
+        boolean fixed = CaptionView.useFixedOverlayHeight(this);
+        int[] screen = fixed ? CaptionView.realScreenSize(this) : null;
         if (noticeView == null) {
             noticeView = new CaptionView(this, prefs, CaptionView.MODE_NOTICE);
+            noticeView.setVerticalEdge(top);
+            int h = fixed
+                    ? CaptionView.fixedOverlayHeightPx(CaptionView.MODE_NOTICE, false, screen[0], screen[1],
+                            CaptionView.mainScale(prefs), CaptionView.subScale(prefs))
+                    : WindowManager.LayoutParams.WRAP_CONTENT;
             try {
-                wm.addView(noticeView, overlayParams(top, marginY));
+                wm.addView(noticeView, overlayParams(top, marginY, h));
                 noticeViewGravity = gravity;
                 noticeViewMarginY = marginY;
+                noticeViewFixedHeightPx = fixed ? h : 0;
             } catch (RuntimeException e) {
                 noticeView = null;
                 noticeViewText = null;
                 noticeViewGravity = -1;
                 noticeViewMarginY = -1;
+                noticeViewFixedHeightPx = 0;
                 Log.w(TAG, "No notice overlay: " + e.getClass().getSimpleName());
                 return;
             }
         } else if (noticeViewGravity != gravity || noticeViewMarginY != marginY) {
-            try {
-                wm.updateViewLayout(noticeView, overlayParams(top, marginY));
-                noticeViewGravity = gravity;
-                noticeViewMarginY = marginY;
-            } catch (RuntimeException e) {
-                Log.w(TAG, "Notice reposition failed: " + e.getClass().getSimpleName());
+            if (fixed) {
+                try {
+                    wm.removeView(noticeView);
+                } catch (IllegalArgumentException ignored) {}
+                noticeView.setVerticalEdge(top);
+                int h = noticeViewFixedHeightPx > 0
+                        ? noticeViewFixedHeightPx
+                        : CaptionView.fixedOverlayHeightPx(CaptionView.MODE_NOTICE, false, screen[0], screen[1],
+                                CaptionView.mainScale(prefs), CaptionView.subScale(prefs));
+                try {
+                    wm.addView(noticeView, overlayParams(top, marginY, h));
+                    noticeViewGravity = gravity;
+                    noticeViewMarginY = marginY;
+                    noticeViewFixedHeightPx = h;
+                } catch (RuntimeException e) {
+                    noticeView = null;
+                    noticeViewText = null;
+                    noticeViewGravity = -1;
+                    noticeViewMarginY = -1;
+                    noticeViewFixedHeightPx = 0;
+                    Log.w(TAG, "Notice re-add failed: " + e.getClass().getSimpleName());
+                    return;
+                }
+            } else {
+                try {
+                    wm.updateViewLayout(noticeView, overlayParams(top, marginY, WindowManager.LayoutParams.WRAP_CONTENT));
+                    noticeViewGravity = gravity;
+                    noticeViewMarginY = marginY;
+                } catch (RuntimeException e) {
+                    Log.w(TAG, "Notice reposition failed: " + e.getClass().getSimpleName());
+                }
             }
         }
         noticeView.setNoticeLocale(Lang.uiLocale(this));
         noticeView.setNotice(text);
+        if (fixed && noticeViewFixedHeightPx > 0) {
+            int reqH = noticeView.measureRequiredHeightPx(screen[0]);
+            int nextH = CaptionView.nextFixedHeightOnOverflow(
+                    noticeViewFixedHeightPx, reqH, Math.max(1, screen[1] - marginY));
+            if (nextH > noticeViewFixedHeightPx) {
+                try {
+                    wm.removeView(noticeView);
+                } catch (IllegalArgumentException ignored) {}
+                noticeView.setVerticalEdge(top);
+                try {
+                    wm.addView(noticeView, overlayParams(top, marginY, nextH));
+                    noticeViewFixedHeightPx = nextH;
+                } catch (RuntimeException e) {
+                    noticeView = null;
+                    noticeViewText = null;
+                    noticeViewGravity = -1;
+                    noticeViewMarginY = -1;
+                    noticeViewFixedHeightPx = 0;
+                    Log.w(TAG, "Notice grow re-add failed: " + e.getClass().getSimpleName());
+                    return;
+                }
+            }
+        }
         noticeViewText = text;
         noticeView.setVisibility(android.view.View.VISIBLE);
     }
@@ -3183,6 +3244,7 @@ public class CaptionService extends NotificationListenerService implements Share
             WindowManager wm = getSystemService(WindowManager.class);
             try { if (wm != null) wm.removeView(subView); } catch (IllegalArgumentException ignored) {}
             subView = null;
+            subViewFixedHeightPx = 0;
             subViewTempTop = false;
         }
         if (text.isEmpty() && under.isEmpty()) {
@@ -3191,36 +3253,85 @@ public class CaptionService extends NotificationListenerService implements Share
             return;
         }
         if (!Settings.canDrawOverlays(this)) return;
+        WindowManager wm = getSystemService(WindowManager.class);
+        if (wm == null) return;
+        boolean fixed = CaptionView.useFixedOverlayHeight(this);
+        int[] screen = fixed ? CaptionView.realScreenSize(this) : null;
         String displayedMain = "";
         String displayedSub = "";
         if (!tempSubTop) {
+            boolean mainTop = CaptionView.isTop(prefs);
+            int mainMargin = CaptionView.mainMargin(this, prefs);
+            int mainMode = split ? CaptionView.MODE_MAIN_ONLY : CaptionView.MODE_BOTH;
+            boolean combinedBilingual = !split && two;
             if (view == null) {
-                view = new CaptionView(this, prefs, split ? CaptionView.MODE_MAIN_ONLY : CaptionView.MODE_BOTH);
-                try { getSystemService(WindowManager.class).addView(view, overlayParams(CaptionView.isTop(prefs), CaptionView.mainMargin(this, prefs))); }
-                catch (RuntimeException e) { view = null; Log.w(TAG, "No overlay: " + e.getClass().getSimpleName()); return; }
+                view = new CaptionView(this, prefs, mainMode);
+                view.setVerticalEdge(mainTop);
+                int h = fixed
+                        ? CaptionView.fixedOverlayHeightPx(mainMode, combinedBilingual, screen[0], screen[1],
+                                CaptionView.mainScale(prefs), CaptionView.subScale(prefs))
+                        : WindowManager.LayoutParams.WRAP_CONTENT;
+                try {
+                    wm.addView(view, overlayParams(mainTop, mainMargin, h));
+                    viewFixedHeightPx = fixed ? h : 0;
+                } catch (RuntimeException e) {
+                    view = null;
+                    viewFixedHeightPx = 0;
+                    Log.w(TAG, "No overlay: " + e.getClass().getSimpleName());
+                    return;
+                }
             }
             view.setTextLocales(mainLocale, split ? null : subLocale);
-            view.set(text, split ? "" : under, !split && two);
+            view.set(text, split ? "" : under, combinedBilingual);
+            if (fixed && viewFixedHeightPx > 0) {
+                int baselineH = CaptionView.fixedOverlayHeightPx(mainMode, combinedBilingual, screen[0], screen[1],
+                        CaptionView.mainScale(prefs), CaptionView.subScale(prefs));
+                int reqH = Math.max(baselineH, view.measureRequiredHeightPx(screen[0]));
+                int nextH = CaptionView.nextFixedHeightOnOverflow(
+                        viewFixedHeightPx, reqH, Math.max(1, screen[1] - mainMargin));
+                if (nextH > viewFixedHeightPx) {
+                    try {
+                        wm.removeView(view);
+                    } catch (IllegalArgumentException ignored) {}
+                    view.setVerticalEdge(mainTop);
+                    try {
+                        wm.addView(view, overlayParams(mainTop, mainMargin, nextH));
+                        viewFixedHeightPx = nextH;
+                    } catch (RuntimeException e) {
+                        view = null;
+                        viewFixedHeightPx = 0;
+                        Log.w(TAG, "Overlay grow re-add failed: " + e.getClass().getSimpleName());
+                        return;
+                    }
+                }
+            }
             boolean mainVisible = !(text.isEmpty() && split);
             view.setVisibility(mainVisible ? android.view.View.VISIBLE : android.view.View.INVISIBLE);
             if (mainVisible) {
                 displayedMain = text;
-                if (!split && two) displayedSub = under;
+                if (combinedBilingual) displayedSub = under;
             }
         } else if (view != null) {
             view.setVisibility(android.view.View.INVISIBLE);
         }
 
         if (split) {
+            boolean subTop = tempSubTop || CaptionView.isSubTop(prefs);
+            int subMargin = tempSubTop ? CaptionView.marginFor(this, "top") : CaptionView.subMargin(this, prefs);
             if (subView == null) {
                 subView = new CaptionView(this, prefs, CaptionView.MODE_SUB_ONLY);
-                boolean top = tempSubTop || CaptionView.isSubTop(prefs);
-                int margin = tempSubTop ? CaptionView.marginFor(this, "top") : CaptionView.subMargin(this, prefs);
+                subView.setVerticalEdge(subTop);
+                int h = fixed
+                        ? CaptionView.fixedOverlayHeightPx(CaptionView.MODE_SUB_ONLY, false, screen[0], screen[1],
+                                CaptionView.mainScale(prefs), CaptionView.subScale(prefs))
+                        : WindowManager.LayoutParams.WRAP_CONTENT;
                 try {
-                    getSystemService(WindowManager.class).addView(subView, overlayParams(top, margin));
+                    wm.addView(subView, overlayParams(subTop, subMargin, h));
+                    subViewFixedHeightPx = fixed ? h : 0;
                     subViewTempTop = tempSubTop;
                 } catch (RuntimeException e) {
                     subView = null;
+                    subViewFixedHeightPx = 0;
                     subViewTempTop = false;
                     if (!screenOff) noticeSession.onSubtitleDisplayed(displayedMain, displayedSub);
                     return;
@@ -3228,6 +3339,27 @@ public class CaptionService extends NotificationListenerService implements Share
             }
             subView.setTextLocales(null, subLocale);
             subView.set("", under, true);
+            if (fixed && subViewFixedHeightPx > 0) {
+                int reqH = subView.measureRequiredHeightPx(screen[0]);
+                int nextH = CaptionView.nextFixedHeightOnOverflow(
+                        subViewFixedHeightPx, reqH, Math.max(1, screen[1] - subMargin));
+                if (nextH > subViewFixedHeightPx) {
+                    try {
+                        wm.removeView(subView);
+                    } catch (IllegalArgumentException ignored) {}
+                    subView.setVerticalEdge(subTop);
+                    try {
+                        wm.addView(subView, overlayParams(subTop, subMargin, nextH));
+                        subViewFixedHeightPx = nextH;
+                    } catch (RuntimeException e) {
+                        subView = null;
+                        subViewFixedHeightPx = 0;
+                        subViewTempTop = false;
+                        if (!screenOff) noticeSession.onSubtitleDisplayed(displayedMain, displayedSub);
+                        return;
+                    }
+                }
+            }
             boolean subVisible = !under.isEmpty();
             subView.setVisibility(subVisible ? android.view.View.VISIBLE : android.view.View.INVISIBLE);
             if (subVisible) {
@@ -3244,10 +3376,12 @@ public class CaptionService extends NotificationListenerService implements Share
         if (view != null) {
             try { if (wm != null) wm.removeView(view); } catch (IllegalArgumentException ignored) {}
             view = null;
+            viewFixedHeightPx = 0;
         }
         if (subView != null) {
             try { if (wm != null) wm.removeView(subView); } catch (IllegalArgumentException ignored) {}
             subView = null;
+            subViewFixedHeightPx = 0;
             subViewTempTop = false;
         }
     }
@@ -3258,6 +3392,7 @@ public class CaptionService extends NotificationListenerService implements Share
         if (noticeView != null) {
             try { if (wm != null) wm.removeView(noticeView); } catch (IllegalArgumentException ignored) {}
             noticeView = null;
+            noticeViewFixedHeightPx = 0;
             noticeViewText = null;
             noticeViewGravity = -1;
             noticeViewMarginY = -1;
