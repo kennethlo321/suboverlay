@@ -292,7 +292,7 @@ final class PermissionsPage {
                         }
                     }, 900);
                 } else if (promptStuck && !a.isFinishing() && !a.isDestroyed()) {
-                    new AlertDialog.Builder(a)
+                    Lang.showDialog(a, new AlertDialog.Builder(a)
                             .setTitle(R.string.adb_direct_title)
                             .setMessage(msg)
                             .setPositiveButton(R.string.adb_open_dev_options, (d, w) -> {
@@ -301,8 +301,7 @@ final class PermissionsPage {
                                     try { a.startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Exception ignored) {}
                                 }
                             })
-                            .setNegativeButton(R.string.btn_back, null)
-                            .show();
+                            .setNegativeButton(R.string.btn_back, null));
                 }
             }
         };

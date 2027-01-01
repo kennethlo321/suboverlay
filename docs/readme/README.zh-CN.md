@@ -15,7 +15,7 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · **简体中文** · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`944 KB` · `Android 9+ (TV / Google TV / 手机 / 平板)` · `Fire OS 7+` · `免 Root` · `全程免电脑` · `46 种字幕语言`
+`954 KB` · `Android 9+ (TV / Google TV / 手机 / 平板)` · `Fire OS 7+` · `免 Root` · `全程免电脑` · `46 种字幕语言`
 
 </div>
 
@@ -89,15 +89,15 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 - **本地硬件级加密**：所有 AI API KEY 与媒体平台登录令牌均通过 **AndroidKeyStore AES-256-GCM** 加密存储在本地，绝不上传至任何第三方服务器。
 - **在线搜索数据传输说明**：搜索在线字幕时，片名（或 IMDb ID）会发送到上述字幕网站；**其他播放器（免登录）** 模式也会先将片名发送到 **Cinemeta**（Stremio 影视数据库），仅在匹配成功时才继续向字幕网站搜索。**Wikidata** 可能会收到 IMDb ID 用于核对片名；仍然无法识别的片名则可能会发送给你配置的 AI 引擎。**你的账号、密码与 API KEY 绝不会发送给这些网站。**
 - **纯局域网扫码页**：手机辅助页仅在显示 QR Code 时短暂开启于家庭局域网的随机一次性路径，用完即关闭。
-- **超轻量约 944 KB、零第三方依赖**：纯 Java 编写、安装包仅约 944 KB，支持 **Android 9+（Android TV / Google TV / 手机 / 平板）** 与 **Fire OS 7+**，开源、无广告、无统计追踪。
+- **超轻量约 954 KB、零第三方依赖**：纯 Java 编写、安装包仅约 954 KB，支持 **Android 9+（Android TV / Google TV / 手机 / 平板）** 与 **Fire OS 7+**，开源、无广告、无统计追踪。
 
-### 🌏 完整 20 种语言
+### 🌏 20 种应用语言、46 种字幕语言
 
 应用界面与扫码后的手机辅助页均完整支持 20 种语言：
 English、繁體中文、简体中文、Bahasa Indonesia、Čeština、Deutsch、Español、Français、Italiano、Nederlands、Polski、Português (Brasil)、Tiếng Việt、Türkçe、Русский、Українська、हिन्दी、ไทย、日本語、한국어。
 
 字幕语言共有 46 种，除以上 20 种外，还有：
-العربية、Bahasa Melayu、Bosanski、Català、Dansk、Eesti、Hrvatski、Latviešu、Lietuvių、Magyar、Norsk bokmål、Română、Shqip、Slovenčina、Slovenščina、Srpski、Suomi、Svenska、Ελληνικά、Български、Қазақша、Македонски、עברית、فارسی、বাংলা、தமிழ்。
+Bahasa Melayu、Bosanski、Català、Dansk、Eesti、Hrvatski、Latviešu、Lietuvių、Magyar、Norsk bokmål、Română、Shqip、Slovenčina、Slovenščina、Srpski、Suomi、Svenska、Ελληνικά、Български、Қазақша、Македонски、עברית、العربية、فارسی、বাংলা、தமிழ்。
 
 <p align="center"><img src="../screenshots/01_language.png" alt="20-language onboarding picker" width="400"> <img src="../screenshots/02_welcome.png" alt="First-launch welcome guide" width="400"></p>
 

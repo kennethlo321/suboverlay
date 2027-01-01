@@ -276,4 +276,42 @@ public class LayoutLogicTest {
         assertEquals(411 - 185, huge200.dockHeightPx);
         assertTrue(huge200.dockScrollable);
     }
+
+    @Test
+    public void aboutButtonsUseSideBySideWhenBothFitAndStackWhenEitherOverflows() {
+        // 560dp wide phone: inner card width ~492dp, gap 10dp -> half = 241dp
+        // Both buttons (~165dp, ~175dp) fit cleanly side-by-side
+        assertFalse(MainActivity.shouldStackAboutButtons(492, 165, 175, 10));
+
+        // 411dp phone: inner card width ~343dp, gap 10dp -> half = 166dp
+        // CJK "在 GitHub 開啟 ↗" (~150dp) + "☕ Buy Me a Coffee" (~175dp) -> second overflows -> stack
+        assertTrue(MainActivity.shouldStackAboutButtons(343, 150, 175, 10));
+
+        // 320dp phone at 1.3x font scale: inner width ~252dp, gap 10dp -> half = 121dp -> stack
+        assertTrue(MainActivity.shouldStackAboutButtons(252, 220, 230, 10));
+
+        // Exact boundary: (350 - 10) / 2 = 170
+        assertFalse(MainActivity.shouldStackAboutButtons(350, 170, 170, 10));
+        assertTrue(MainActivity.shouldStackAboutButtons(350, 171, 160, 10));
+        assertTrue(MainActivity.shouldStackAboutButtons(350, 160, 171, 10));
+
+        // Invalid width defaults to stacking
+        assertTrue(MainActivity.shouldStackAboutButtons(0, 100, 100, 10));
+        assertTrue(MainActivity.shouldStackAboutButtons(10, 100, 100, 10));
+    }
+
+    @Test
+    public void wideNonTvWrapButtonsStaySideBySideWhenSumFitsAndStackWhenOverflowing() {
+        // Landscape phone / tablet card inner width ~680dp, gap 12dp: two content-width buttons fit
+        assertFalse(MainActivity.shouldStackWrapButtons(680, 170, 185, 12));
+
+        // Asymmetric long localized label still fits when total <= availableWidth
+        assertFalse(MainActivity.shouldStackWrapButtons(500, 290, 198, 12));
+
+        // Overflow by 1px triggers vertical stacking (large font / long language)
+        assertTrue(MainActivity.shouldStackWrapButtons(500, 291, 198, 12));
+
+        // Invalid width defaults to stacking
+        assertTrue(MainActivity.shouldStackWrapButtons(0, 100, 100, 12));
+    }
 }

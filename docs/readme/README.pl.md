@@ -15,7 +15,7 @@ Darmowe, open-source, bez reklam, bez komputera.
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · **Polski** · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`944 KB` · `Android 9+ (TV / Google TV / Telefon / Tablet)` · `Fire OS 7+` · `Bez Roota` · `Bez PC` · `46 języków napisów`
+`954 KB` · `Android 9+ (TV / Google TV / Telefon / Tablet)` · `Fire OS 7+` · `Bez Roota` · `Bez PC` · `46 języków napisów`
 
 </div>
 
@@ -89,15 +89,15 @@ Jeśli AI przestanie odpowiadać, SubOverlay może przejść na inną skonfiguro
 - **Szyfrowane przechowywanie lokalne:** wszystkie klucze API i tokeny serwerów są szyfrowane lokalnie za pomocą **AndroidKeyStore AES-256-GCM** i nigdy nie trafiają na obce serwery.
 - **Dane wysyłane przy wyszukiwaniu online:** podczas szukania napisów online tytuł wideo (lub IMDb ID) jest wysyłany do wymienionych wyżej serwisów z napisami; tryb **Inne odtwarzacze (bez logowania)** wysyła tytuł również do **Cinemeta** (bazy filmów i seriali Stremio) i szuka dalej tylko po dopasowaniu. **Wikidata** może otrzymać ID IMDb w celu potwierdzenia tytułu, a tytuł, którego nadal nie udało się rozpoznać, może zostać wysłany do skonfigurowanego przez Ciebie silnika AI. **Twoje konta, hasła i API KEY nigdy nie są wysyłane do tych serwisów.**
 - **Lokalne strony QR:** strona na telefonie działa wyłącznie w domowej sieci LAN pod losowym jednorazowym adresem i zamyka się natychmiast po użyciu.
-- **Ultralekka (944 KB) i zero zewnętrznych bibliotek:** czysta Java APK (944 KB), obsługuje **Android 9+ (Android TV / Google TV / Telefon / Tablet)** i **Fire OS 7+**, open-source, bez reklam i śledzenia.
+- **Ultralekka (954 KB) i zero zewnętrznych bibliotek:** czysta Java APK (954 KB), obsługuje **Android 9+ (Android TV / Google TV / Telefon / Tablet)** i **Fire OS 7+**, open-source, bez reklam i śledzenia.
 
-### 🌏 20 języków
+### 🌏 20 języków aplikacji, 46 języków napisów
 
 Zarówno interfejs aplikacji, jak i strony QR na telefon są w pełni przetłumaczone na 20 języków:
 English, 繁體中文, 简体中文, Bahasa Indonesia, Čeština, Deutsch, Español, Français, Italiano, Nederlands, Polski, Português (Brasil), Tiếng Việt, Türkçe, Русский, Українська, हिन्दी, ไทย, 日本語 i 한국어.
 
 Do wyboru jest 46 języków napisów: 20 powyższych oraz:
-العربية, Bahasa Melayu, Bosanski, Català, Dansk, Eesti, Hrvatski, Latviešu, Lietuvių, Magyar, Norsk bokmål, Română, Shqip, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Ελληνικά, Български, Қазақша, Македонски, עברית, فارسی, বাংলা, தமிழ்.
+Bahasa Melayu, Bosanski, Català, Dansk, Eesti, Hrvatski, Latviešu, Lietuvių, Magyar, Norsk bokmål, Română, Shqip, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Ελληνικά, Български, Қазақша, Македонски, עברית, العربية, فارسی, বাংলা, தமிழ்.
 
 <p align="center"><img src="../screenshots/01_language.png" alt="20-language onboarding picker" width="400"> <img src="../screenshots/02_welcome.png" alt="First-launch welcome guide" width="400"></p>
 

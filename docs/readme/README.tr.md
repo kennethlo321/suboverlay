@@ -15,7 +15,7 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · **Türkçe** · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`944 KB` · `Android 9+ (TV / Google TV / Telefon / Tablet)` · `Fire OS 7+` · `Root Gerekmez` · `PC Gerekmez` · `46 Altyazı Dili`
+`954 KB` · `Android 9+ (TV / Google TV / Telefon / Tablet)` · `Fire OS 7+` · `Root Gerekmez` · `PC Gerekmez` · `46 Altyazı Dili`
 
 </div>
 
@@ -89,15 +89,15 @@ Yapay zeka yanıt vermezse SubOverlay, ayarladığınız başka bir yapay zekaya
 - **Şifreli yerel depolama:** tüm API anahtarları ve sunucu belirteçleri **AndroidKeyStore AES-256-GCM** ile cihazda şifrelenir ve hiçbir üçüncü tarafa gönderilmez.
 - **Çevrimiçi arama veri bildirimi:** çevrimiçi altyazı aranırken video adı (veya IMDb ID) yukarıdaki altyazı sitelerine gönderilir; **Diğer Oynatıcılar (Oturumsuz)** modu başlığı önce **Cinemeta**'ya (Stremio film/dizi veritabanı) gönderir ve yalnızca eşleşme bulunursa altyazı sitelerinde arama yapar. **Wikidata**, başlığı doğrulamak için IMDb ID'yi alabilir; hâlâ tanınamayan bir başlık da ayarladığınız yapay zekâ motoruna gönderilebilir. **Hesaplarınız, parolalarınız ve API KEY'leriniz bu sitelere asla gönderilmez.**
 - **Yalnızca yerel ağ QR sayfaları:** telefon sayfası yalnızca ev ağınızda rastgele tek kullanımlık bir adreste çalışır ve hemen kapanır.
-- **Ultra hafif (944 KB) ve sıfır harici kütüphane:** saf Java APK (944 KB), **Android 9+ (Android TV / Google TV / Telefon / Tablet)** ve **Fire OS 7+** desteği, açık kaynaklı, reklamsız, izleyicisiz.
+- **Ultra hafif (954 KB) ve sıfır harici kütüphane:** saf Java APK (954 KB), **Android 9+ (Android TV / Google TV / Telefon / Tablet)** ve **Fire OS 7+** desteği, açık kaynaklı, reklamsız, izleyicisiz.
 
-### 🌏 20 Dil
+### 🌏 20 Uygulama Dili, 46 Altyazı Dili
 
 Hem uygulama arayüzü hem de telefon QR sayfaları 20 dilde tam yerelleştirilmiştir:
 English, 繁體中文, 简体中文, Bahasa Indonesia, Čeština, Deutsch, Español, Français, Italiano, Nederlands, Polski, Português (Brasil), Tiếng Việt, Türkçe, Русский, Українська, हिन्दी, ไทย, 日本語 ve 한국어.
 
 46 altyazı dili arasından seçim yapabilirsiniz. Yukarıdaki 20 dile ek olarak:
-العربية, Bahasa Melayu, Bosanski, Català, Dansk, Eesti, Hrvatski, Latviešu, Lietuvių, Magyar, Norsk bokmål, Română, Shqip, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Ελληνικά, Български, Қазақша, Македонски, עברית, فارسی, বাংলা, தமிழ்.
+Bahasa Melayu, Bosanski, Català, Dansk, Eesti, Hrvatski, Latviešu, Lietuvių, Magyar, Norsk bokmål, Română, Shqip, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Ελληνικά, Български, Қазақша, Македонски, עברית, العربية, فارسی, বাংলা, தமிழ்.
 
 <p align="center"><img src="../screenshots/01_language.png" alt="20-language onboarding picker" width="400"> <img src="../screenshots/02_welcome.png" alt="First-launch welcome guide" width="400"></p>
 

@@ -51,6 +51,7 @@ final class CaptionView extends LinearLayout {
     CaptionView(Context c, SharedPreferences prefs, int mode) {
         super(c);
         this.mode = mode;
+        Lang.preserveTextLocale(this);
         setOrientation(VERTICAL);
         setGravity(Gravity.CENTER_HORIZONTAL);
         int[] screen = realScreenSize(c);
@@ -66,6 +67,9 @@ final class CaptionView extends LinearLayout {
         setPadding(hPad, 0, hPad, 0);
         main = new Outline(c, mainPx, mainColorArgb);
         second = new Outline(c, subPx, subColorArgb);
+        Locale uiLocale = Lang.uiLocale(c);
+        Lang.applyTextLocale(main, uiLocale);
+        Lang.applyTextLocale(second, uiLocale);
         if (mode == MODE_NOTICE) {
             main.setSingleLine(false);
             main.setMaxLines(Integer.MAX_VALUE);
@@ -240,6 +244,17 @@ final class CaptionView extends LinearLayout {
         String subPos = prefs.getString("sub_pos", "follow");
         if ("follow".equals(subPos)) return mainMargin(c, prefs);
         return marginFor(c, subPos);
+    }
+
+    /** Updates per-line subtitle text locales (no-op when unchanged to avoid flicker). */
+    void setTextLocales(Locale mainLocale, Locale subLocale) {
+        if (mainLocale != null) Lang.applyTextLocale(main, mainLocale);
+        if (subLocale != null) Lang.applyTextLocale(second, subLocale);
+    }
+
+    /** Updates status notice text locale (no-op when unchanged). */
+    void setNoticeLocale(Locale locale) {
+        if (locale != null) Lang.applyTextLocale(main, locale);
     }
 
     /** two: a second language belongs here. Its room is kept while it has nothing to say, so the main line stays put. */

@@ -40,6 +40,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -68,26 +69,22 @@ public class MainActivity extends Activity {
     static final String[] SUB_LANGS = buildSubLangs();
 
     private static String[] buildMainLangs() {
-        List<String> out = new ArrayList<>(Lang.SUBTITLE_LANGUAGES.length + 1);
-        List<String> head = Arrays.asList("zh-TW", "zh-CN", "en", "ja", "ko");
-        out.addAll(head);
-        for (String[] lang : Lang.SUBTITLE_LANGUAGES) {
-            if (!head.contains(lang[0])) out.add(lang[0]);
+        String[] out = new String[Lang.SUBTITLE_LANGUAGES.length + 1];
+        for (int i = 0; i < Lang.SUBTITLE_LANGUAGES.length; i++) {
+            out[i] = Lang.SUBTITLE_LANGUAGES[i][0];
         }
-        out.add("src");
-        return out.toArray(new String[0]);
+        out[Lang.SUBTITLE_LANGUAGES.length] = "src";
+        return out;
     }
 
     private static String[] buildSubLangs() {
-        List<String> out = new ArrayList<>(Lang.SUBTITLE_LANGUAGES.length + 2);
-        List<String> head = Arrays.asList("en", "zh-TW", "zh-CN", "ja", "ko");
-        out.add("off");
-        out.add("src");
-        out.addAll(head);
-        for (String[] lang : Lang.SUBTITLE_LANGUAGES) {
-            if (!head.contains(lang[0])) out.add(lang[0]);
+        String[] out = new String[Lang.SUBTITLE_LANGUAGES.length + 2];
+        out[0] = "off";
+        out[1] = "src";
+        for (int i = 0; i < Lang.SUBTITLE_LANGUAGES.length; i++) {
+            out[i + 2] = Lang.SUBTITLE_LANGUAGES[i][0];
         }
-        return out.toArray(new String[0]);
+        return out;
     }
     private static final String[] MAIN_POS = {"bottom_edge", "bottom", "bottom_high", "top_low", "top", "top_edge"};
     private static final String[] SUB_POS = {"follow", "bottom_edge", "bottom", "bottom_high", "top_low", "top", "top_edge"};
@@ -290,11 +287,38 @@ public class MainActivity extends Activity {
     private String lastMainFocus = "hero";
     final Map<String, Integer> savedPageScrollY = new HashMap<>();
     int pendingRestoreScrollY = -1;
+    private boolean activityResumed;
+    private boolean showedStartupOverlayThisLaunch;
+    private Runnable updateModalInstallerOpened;
+    private java.util.function.IntConsumer updateModalErrorHandler;
+    private Runnable updateModalConfigRefresher;
     private static java.lang.ref.WeakReference<MainActivity> activeInstance;
+
+    static MainActivity foregroundActivity() {
+        MainActivity a = activeInstance != null ? activeInstance.get() : null;
+        if (a != null && a.activityResumed && !a.isFinishing() && !a.isDestroyed()) {
+            return a;
+        }
+        return null;
+    }
 
     static void notifyUpdateError(int msgRes) {
         MainActivity a = activeInstance != null ? activeInstance.get() : null;
-        if (a != null) a.ui(() -> a.say(a.getString(msgRes), false));
+        if (a != null) a.ui(() -> a.onUpdateError(msgRes));
+    }
+
+    static void notifyUpdateInstallerOpened() {
+        MainActivity a = activeInstance != null ? activeInstance.get() : null;
+        if (a != null) a.ui(() -> {
+            if (a.updateModalInstallerOpened != null) a.updateModalInstallerOpened.run();
+        });
+    }
+
+    private void onUpdateError(int msgRes) {
+        say(getString(msgRes), false);
+        if (updateModalErrorHandler != null) {
+            updateModalErrorHandler.accept(msgRes);
+        }
     }
 
     /** Narrow portrait phone screen where 2-column QR layouts would squash the QR and URL. */
@@ -365,10 +389,18 @@ public class MainActivity extends Activity {
             CaptionService.clear(this);
             if (Updater.due(this)) {
                 Updater.Check res = Updater.check(this);
-                if (res == Updater.Check.NEWER && Updater.MODE_AUTO_UPDATE.equals(Updater.mode(this))) {
-                    Updater.Release rel = Updater.available(this);
-                    if (rel != null) {
-                        try { Updater.install(this, rel, pct -> {}); } catch (Exception ignored) {}
+                if (res == Updater.Check.NEWER) {
+                    String mode = Updater.mode(this);
+                    if (Updater.MODE_AUTO_UPDATE.equals(mode)) {
+                        Updater.Release rel = Updater.available(this);
+                        if (rel != null) {
+                            try { Updater.install(this, rel, pct -> {}); } catch (Exception ignored) {}
+                        }
+                    } else if (Updater.MODE_AUTO_CHECK.equals(mode)) {
+                        ui(() -> {
+                            refreshMainAboutBadgeIfOnMain();
+                            maybeAutoPromptUpdate(true);
+                        });
                     }
                 }
             }
@@ -387,18 +419,28 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(GlassUi.BG);
         root.addView(scroll);
         setContentView(root);
+        Lang.installTextLocaleTree(root, Lang.uiLocale(this));
 
         if (OnboardingFlow.shouldShow(this)) {
+            showedStartupOverlayThisLaunch = true;
             openOnboardingFlow();
         } else {
             showMain();
-            if (Updater.shouldShowWhatsNew(this)) showWhatsNewOverlay();
+            if (Updater.shouldShowWhatsNew(this)) {
+                showedStartupOverlayThisLaunch = true;
+                showWhatsNewOverlay();
+            } else {
+                maybeAutoPromptUpdate(false);
+            }
         }
     }
 
     @Override protected void onResume() {
         super.onResume();
+        activeInstance = new java.lang.ref.WeakReference<>(this);
+        activityResumed = true;
         if (OnboardingFlow.shouldShow(this) && onboardingOverlay == null) {
+            showedStartupOverlayThisLaunch = true;
             openOnboardingFlow();
             return;
         }
@@ -449,7 +491,7 @@ public class MainActivity extends Activity {
             boolean fullGranted = granted && LocalVideo.hasVideoPermission(this);
             prefs.edit().putBoolean(LocalVideo.PREF_EMBEDDED, fullGranted).apply();
             if (!fullGranted && LocalVideo.hasPartialVideoPermission(this)) {
-                new AlertDialog.Builder(this)
+                Lang.showDialog(this, new AlertDialog.Builder(this)
                         .setTitle(R.string.local_sub_embedded_title)
                         .setMessage(R.string.local_sub_partial_video_msg)
                         .setPositiveButton(R.string.local_sub_open_settings, (d, w) -> {
@@ -458,8 +500,7 @@ public class MainActivity extends Activity {
                                         Uri.parse("package:" + getPackageName())));
                             } catch (Exception ignored) {}
                         })
-                        .setNegativeButton(R.string.btn_cancel, null)
-                        .show();
+                        .setNegativeButton(R.string.btn_cancel, null));
             }
             if (onOtherPlayersPane) {
                 syncOtherLocalSwitchesInPlace();
@@ -500,9 +541,11 @@ public class MainActivity extends Activity {
                 View target = page.findViewWithTag(focusTag);
                 if (target != null) target.requestFocus();
             }
+            if (updateModalConfigRefresher != null) updateModalConfigRefresher.run();
             return;
         }
         lastSingleColPhone = nowSingleCol;
+        if (updateModalConfigRefresher != null) updateModalConfigRefresher.run();
         if (preview != null || subPreview != null || previewDock != null) {
             final boolean sub = previewSubPage;
             root.post(() -> {
@@ -552,6 +595,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onPause() {
+        activityResumed = false;
         stopPermissionsPoller();
         super.onPause();
     }
@@ -586,6 +630,9 @@ public class MainActivity extends Activity {
 
     private void clearOnboardingOverlay() {
         onboardingKeyTrap = null;
+        updateModalInstallerOpened = null;
+        updateModalErrorHandler = null;
+        updateModalConfigRefresher = null;
         if (onboardingOverlay != null) {
             root.removeView(onboardingOverlay);
             onboardingOverlay = null;
@@ -604,15 +651,18 @@ public class MainActivity extends Activity {
         final int count = Lang.LANGUAGES.length;
         String[] codes = new String[count];
         String[] labels = new String[count];
+        Locale[] pillLocales = new Locale[count];
         for (int i = 0; i < count; i++) {
             codes[i] = Lang.LANGUAGES[i][0];
             labels[i] = Lang.LANGUAGES[i][1];
+            pillLocales[i] = Lang.localeFor(codes[i]);
         }
         showFrostedLangPicker(
                 onboarding ? OnboardingFlow.title() : getString(R.string.choose_language),
                 onboarding ? "Choose your language" : OnboardingFlow.greetings().getOrDefault(currentTag, "Choose your language"),
                 codes,
                 labels,
+                pillLocales,
                 onboarding ? null : currentTag,
                 onboarding,
                 OnboardingFlow.greetings(),
@@ -640,6 +690,7 @@ public class MainActivity extends Activity {
             String initialSubtitle,
             String[] codes,
             String[] labels,
+            Locale[] pillLocales,
             String currentCode,
             boolean onboarding,
             java.util.Map<String, String> dynamicSubtitles,
@@ -672,6 +723,9 @@ public class MainActivity extends Activity {
 
         TextView subtitle = new TextView(this);
         subtitle.setText(initialSubtitle);
+        if (dynamicSubtitles != null) {
+            Lang.setCustomTextLocale(subtitle, onboarding ? Locale.ENGLISH : Lang.localeFor(currentCode, Lang.uiLocale(this)));
+        }
         subtitle.setTextColor(GlassUi.MUTED);
         subtitle.setTextSize(15);
         subtitle.setGravity(Gravity.CENTER);
@@ -715,6 +769,9 @@ public class MainActivity extends Activity {
                     continue;
                 }
                 TextView pill = new TextView(this);
+                if (pillLocales != null && idx < pillLocales.length && pillLocales[idx] != null) {
+                    Lang.setCustomTextLocale(pill, pillLocales[idx]);
+                }
                 boolean isCur = !onboarding && currentCode != null && codes[idx].equals(currentCode);
                 pill.setText((isCur ? "✓  " : "") + labels[idx]);
                 pill.setGravity(Gravity.CENTER);
@@ -777,8 +834,10 @@ public class MainActivity extends Activity {
                 p.animate().scaleX(1.05f).scaleY(1.05f).setDuration(120).start();
                 if (dynamicSubtitles != null) {
                     String g = dynamicSubtitles.get(codes[newIdx]);
+                    Locale subLoc = Lang.localeFor(codes[newIdx], Lang.uiLocale(MainActivity.this));
                     if (g != null && !g.contentEquals(subtitle.getText())) {
                         subtitle.animate().alpha(0f).setDuration(80).withEndAction(() -> {
+                            Lang.setCustomTextLocale(subtitle, subLoc);
                             subtitle.setText(g);
                             subtitle.animate().alpha(1f).setDuration(140).start();
                         }).start();
@@ -1099,16 +1158,20 @@ public class MainActivity extends Activity {
 
         String cached = Updater.savedChangelogForCurrent(this);
         if (cached != null) {
+            Lang.setCustomTextLocale(body, Locale.ENGLISH);
             body.setText(ReleaseNotes.render(this, cached));
         } else {
+            Lang.applyTextLocale(body, Lang.uiLocale(this));
             body.setText(getString(R.string.whats_new_loading));
             worker.execute(() -> {
                 String fetched = Updater.fetchNotesForVersion(MainActivity.this, curVer);
                 ui(() -> {
                     if (onboardingOverlay != overlay) return;
                     if (fetched != null && !fetched.isEmpty()) {
+                        Lang.setCustomTextLocale(body, Locale.ENGLISH);
                         body.setText(ReleaseNotes.render(MainActivity.this, fetched));
                     } else {
+                        Lang.applyTextLocale(body, Lang.uiLocale(MainActivity.this));
                         body.setText(getString(R.string.whats_new_fallback));
                     }
                     bodyScroll.post(() -> {
@@ -1497,7 +1560,7 @@ public class MainActivity extends Activity {
             dlg.setOnDismissListener(d -> {
                 if (focusTarget != null) focusTarget.requestFocus();
             });
-            dlg.show();
+            Lang.showDialog(MainActivity.this, dlg);
         } else if (focusTarget != null) {
             focusTarget.requestFocus();
         }
@@ -1646,6 +1709,7 @@ public class MainActivity extends Activity {
                             getString(R.string.choose_language),
                             MAIN_LANGS,
                             labels,
+                            subLangPickerLocales(MAIN_LANGS),
                             Lang.mainSubtitleLang(prefs),
                             false,
                             null,
@@ -1744,6 +1808,7 @@ public class MainActivity extends Activity {
                             getString(R.string.choose_language),
                             SUB_LANGS,
                             labels,
+                            subLangPickerLocales(SUB_LANGS),
                             prefs.getString("sub_lang", "off"),
                             false,
                             null,
@@ -1983,10 +2048,15 @@ public class MainActivity extends Activity {
         String mainText = previewLineFor(mainLang);
         String subText = two ? previewLineFor(subLang) : "";
 
+        Locale uiLoc = Lang.uiLocale(this);
+        Locale mainLoc = Lang.localeFor(mainLang, uiLoc);
+        Locale subLoc = two ? Lang.localeFor(subLang, uiLoc) : uiLoc;
         preview = new CaptionView(this, prefs, split ? CaptionView.MODE_MAIN_ONLY : CaptionView.MODE_BOTH);
+        preview.setTextLocales(mainLoc, split ? null : subLoc);
         preview.set(mainText, split ? "" : subText, !split && two);
         if (split) {
             subPreview = new CaptionView(this, prefs, CaptionView.MODE_SUB_ONLY);
+            subPreview.setTextLocales(null, subLoc);
             subPreview.set("", subText, true);
         }
 
@@ -2831,27 +2901,70 @@ public class MainActivity extends Activity {
             LinearLayout topRow = new LinearLayout(this);
             topRow.setOrientation(LinearLayout.HORIZONTAL);
             topRow.setGravity(Gravity.CENTER_VERTICAL);
-            topRow.addView(appIcon, new LinearLayout.LayoutParams(dp(76), dp(43)));
+            topRow.addView(appIcon, new LinearLayout.LayoutParams(dp(72), dp(41)));
+            float sd = getResources().getDisplayMetrics().scaledDensity;
             appTitle.setTextSize(20);
+            appTitle.setMaxLines(1);
+            appTitle.setGravity(Gravity.CENTER_VERTICAL);
+            appTitle.setMinHeight(dp(26));
+            appTitle.setAutoSizeTextTypeUniformWithConfiguration(
+                    dp(13), Math.max(dp(14), Math.round(20f * sd)), 1, android.util.TypedValue.COMPLEX_UNIT_PX);
             LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            tlp.leftMargin = dp(12);
+            tlp.setMarginStart(dp(12));
             topRow.addView(appTitle, tlp);
             card.addView(topRow);
 
             desc.setTextSize(14.5f);
             card.addView(desc, row(12));
 
-            openGh.setSingleLine(false);
             openGh.setGravity(Gravity.CENTER);
-            openGh.setPadding(dp(16), dp(12), dp(16), dp(12));
-            card.addView(openGh, row(14));
+            openGh.setMinWidth(0);
+            openGh.setMinimumWidth(0);
+            openGh.setPadding(dp(14), dp(12), dp(14), dp(12));
 
-            coffeeBtn.setSingleLine(false);
             coffeeBtn.setGravity(Gravity.CENTER);
-            coffeeBtn.setPadding(dp(16), dp(12), dp(16), dp(12));
-            card.addView(coffeeBtn, row(10));
+            coffeeBtn.setMinWidth(0);
+            coffeeBtn.setMinimumWidth(0);
+            coffeeBtn.setPadding(dp(14), dp(12), dp(14), dp(12));
+
+            AdaptiveTwoButtonRow btnRow = new AdaptiveTwoButtonRow(
+                    this, openGh, coffeeBtn, dp(10), dp(10), modeRowId);
+            card.addView(btnRow, row(14));
+        } else if (!CaptionService.isTelevision(this)) {
+            // Wide non-TV screens (landscape phone / tablet): 2-row card so buttons align with logo's left edge
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setPadding(dp(24), dp(22), dp(24), dp(22));
+
+            LinearLayout topRow = new LinearLayout(this);
+            topRow.setOrientation(LinearLayout.HORIZONTAL);
+            topRow.setGravity(Gravity.CENTER_VERTICAL);
+            topRow.addView(appIcon, new LinearLayout.LayoutParams(dp(112), dp(63)));
+
+            LinearLayout infoCol = new LinearLayout(this);
+            infoCol.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams iclp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            iclp.setMarginStart(dp(20));
+
+            appTitle.setTextSize(23);
+            infoCol.addView(appTitle);
+
+            desc.setTextSize(15);
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            dlp.topMargin = dp(6);
+            infoCol.addView(desc, dlp);
+
+            topRow.addView(infoCol, iclp);
+            card.addView(topRow, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            openGh.setGravity(Gravity.CENTER);
+            coffeeBtn.setGravity(Gravity.CENTER);
+            AdaptiveTwoButtonRow btnRow = new AdaptiveTwoButtonRow(
+                    this, openGh, coffeeBtn, dp(12), dp(10), modeRowId, false);
+            card.addView(btnRow, row(16));
         } else {
-            // TV & wide screens: Glass Pro Launcher horizontal card layout (unchanged)
+            // TV: Glass Pro Launcher horizontal card layout (unchanged)
             card.setOrientation(LinearLayout.HORIZONTAL);
             card.setGravity(Gravity.TOP);
             card.setPadding(dp(24), dp(22), dp(24), dp(22));
@@ -2884,49 +2997,47 @@ public class MainActivity extends Activity {
         }
         page.addView(card, row(8));
 
+        final LinearLayout[] checkRowRef = new LinearLayout[1];
         LinearLayout modeRow = GlassUi.cycleRow(this, getString(R.string.about_update_mode),
                 updateModeName(Updater.mode(this)), null);
         modeRow.setId(modeRowId);
         modeRow.setTag("about_mode");
         bindCycle(modeRow, UPDATE_MODES,
                 () -> Updater.mode(this),
-                next -> Updater.setMode(this, next),
+                next -> {
+                    Updater.setMode(this, next);
+                    Updater.Release cur = Updater.available(this);
+                    GlassUi.setRowValue(checkRowRef[0], cur != null
+                            ? getString(R.string.update_available_badge, cur.version) : "");
+                },
                 this::updateModeName);
         page.addView(modeRow, row(12));
 
-        Updater.Release rel = Updater.available(this);
-        if (rel != null) {
-            LinearLayout installRow = GlassUi.settingRow(this,
-                    getString(R.string.update_install, rel.version), rel.notes, v -> {
-                        if (installingUpdate || worker.isShutdown()) return;
-                        installingUpdate = true;
-                        setStatus(getString(R.string.update_downloading, rel.version), GlassUi.GREEN);
-                        worker.execute(() -> {
-                            try {
-                                Updater.install(this, rel, pct -> ui(() -> setStatus(
-                                        pct >= 0
-                                                ? getString(R.string.update_downloading_pct, rel.version, pct)
-                                                : getString(R.string.update_downloading, rel.version),
-                                        GlassUi.GREEN)));
-                                ui(() -> setStatus(getString(R.string.update_installing), GlassUi.GREEN));
-                            } catch (Exception e) {
-                                ui(() -> say(getString(R.string.update_failed_install), false));
-                            } finally {
-                                installingUpdate = false;
-                            }
-                        });
-                    });
-            installRow.setBackground(GlassUi.greenCard(this));
-            installRow.setTag("about_install");
-            page.addView(installRow, row(8));
-        }
-
-        LinearLayout checkRow = GlassUi.settingRow(this, getString(R.string.update_check_now), null, v ->
+        Updater.Release avail = Updater.available(this);
+        LinearLayout checkRow = GlassUi.settingRow(this, getString(R.string.update_check_now), " ", v ->
                 run(getString(R.string.update_checking), () -> Updater.check(this), res -> {
-                    if (res == Updater.Check.NEWER) showAbout("about_install");
-                    else if (res == Updater.Check.UP_TO_DATE) say(getString(R.string.update_up_to_date), true);
-                    else say(getString(R.string.update_failed), false);
+                    if (res == Updater.Check.NEWER) {
+                        Updater.Release found = Updater.available(this);
+                        GlassUi.setRowValue(checkRowRef[0], found != null
+                                ? getString(R.string.update_available_badge, found.version) : "");
+                        setStatus("", GlassUi.MUTED);
+                        if (found != null) showUpdateOverlay(found, "about_check");
+                    } else if (res == Updater.Check.UP_TO_DATE) {
+                        GlassUi.setRowValue(checkRowRef[0], "");
+                        say(getString(R.string.update_up_to_date), true);
+                    } else {
+                        Updater.Release cached = Updater.available(this);
+                        say(getString(R.string.update_failed), false);
+                        if (cached != null) {
+                            GlassUi.setRowValue(checkRowRef[0],
+                                    getString(R.string.update_available_badge, cached.version));
+                            showUpdateOverlay(cached, "about_check");
+                        }
+                    }
                 }));
+        checkRowRef[0] = checkRow;
+        GlassUi.setRowValue(checkRow, avail != null
+                ? getString(R.string.update_available_badge, avail.version) : "");
         checkRow.setTag("about_check");
         page.addView(checkRow, row(8));
 
@@ -2951,6 +3062,587 @@ public class MainActivity extends Activity {
 
         View target = focusTag != null ? page.findViewWithTag(focusTag) : null;
         (target != null ? target : openGh).requestFocus();
+    }
+
+    private boolean isOnMainPage() {
+        return back == null && getString(R.string.app_name).equals(currentPageKey);
+    }
+
+    private void refreshMainAboutBadgeIfOnMain() {
+        if (!isOnMainPage() || page == null) return;
+        View aboutRow = page.findViewWithTag("about");
+        if (!(aboutRow instanceof LinearLayout)) return;
+        Updater.Release avail = Updater.available(this);
+        String verText = avail != null
+                ? getString(R.string.update_available_badge, avail.version)
+                : "v" + Updater.currentVersion(this);
+        GlassUi.setRowValue((LinearLayout) aboutRow, verText);
+    }
+
+    private void maybeAutoPromptUpdate(boolean requireResumed) {
+        if (isDestroyed() || isFinishing()) return;
+        if (requireResumed && !activityResumed) return;
+        if (!isOnMainPage()) return;
+        if (onboardingOverlay != null) return;
+        if (sidecarAdbDialog != null && sidecarAdbDialog.isShowing()) return;
+        Updater.Release rel = Updater.available(this);
+        if (rel == null) return;
+        if (!Updater.shouldAutoPromptUpdate(
+                Updater.mode(this),
+                rel.version,
+                Updater.promptedVersion(this),
+                showedStartupOverlayThisLaunch)) {
+            return;
+        }
+        Updater.markVersionPrompted(this, rel.version);
+        showUpdateOverlay(rel, null);
+    }
+
+    /**
+     * Update available modal: centered 640dp dark glass card matching showWhatsNewOverlay,
+     * with scrollable Markdown release notes, inline download/install progress, and
+     * side-by-side Install / Cancel buttons (stacked on narrow phones when needed).
+     */
+    private void showUpdateOverlay(Updater.Release rel, String returnFocusTag) {
+        if (rel == null || isDestroyed() || isFinishing()) return;
+        String capturedTag = returnFocusTag;
+        if (capturedTag == null) {
+            View cur = getCurrentFocus();
+            if (cur != null && cur.getTag() instanceof String) {
+                capturedTag = (String) cur.getTag();
+            } else {
+                capturedTag = lastMainFocus;
+            }
+        }
+        final String finalRestoreTag = capturedTag;
+
+        clearOnboardingOverlay();
+        scroll.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        scroll.animate().alpha(0f).setDuration(220).start();
+
+        final FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(GlassUi.BG);
+        overlay.setClickable(true);
+        overlay.setElevation(dp(100));
+        overlay.setAlpha(0f);
+
+        final LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        int cardPadH = dp(modalCardHorizontalPaddingDp(isNarrowScreen()));
+        card.setPadding(cardPadH, dp(28), cardPadH, dp(28));
+        card.setBackground(GlassUi.rounded(this, GlassUi.CARD, GlassUi.CARD_BORDER, 24, 1));
+
+        TextView title = new TextView(this);
+        title.setText(getString(R.string.update_available_badge, rel.version));
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(24);
+        title.setTypeface(null, Typeface.BOLD);
+        card.addView(title, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        CharSequence renderedNotes = "";
+        if (rel.body != null && !rel.body.trim().isEmpty()) {
+            renderedNotes = ReleaseNotes.render(this, rel.body);
+        }
+        if (renderedNotes.length() == 0 && rel.notes != null && !rel.notes.trim().isEmpty()) {
+            renderedNotes = ReleaseNotes.render(this, rel.notes);
+        }
+
+        final ScrollView bodyScroll;
+        final TextView body;
+        if (renderedNotes.length() > 0) {
+            bodyScroll = new ScrollView(this);
+            bodyScroll.setFocusable(false);
+            bodyScroll.setVerticalScrollBarEnabled(false);
+            bodyScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+
+            body = new TextView(this);
+            Lang.preserveTextLocale(body);
+            body.setText(renderedNotes);
+            body.setTextColor(GlassUi.WELCOME_BODY_TEXT);
+            body.setTextSize(16);
+            body.setLineSpacing(dp(5), 1f);
+            body.setPadding(0, dp(14), 0, dp(14));
+
+            bodyScroll.addView(body, new ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            LinearLayout.LayoutParams bslp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            bslp.topMargin = dp(6);
+            card.addView(bodyScroll, bslp);
+        } else {
+            bodyScroll = null;
+            body = null;
+        }
+
+        View div = new View(this);
+        div.setBackgroundColor(GlassUi.CARD_BORDER);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1)));
+        dlp.topMargin = dp(14);
+        dlp.bottomMargin = dp(16);
+        card.addView(div, dlp);
+
+        final TextView modalStatus = new TextView(this);
+        modalStatus.setTextSize(14.5f);
+        modalStatus.setTextColor(GlassUi.GREEN);
+        modalStatus.setVisibility(View.GONE);
+        LinearLayout.LayoutParams mslp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mslp.bottomMargin = dp(12);
+        card.addView(modalStatus, mslp);
+
+        final android.graphics.drawable.GradientDrawable btnIdle =
+                GlassUi.rounded(this, 0xFF24262B, GlassUi.CARD_BORDER, 22, 1);
+        final android.graphics.drawable.GradientDrawable btnFocus =
+                GlassUi.rounded(this, GlassUi.CARD_FOCUS, GlassUi.FOCUS_BORDER, 22, 2);
+
+        final TextView installBtn = new TextView(this);
+        installBtn.setText(getString(R.string.update_install, rel.version));
+        installBtn.setGravity(Gravity.CENTER);
+        installBtn.setTextSize(16);
+        installBtn.setTextColor(Color.WHITE);
+        installBtn.setSingleLine(true);
+        installBtn.setEllipsize(TextUtils.TruncateAt.END);
+        installBtn.setPadding(dp(12), 0, dp(12), 0);
+
+        final TextView cancelBtn = new TextView(this);
+        cancelBtn.setText(getString(R.string.btn_cancel));
+        cancelBtn.setGravity(Gravity.CENTER);
+        cancelBtn.setTextSize(16);
+        cancelBtn.setTextColor(Color.WHITE);
+        cancelBtn.setSingleLine(true);
+        cancelBtn.setEllipsize(TextUtils.TruncateAt.END);
+        cancelBtn.setPadding(dp(12), 0, dp(12), 0);
+
+        final LinearLayout btnRow = new LinearLayout(this) {
+            @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+                if (getChildCount() >= 2) {
+                    View c0 = getChildAt(0);
+                    View c1 = getChildAt(1);
+                    int h0 = c0.getMeasuredHeight();
+                    int h1 = c1.getMeasuredHeight();
+                    int maxH = Math.max(h0, h1);
+                    if (h0 != h1 && maxH > 0) {
+                        if (h0 < maxH) {
+                            c0.measure(MeasureSpec.makeMeasureSpec(c0.getMeasuredWidth(), MeasureSpec.EXACTLY),
+                                    MeasureSpec.makeMeasureSpec(maxH, MeasureSpec.EXACTLY));
+                        }
+                        if (h1 < maxH) {
+                            c1.measure(MeasureSpec.makeMeasureSpec(c1.getMeasuredWidth(), MeasureSpec.EXACTLY),
+                                    MeasureSpec.makeMeasureSpec(maxH, MeasureSpec.EXACTLY));
+                        }
+                        int padV = getPaddingTop() + getPaddingBottom();
+                        int totalH = getOrientation() == VERTICAL
+                                ? padV + maxH * 2 + ((LayoutParams) c1.getLayoutParams()).topMargin
+                                : padV + maxH;
+                        setMeasuredDimension(getMeasuredWidth(), resolveSize(totalH, heightMeasureSpec));
+                    }
+                }
+            }
+        };
+        btnRow.setBaselineAligned(false);
+        btnRow.addView(installBtn);
+        btnRow.addView(cancelBtn);
+        card.addView(btnRow, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        final Runnable layoutButtons = () -> {
+            int curPadH = dp(modalCardHorizontalPaddingDp(isNarrowScreen()));
+            int innerW = centerPanelWidth() - curPadH * 2;
+            int gap = dp(12);
+            int padBtn = dp(28);
+            int installW = (int) Math.ceil(android.text.Layout.getDesiredWidth(installBtn.getText(), installBtn.getPaint())) + padBtn;
+            int cancelW = (int) Math.ceil(android.text.Layout.getDesiredWidth(cancelBtn.getText(), cancelBtn.getPaint())) + padBtn;
+            boolean stack = isNarrowScreen() && shouldStackAboutButtons(innerW, installW, cancelW, gap);
+            btnRow.setOrientation(stack ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+            if (stack) {
+                installBtn.setSingleLine(false);
+                installBtn.setEllipsize(null);
+                installBtn.setMinHeight(dp(48));
+                installBtn.setPadding(dp(14), dp(10), dp(14), dp(10));
+                cancelBtn.setSingleLine(false);
+                cancelBtn.setEllipsize(null);
+                cancelBtn.setMinHeight(dp(48));
+                cancelBtn.setPadding(dp(14), dp(10), dp(14), dp(10));
+                LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                clp.topMargin = dp(10);
+                installBtn.setLayoutParams(ilp);
+                cancelBtn.setLayoutParams(clp);
+            } else {
+                installBtn.setSingleLine(true);
+                installBtn.setEllipsize(TextUtils.TruncateAt.END);
+                installBtn.setPadding(dp(12), 0, dp(12), 0);
+                cancelBtn.setSingleLine(true);
+                cancelBtn.setEllipsize(TextUtils.TruncateAt.END);
+                cancelBtn.setPadding(dp(12), 0, dp(12), 0);
+                LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(0, dp(48), 1f);
+                ilp.setMarginEnd(gap);
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, dp(48), 1f);
+                installBtn.setLayoutParams(ilp);
+                cancelBtn.setLayoutParams(clp);
+            }
+        };
+        layoutButtons.run();
+
+        final Runnable applyBodyMaxHeight = () -> {
+            if (bodyScroll == null || body == null) return;
+            bodyScroll.post(() -> {
+                if (onboardingOverlay != overlay) return;
+                int maxH = Math.max(dp(160), dp(getResources().getConfiguration().screenHeightDp - CENTER_CHROME_DP));
+                ViewGroup.LayoutParams lp = bodyScroll.getLayoutParams();
+                int desired = body.getHeight();
+                lp.height = desired > maxH ? maxH : ViewGroup.LayoutParams.WRAP_CONTENT;
+                bodyScroll.setLayoutParams(lp);
+            });
+        };
+        applyBodyMaxHeight.run();
+
+        final int[] focusedBtn = {0}; // 0 = Install (default), 1 = Cancel
+        final boolean[] busyInModal = {installingUpdate};
+        final boolean[] dismissed = {false};
+        final String[] lastProgressText = {null};
+        final int[] lastProgressColor = {GlassUi.GREEN};
+
+        final Runnable renderBtns = () -> {
+            boolean installFocused = focusedBtn[0] == 0;
+            installBtn.setBackground(installFocused ? btnFocus : btnIdle);
+            installBtn.setTypeface(null, installFocused ? Typeface.BOLD : Typeface.NORMAL);
+            installBtn.setAlpha(busyInModal[0] ? 0.5f : 1f);
+            cancelBtn.setBackground(!installFocused ? btnFocus : btnIdle);
+            cancelBtn.setTypeface(null, !installFocused ? Typeface.BOLD : Typeface.NORMAL);
+        };
+        if (installingUpdate) {
+            String msg = getString(R.string.update_downloading, rel.version);
+            lastProgressText[0] = msg;
+            lastProgressColor[0] = GlassUi.GREEN;
+            setStatus(modalStatus, msg, GlassUi.GREEN);
+        }
+        renderBtns.run();
+
+        final Runnable dismiss = () -> {
+            if (dismissed[0]) return;
+            dismissed[0] = true;
+            if (busyInModal[0] && lastProgressText[0] != null) {
+                setStatus(lastProgressText[0], lastProgressColor[0]);
+            }
+            onboardingKeyTrap = null;
+            updateModalInstallerOpened = null;
+            updateModalErrorHandler = null;
+            updateModalConfigRefresher = null;
+            overlay.animate().alpha(0f).setDuration(200).withEndAction(() -> {
+                if (onboardingOverlay == overlay) {
+                    clearOnboardingOverlay();
+                } else {
+                    root.removeView(overlay);
+                }
+                scroll.setAlpha(0f);
+                scroll.animate().alpha(1f).setDuration(220).start();
+                View restore = page != null && finalRestoreTag != null ? page.findViewWithTag(finalRestoreTag) : null;
+                if (restore == null && page != null && lastMainFocus != null) {
+                    restore = page.findViewWithTag(lastMainFocus);
+                }
+                if (restore != null) restore.requestFocus();
+            }).start();
+        };
+
+        final Runnable startInstall = () -> {
+            if (busyInModal[0] || installingUpdate || worker.isShutdown()) return;
+            installingUpdate = true;
+            busyInModal[0] = true;
+            renderBtns.run();
+            String initialMsg = getString(R.string.update_downloading, rel.version);
+            lastProgressText[0] = initialMsg;
+            lastProgressColor[0] = GlassUi.GREEN;
+            setStatus(modalStatus, initialMsg, GlassUi.GREEN);
+            worker.execute(() -> {
+                try {
+                    Updater.install(MainActivity.this, rel, pct -> ui(() -> {
+                        String msg = pct >= 0
+                                ? getString(R.string.update_downloading_pct, rel.version, pct)
+                                : getString(R.string.update_downloading, rel.version);
+                        lastProgressText[0] = msg;
+                        lastProgressColor[0] = GlassUi.GREEN;
+                        if (onboardingOverlay == overlay && !dismissed[0]) {
+                            setStatus(modalStatus, msg, GlassUi.GREEN);
+                        } else {
+                            setStatus(msg, GlassUi.GREEN);
+                        }
+                    }));
+                    ui(() -> {
+                        String msg = getString(R.string.update_installing);
+                        lastProgressText[0] = msg;
+                        lastProgressColor[0] = GlassUi.GREEN;
+                        if (onboardingOverlay == overlay && !dismissed[0]) {
+                            setStatus(modalStatus, msg, GlassUi.GREEN);
+                        } else {
+                            setStatus(msg, GlassUi.GREEN);
+                        }
+                    });
+                } catch (Exception e) {
+                    ui(() -> {
+                        String msg = getString(R.string.update_failed_install);
+                        lastProgressText[0] = msg;
+                        lastProgressColor[0] = GlassUi.RED_TEXT;
+                        busyInModal[0] = false;
+                        if (onboardingOverlay == overlay && !dismissed[0]) {
+                            renderBtns.run();
+                            setStatus(modalStatus, msg, GlassUi.RED_TEXT);
+                        } else {
+                            say(msg, false);
+                        }
+                    });
+                } finally {
+                    installingUpdate = false;
+                }
+            });
+        };
+
+        installBtn.setOnClickListener(v -> {
+            focusedBtn[0] = 0;
+            renderBtns.run();
+            startInstall.run();
+        });
+        cancelBtn.setOnClickListener(v -> {
+            focusedBtn[0] = 1;
+            renderBtns.run();
+            dismiss.run();
+        });
+
+        updateModalInstallerOpened = () -> {
+            if (onboardingOverlay == overlay && !dismissed[0]) {
+                dismiss.run();
+            }
+        };
+        updateModalErrorHandler = msgRes -> {
+            if (onboardingOverlay == overlay && !dismissed[0]) {
+                busyInModal[0] = false;
+                String msg = getString(msgRes);
+                lastProgressText[0] = msg;
+                lastProgressColor[0] = GlassUi.RED_TEXT;
+                renderBtns.run();
+                setStatus(modalStatus, msg, GlassUi.RED_TEXT);
+            }
+        };
+
+        onboardingKeyTrap = ev -> {
+            int code = ev.getKeyCode();
+            if (ev.getAction() != KeyEvent.ACTION_DOWN) return true;
+            if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
+                if (bodyScroll != null && body != null) {
+                    bodyScroll.smoothScrollBy(0, body.getLineHeight() * 4);
+                }
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_DPAD_UP) {
+                if (bodyScroll != null && body != null) {
+                    bodyScroll.smoothScrollBy(0, -body.getLineHeight() * 4);
+                }
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                boolean isRtl = getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+                focusedBtn[0] = isRtl ? 0 : 1;
+                renderBtns.run();
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_DPAD_LEFT) {
+                boolean isRtl = getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+                focusedBtn[0] = isRtl ? 1 : 0;
+                renderBtns.run();
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
+                    || code == KeyEvent.KEYCODE_NUMPAD_ENTER || code == KeyEvent.KEYCODE_BUTTON_A) {
+                if (focusedBtn[0] == 0) startInstall.run();
+                else dismiss.run();
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_BACK) {
+                dismiss.run();
+                return true;
+            }
+            return true;
+        };
+
+        final FrameLayout.LayoutParams cardLp = new FrameLayout.LayoutParams(
+                centerPanelWidth(), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        overlay.addView(card, cardLp);
+        updateModalConfigRefresher = () -> {
+            if (onboardingOverlay != overlay || dismissed[0]) return;
+            int newPadH = dp(modalCardHorizontalPaddingDp(isNarrowScreen()));
+            card.setPadding(newPadH, dp(28), newPadH, dp(28));
+            cardLp.width = centerPanelWidth();
+            card.setLayoutParams(cardLp);
+            layoutButtons.run();
+            applyBodyMaxHeight.run();
+        };
+        onboardingOverlay = overlay;
+        root.addView(overlay, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        overlay.bringToFront();
+        overlay.animate().alpha(1f).setDuration(240).start();
+    }
+
+    /**
+     * Pure layout decision for two full-width action buttons on narrow phones:
+     * returns true (stack vertically, each full width) when either button's natural single-line
+     * width cannot fit inside half of the available card inner width without truncation.
+     */
+    static boolean shouldStackAboutButtons(int availableWidth, int btn1Width, int btn2Width, int gap) {
+        if (availableWidth <= 0) return true;
+        int g = Math.max(0, gap);
+        int half = (availableWidth - g) / 2;
+        if (half <= 0) return true;
+        return btn1Width > half || btn2Width > half;
+    }
+
+    /**
+     * Pure layout decision for wrap-content 2-button rows on wide non-TV screens:
+     * returns true (stack vertically) when both natural widths plus the gap exceed availableWidth.
+     */
+    static boolean shouldStackWrapButtons(int availableWidth, int btn1Width, int btn2Width, int gap) {
+        if (availableWidth <= 0) return true;
+        int g = Math.max(0, gap);
+        return (long) btn1Width + g + btn2Width > availableWidth;
+    }
+
+    /**
+     * Adaptive 2-button container: places two buttons side-by-side (equal-width when
+     * fillWidthWhenHorizontal is true, or left-aligned wrap-content when false) when both labels
+     * fit cleanly, and automatically stacks them full-width vertically whenever they overflow.
+     */
+    private static final class AdaptiveTwoButtonRow extends LinearLayout {
+        private final Button first;
+        private final Button second;
+        private final int hGapPx;
+        private final int vGapPx;
+        private final int nextDownId;
+        private final boolean fillWidthWhenHorizontal;
+        private final int bufferPx;
+        private Boolean stackedState;
+
+        AdaptiveTwoButtonRow(Context c, Button first, Button second, int hGapPx, int vGapPx, int nextDownId) {
+            this(c, first, second, hGapPx, vGapPx, nextDownId, true);
+        }
+
+        AdaptiveTwoButtonRow(Context c, Button first, Button second, int hGapPx, int vGapPx, int nextDownId,
+                             boolean fillWidthWhenHorizontal) {
+            super(c);
+            this.first = first;
+            this.second = second;
+            this.hGapPx = hGapPx;
+            this.vGapPx = vGapPx;
+            this.nextDownId = nextDownId;
+            this.fillWidthWhenHorizontal = fillWidthWhenHorizontal;
+            this.bufferPx = GlassUi.dp(c, 4);
+            setBaselineAligned(false);
+            setOrientation(HORIZONTAL);
+            addView(first);
+            addView(second);
+        }
+
+        private static int naturalButtonWidth(Button b) {
+            CharSequence t = b.getText();
+            float textW = (t == null || t.length() == 0)
+                    ? 0f : android.text.Layout.getDesiredWidth(t, b.getPaint());
+            int contentW = (int) Math.ceil(textW) + b.getCompoundPaddingLeft() + b.getCompoundPaddingRight();
+            return Math.max(contentW, b.getMinimumWidth());
+        }
+
+        private void applyMode(boolean stack) {
+            stackedState = stack;
+            setOrientation(stack ? VERTICAL : HORIZONTAL);
+            setGravity(stack ? Gravity.NO_GRAVITY : (Gravity.START | Gravity.CENTER_VERTICAL));
+            setBaselineAligned(false);
+            boolean isRtl = getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+            if (stack) {
+                first.setSingleLine(false);
+                first.setEllipsize(null);
+                second.setSingleLine(false);
+                second.setEllipsize(null);
+                LayoutParams lp1 = new LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                LayoutParams lp2 = new LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                lp2.topMargin = vGapPx;
+                first.setLayoutParams(lp1);
+                second.setLayoutParams(lp2);
+                first.setNextFocusRightId(View.NO_ID);
+                first.setNextFocusLeftId(View.NO_ID);
+                first.setNextFocusDownId(second.getId());
+                second.setNextFocusRightId(View.NO_ID);
+                second.setNextFocusLeftId(View.NO_ID);
+                second.setNextFocusUpId(first.getId());
+                second.setNextFocusDownId(nextDownId);
+            } else {
+                first.setSingleLine(true);
+                first.setEllipsize(null);
+                second.setSingleLine(true);
+                second.setEllipsize(null);
+                LayoutParams lp1 = fillWidthWhenHorizontal
+                        ? new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+                        : new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                lp1.setMarginEnd(hGapPx);
+                LayoutParams lp2 = fillWidthWhenHorizontal
+                        ? new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+                        : new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                first.setLayoutParams(lp1);
+                second.setLayoutParams(lp2);
+                if (isRtl) {
+                    first.setNextFocusLeftId(second.getId());
+                    first.setNextFocusRightId(View.NO_ID);
+                    second.setNextFocusRightId(first.getId());
+                    second.setNextFocusLeftId(View.NO_ID);
+                } else {
+                    first.setNextFocusRightId(second.getId());
+                    first.setNextFocusLeftId(View.NO_ID);
+                    second.setNextFocusLeftId(first.getId());
+                    second.setNextFocusRightId(View.NO_ID);
+                }
+                first.setNextFocusDownId(nextDownId);
+                second.setNextFocusUpId(View.NO_ID);
+                second.setNextFocusDownId(nextDownId);
+            }
+        }
+
+        @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            if (MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED) {
+                int availW = Math.max(0, MeasureSpec.getSize(widthMeasureSpec)
+                        - getPaddingLeft() - getPaddingRight());
+                int w1 = naturalButtonWidth(first) + bufferPx;
+                int w2 = naturalButtonWidth(second) + bufferPx;
+                boolean wantStack = fillWidthWhenHorizontal
+                        ? shouldStackAboutButtons(availW, w1, w2, hGapPx)
+                        : shouldStackWrapButtons(availW, w1, w2, hGapPx);
+                if (stackedState == null || stackedState != wantStack) {
+                    applyMode(wantStack);
+                }
+            }
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+            int h1 = first.getMeasuredHeight();
+            int h2 = second.getMeasuredHeight();
+            int maxH = Math.max(h1, h2);
+            if (h1 != h2 && maxH > 0) {
+                if (h1 < maxH) {
+                    first.measure(MeasureSpec.makeMeasureSpec(first.getMeasuredWidth(), MeasureSpec.EXACTLY),
+                            MeasureSpec.makeMeasureSpec(maxH, MeasureSpec.EXACTLY));
+                }
+                if (h2 < maxH) {
+                    second.measure(MeasureSpec.makeMeasureSpec(second.getMeasuredWidth(), MeasureSpec.EXACTLY),
+                            MeasureSpec.makeMeasureSpec(maxH, MeasureSpec.EXACTLY));
+                }
+                int padV = getPaddingTop() + getPaddingBottom();
+                int totalH = Boolean.TRUE.equals(stackedState)
+                        ? padV + maxH * 2 + vGapPx
+                        : padV + maxH;
+                setMeasuredDimension(getMeasuredWidth(), resolveSize(totalH, heightMeasureSpec));
+            }
+        }
     }
 
     private Button buildAboutPillButton(String label, String tag, int viewId) {
@@ -3000,7 +3692,7 @@ public class MainActivity extends Activity {
         if (returnFocus != null) {
             dlg.setOnDismissListener(d -> returnFocus.post(returnFocus::requestFocus));
         }
-        dlg.show();
+        Lang.showDialog(this, dlg);
     }
 
     // =========================================================================
@@ -3074,6 +3766,30 @@ public class MainActivity extends Activity {
             return true;
         });
         GlassUi.bindCycleTouch(rowView, stepBack, stepFwd, stepWrap, false);
+    }
+
+    private static boolean isSubLangNativeLabel(String code) {
+        if (code == null) return false;
+        switch (code) {
+            case "off":
+            case "src":
+            case "zh-TW":
+            case "zh-CN":
+            case "en":
+            case "ja":
+            case "ko":
+                return false;
+            default:
+                return true;
+        }
+    }
+
+    private static Locale[] subLangPickerLocales(String[] codes) {
+        Locale[] out = new Locale[codes.length];
+        for (int i = 0; i < codes.length; i++) {
+            if (isSubLangNativeLabel(codes[i])) out[i] = Lang.localeFor(codes[i]);
+        }
+        return out;
     }
 
     private String subLangName(String code) {

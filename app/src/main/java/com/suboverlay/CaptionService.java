@@ -406,6 +406,7 @@ public class CaptionService extends NotificationListenerService implements Share
     private Info activeInfo;                            // current playing video's metadata & subtitle tracks
     private List<Srt.Cue> cues;                         // the original, which the translations follow
     private final Layer[] layers = new Layer[2];        // what is shown: a main line, and maybe a second language
+    private String sourceLangCode;                      // detected/tagged language of cues (original track)
     private final List<Translator> translators = new ArrayList<>();
     private Translator mainTranslator;
     private Translator subTranslator;
@@ -501,7 +502,12 @@ public class CaptionService extends NotificationListenerService implements Share
     private static final class Layer {
         volatile List<Srt.Cue> cues;
         final boolean translated;                       // lines that are not there yet are empty
-        Layer(List<Srt.Cue> cues, boolean translated) { this.cues = cues; this.translated = translated; }
+        final String langCode;                          // actual language code displayed by this layer
+        Layer(List<Srt.Cue> cues, boolean translated, String langCode) {
+            this.cues = cues;
+            this.translated = translated;
+            this.langCode = langCode;
+        }
     }
 
     private static final long[] RESYNC_DELAYS_MS = { 1500L, 3000L, 5000L };
@@ -688,6 +694,9 @@ public class CaptionService extends NotificationListenerService implements Share
             forget();
             if (sessions != null) resyncSessions();
             else check();
+        }
+        if ("app_language".equals(key) && noticeView != null) {
+            noticeView.setNoticeLocale(Lang.uiLocale(this));
         }
         if (key != null && key.matches("size|place|main_size|sub_size|main_scale|sub_scale|main_color|sub_color|main_pos|sub_pos")) hide(); // drawn anew when next needed
     }
@@ -1249,6 +1258,7 @@ public class CaptionService extends NotificationListenerService implements Share
         video = null;
         activeInfo = null;
         cues = null;
+        sourceLangCode = null;
         layers[0] = layers[1] = null;
         current = 0;
         lastPokedCurrent = -1;
@@ -2124,8 +2134,10 @@ public class CaptionService extends NotificationListenerService implements Share
             String subLang = prefs.getString("sub_lang", "off");
             String mainFam = langFamily(mainLang);
             String subFam = langFamily(subLang);
+            String onlineLang = SubtitleLang.needsDetection(r.lang) ? SubtitleLang.detectFromCues(ready) : r.lang;
             String onlineFam = "zh".equals(r.lang) || Plan.chinese(ready) ? "zh" : r.lang;
-            String refFam = synced && refCues != null && refTrack != null ? Pick.lang(refTrack.language) : "";
+            String refLang = synced && refCues != null && refTrack != null ? refTrack.language : "";
+            String refFam = !refLang.isEmpty() ? Pick.lang(refLang) : "";
 
             List<Srt.Cue> blank = new ArrayList<>();
             for (Srt.Cue c : ready) blank.add(new Srt.Cue(c.start, c.end, ""));
@@ -2135,28 +2147,36 @@ public class CaptionService extends NotificationListenerService implements Share
             else if (langMatches(mainFam, onlineFam)) mainReady = convertZhScript(mainLang, ready);
             else if (!refFam.isEmpty() && langMatches(mainFam, refFam)) mainReady = convertZhScript(mainLang, refCues);
             boolean needMainAi = mainReady == null;
-            Layer a = new Layer(needMainAi ? blank : mainReady, needMainAi);
+            String mainLayerLang = "src".equals(mainLang) ? onlineLang : mainLang;
+            Layer a = new Layer(needMainAi ? blank : mainReady, needMainAi, mainLayerLang);
 
             Layer b = null;
             boolean needSubAi = false;
             if (!"off".equals(subLang)) {
                 List<Srt.Cue> subReady = null;
+                String subLayerLang = subLang;
                 if ("src".equals(subLang)) {
-                    if (synced && refCues != null && langMatches(mainFam, onlineFam)) subReady = refCues;
-                    else if (!langMatches(mainFam, onlineFam)) subReady = ready;
+                    if (synced && refCues != null && langMatches(mainFam, onlineFam)) {
+                        subReady = refCues;
+                        subLayerLang = refLang;
+                    } else if (!langMatches(mainFam, onlineFam)) {
+                        subReady = ready;
+                        subLayerLang = onlineLang;
+                    }
                 } else if (langMatches(subFam, onlineFam)) {
                     subReady = convertZhScript(subLang, ready);
                 } else if (!refFam.isEmpty() && langMatches(subFam, refFam)) {
                     subReady = convertZhScript(subLang, refCues);
                 }
                 if (subReady != null) {
-                    b = new Layer(subReady, false);
+                    b = new Layer(subReady, false, subLayerLang);
                 } else if (!"src".equals(subLang)) {
                     needSubAi = true;
-                    b = new Layer(blank, true);
+                    b = new Layer(blank, true, subLang);
                 }
             }
             final Layer topLayer = a, subLayer = b;
+            final String onlineSourceLang = onlineLang;
             final boolean translateMain = needMainAi, translateSub = needSubAi;
             File cached = onlineFile(info, r);
             String name = cached.getName();
@@ -2177,6 +2197,7 @@ public class CaptionService extends NotificationListenerService implements Share
                 lastPlayerSubtitleIndex = info.picked;
                 suppressMainForImageSub = shouldSuppressMainForPlayerImageSub(info, info.picked, mainLang);
                 cues = ready;
+                sourceLangCode = onlineSourceLang;
                 layers[0] = topLayer;
                 layers[1] = subLayer;
                 if (silentUpgrade) {
@@ -2302,6 +2323,8 @@ public class CaptionService extends NotificationListenerService implements Share
 
         AiConfig.Provider activeAi = AiConfig.active(prefs);
         boolean hasKey = activeAi != null && AiConfig.hasKey(prefs, activeAi.id);
+        final String origLang = pick.other.language;
+        boolean mainShowsOriginal = "src".equals(mainLang) || (mainReady == null && !hasKey);
         // Without an AI key, show the local/original subtitle directly instead of leaving the screen blank
         if (mainReady == null && !hasKey) mainReady = original;
 
@@ -2310,10 +2333,10 @@ public class CaptionService extends NotificationListenerService implements Share
 
         List<Srt.Cue> blank = new ArrayList<>();
         for (Srt.Cue c : original) blank.add(new Srt.Cue(c.start, c.end, ""));
-        Layer top = new Layer(needMainAi ? blank : mainReady, needMainAi);
+        Layer top = new Layer(needMainAi ? blank : mainReady, needMainAi, mainShowsOriginal ? origLang : mainLang);
         Layer under = null;
-        if (subReady != null) under = new Layer(subReady, false);
-        else if (needSubAi) under = new Layer(blank, true);
+        if (subReady != null) under = new Layer(subReady, false, "src".equals(subLang) ? origLang : subLang);
+        else if (needSubAi) under = new Layer(blank, true, subLang);
         if (under != null && !under.translated && !top.translated) {
             under.cues = Timeline.snap(under.cues, top.cues, 400);
         }
@@ -2341,6 +2364,7 @@ public class CaptionService extends NotificationListenerService implements Share
             lastPlayerSubtitleIndex = info.picked;
             suppressMainForImageSub = shouldSuppressMainForPlayerImageSub(info, info.picked, mainLang);
             cues = original;
+            sourceLangCode = origLang;
             layers[0] = a;
             layers[1] = b;
             handleSubtitlesLoaded();
@@ -2525,9 +2549,11 @@ public class CaptionService extends NotificationListenerService implements Share
                 if (partial.isEmpty()) return;
                 final List<Srt.Cue> fixedPartial = SubtitleLang.repairCorruptedAlbanian(t.language, partial);
                 List<Srt.Cue> display = convertZhScript(mainLang, fixedPartial);
+                final String partialLang = "src".equals(mainLang) ? t.language : mainLang;
                 post(mine, () -> {
                     cues = fixedPartial;
-                    layers[0] = new Layer(display, false);
+                    sourceLangCode = t.language;
+                    layers[0] = new Layer(display, false, partialLang);
                     layers[1] = null;
                     handleSubtitlesLoaded();
                     show();
@@ -3013,11 +3039,15 @@ public class CaptionService extends NotificationListenerService implements Share
         boolean two = layers[1] != null;
         String text = suppressMainForImageSub ? "" : Timeline.at(layers[0].cues, now);
         String under = two ? Timeline.at(layers[1].cues, now) : "";
+        boolean showingOriginalFallback = false;
         if (!suppressMainForImageSub) {
             String original = Timeline.at(cues, now);
-            if (text.isEmpty() && layers[0].translated && !original.isEmpty()) { text = original; under = ""; }     // not translated yet
+            if (text.isEmpty() && layers[0].translated && !original.isEmpty()) { text = original; under = ""; showingOriginalFallback = true; }     // not translated yet
         }
-        put(text, under, two, suppressMainForImageSub);
+        Locale uiLoc = Lang.uiLocale(this);
+        Locale mainLoc = Lang.localeFor(showingOriginalFallback ? sourceLangCode : layers[0].langCode, uiLoc);
+        Locale subLoc = two ? Lang.localeFor(layers[1].langCode, uiLoc) : uiLoc;
+        put(text, under, two, suppressMainForImageSub, mainLoc, subLoc);
         if (!screenOff && isMainSubtitleReadyAt(cur)) {
             String prevPending = noticeSession.pendingKey();
             NoticePolicy.DisplayEvent readyEv = noticeSession.onMainSubtitleReady(
@@ -3141,12 +3171,13 @@ public class CaptionService extends NotificationListenerService implements Share
                 Log.w(TAG, "Notice reposition failed: " + e.getClass().getSimpleName());
             }
         }
+        noticeView.setNoticeLocale(Lang.uiLocale(this));
         noticeView.setNotice(text);
         noticeViewText = text;
         noticeView.setVisibility(android.view.View.VISIBLE);
     }
 
-    private void put(String text, String under, boolean two, boolean tempSubTop) {
+    private void put(String text, String under, boolean two, boolean tempSubTop, Locale mainLocale, Locale subLocale) {
         boolean split = two && (CaptionView.isSubSplit(prefs) || tempSubTop);
         if (subView != null && subViewTempTop != tempSubTop) {
             WindowManager wm = getSystemService(WindowManager.class);
@@ -3168,6 +3199,7 @@ public class CaptionService extends NotificationListenerService implements Share
                 try { getSystemService(WindowManager.class).addView(view, overlayParams(CaptionView.isTop(prefs), CaptionView.mainMargin(this, prefs))); }
                 catch (RuntimeException e) { view = null; Log.w(TAG, "No overlay: " + e.getClass().getSimpleName()); return; }
             }
+            view.setTextLocales(mainLocale, split ? null : subLocale);
             view.set(text, split ? "" : under, !split && two);
             boolean mainVisible = !(text.isEmpty() && split);
             view.setVisibility(mainVisible ? android.view.View.VISIBLE : android.view.View.INVISIBLE);
@@ -3194,6 +3226,7 @@ public class CaptionService extends NotificationListenerService implements Share
                     return;
                 }
             }
+            subView.setTextLocales(null, subLocale);
             subView.set("", under, true);
             boolean subVisible = !under.isEmpty();
             subView.setVisibility(subVisible ? android.view.View.VISIBLE : android.view.View.INVISIBLE);

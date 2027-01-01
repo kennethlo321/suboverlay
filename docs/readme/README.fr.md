@@ -15,7 +15,7 @@ Gratuit, open source, sans publicité, sans ordinateur.
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · **Français** · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`944 Ko` · `Android 9+ (TV / Google TV / Smartphone / Tablette)` · `Fire OS 7+` · `Sans Root` · `Sans PC` · `46 langues de sous-titres`
+`954 Ko` · `Android 9+ (TV / Google TV / Smartphone / Tablette)` · `Fire OS 7+` · `Sans Root` · `Sans PC` · `46 langues de sous-titres`
 
 </div>
 
@@ -89,15 +89,15 @@ Si votre IA ne répond plus, SubOverlay peut passer à une autre IA que vous ave
 - **Stockage local chiffré :** toutes les clés API et jetons serveur sont chiffrés localement avec **AndroidKeyStore AES-256-GCM** et jamais transmis à un tiers.
 - **Transparence sur la recherche en ligne :** lors d'une recherche de sous-titres en ligne, le titre de la vidéo (ou l'ID IMDb) est envoyé aux sites de sous-titres ci-dessus ; le mode **Autres lecteurs (sans connexion)** envoie également le titre à **Cinemeta** (base de films et séries de Stremio) et n'interroge les sites de sous-titres qu'en cas de correspondance. **Wikidata** peut recevoir l'ID IMDb pour confirmer un titre, et un titre qui reste non reconnu peut être envoyé au moteur d'IA que vous avez configuré. **Vos comptes, mots de passe et API KEY ne sont jamais envoyés à ces sites.**
 - **Pages QR strictement locales :** la page mobile n'écoute que sur votre réseau domestique à une adresse aléatoire à usage unique et se ferme aussitôt.
-- **Ultralégère (944 Ko) et zéro dépendance tierce :** APK Java pur (944 Ko), compatible **Android 9+ (Android TV / Google TV / Smartphone / Tablette)** et **Fire OS 7+**, open source, sans pub ni traceur.
+- **Ultralégère (954 Ko) et zéro dépendance tierce :** APK Java pur (954 Ko), compatible **Android 9+ (Android TV / Google TV / Smartphone / Tablette)** et **Fire OS 7+**, open source, sans pub ni traceur.
 
-### 🌏 20 langues
+### 🌏 20 langues pour l'application, 46 pour les sous-titres
 
 L'interface de l'application et les pages QR mobiles sont intégralement traduites en 20 langues :
 English, 繁體中文, 简体中文, Bahasa Indonesia, Čeština, Deutsch, Español, Français, Italiano, Nederlands, Polski, Português (Brasil), Tiếng Việt, Türkçe, Русский, Українська, हिन्दी, ไทย, 日本語 et 한국어.
 
 Vous pouvez choisir parmi 46 langues de sous-titres. En plus des 20 ci-dessus, les langues suivantes sont également disponibles :
-العربية, Bahasa Melayu, Bosanski, Català, Dansk, Eesti, Hrvatski, Latviešu, Lietuvių, Magyar, Norsk bokmål, Română, Shqip, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Ελληνικά, Български, Қазақша, Македонски, עברית, فارسی, বাংলা, தமிழ்.
+Bahasa Melayu, Bosanski, Català, Dansk, Eesti, Hrvatski, Latviešu, Lietuvių, Magyar, Norsk bokmål, Română, Shqip, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Ελληνικά, Български, Қазақша, Македонски, עברית, العربية, فارسی, বাংলা, தமிழ்.
 
 <p align="center"><img src="../screenshots/01_language.png" alt="20-language onboarding picker" width="400"> <img src="../screenshots/02_welcome.png" alt="First-launch welcome guide" width="400"></p>
 

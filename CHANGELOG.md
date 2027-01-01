@@ -1,20 +1,24 @@
 # Changelog
 
-## 1.2 · 2026-12-31
+## 1.1.2 · 2026-12-31
 
 ### Added
 
 - **26 more subtitle languages, 46 in total:** Albanian, Arabic, Bengali, Bosnian, Bulgarian, Catalan, Croatian, Danish, Estonian, Finnish, Greek, Hebrew, Hungarian, Kazakh, Latvian, Lithuanian, Macedonian, Malay, Norwegian, Persian, Romanian, Serbian, Slovak, Slovenian, Swedish and Tamil. Use them for the main or the secondary subtitle. The app itself stays in 20 languages.
 - **Right-to-left subtitles:** Arabic, Hebrew and Persian are shown in the right direction, with punctuation in the right place.
+- **Update window:** when a new version is out, a small window shows what's new and lets you install it or cancel. It appears once per version, and only if updates are set to check automatically.
 
 ### Changed
 
+- **Subtitle language list:** English and Chinese come first, then all other languages from A to Z.
 - **Subtitles without a language label** are now recognized in the new languages too, including similar ones such as Croatian, Bosnian and Serbian.
 - **Older subtitle files** in the new languages are read with the right letters.
-- The app is now about 944 KB, up from 923 KB.
+- **About page on phones:** the top card is tidier, both upright and sideways.
+- The app is now about 954 KB, up from 923 KB.
 
 ### Fixed
 
+- **Chinese, Japanese and Korean text** now uses the right letter shapes and punctuation for each language, even when your device is set to another language.
 - Some Estonian subtitles were mistaken for Spanish.
 - Many Albanian subtitles found online have wrong letters (ė and ē). SubOverlay now corrects them.
 

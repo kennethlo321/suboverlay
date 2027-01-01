@@ -945,7 +945,7 @@ final class PlatformsPage {
     }
 
     private void confirmSignOut(PlatformConfig.Platform p) {
-        new AlertDialog.Builder(a)
+        Lang.showDialog(a, new AlertDialog.Builder(a)
                 .setTitle(p.name)
                 .setMessage(a.getString(R.string.plat_sign_out_confirm, p.name))
                 .setPositiveButton(R.string.btn_confirm, (d, w) -> {
@@ -978,8 +978,7 @@ final class PlatformsPage {
                     }
                     showPlatforms(p.id, false, "plat_" + p.id);
                 })
-                .setNegativeButton(R.string.btn_cancel, null)
-                .show();
+                .setNegativeButton(R.string.btn_cancel, null));
     }
 
     /**
@@ -1280,24 +1279,22 @@ final class PlatformsPage {
         boolean fireTvAllFiles = Build.VERSION.SDK_INT >= 30 && isFireTvAllFilesAccess();
         SidecarPrivacyKind kind = resolveSidecarPrivacyKind(Build.VERSION.SDK_INT, fireTvAllFiles);
         if (kind == SidecarPrivacyKind.ADB) {
-            new AlertDialog.Builder(a)
+            Lang.showDialog(a, new AlertDialog.Builder(a)
                     .setTitle(R.string.local_sub_sidecar_title)
                     .setMessage(R.string.local_sub_sidecar_privacy_adb)
                     .setPositiveButton(R.string.btn_confirm, (d, w) -> runSidecarAdbGrant())
                     .setNegativeButton(R.string.btn_cancel, (d, w) -> a.sidecarAdbDeclinedThisAttempt = true)
-                    .setOnCancelListener(d -> a.sidecarAdbDeclinedThisAttempt = true)
-                    .show();
+                    .setOnCancelListener(d -> a.sidecarAdbDeclinedThisAttempt = true));
             return;
         }
         int privacyMsgRes = kind == SidecarPrivacyKind.LEGACY_STORAGE
                 ? R.string.local_sub_sidecar_privacy_storage
                 : R.string.local_sub_sidecar_privacy;
-        new AlertDialog.Builder(a)
+        Lang.showDialog(a, new AlertDialog.Builder(a)
                 .setTitle(R.string.local_sub_sidecar_title)
                 .setMessage(privacyMsgRes)
                 .setPositiveButton(R.string.btn_confirm, (d, w) -> requestSidecarAccess())
-                .setNegativeButton(R.string.btn_cancel, null)
-                .show();
+                .setNegativeButton(R.string.btn_cancel, null));
     }
 
     private void requestSidecarAccess() {
@@ -1333,7 +1330,7 @@ final class PlatformsPage {
 
     void showSidecarFindAppDialog() {
         if (a.isFinishing() || a.isDestroyed()) return;
-        new AlertDialog.Builder(a)
+        Lang.showDialog(a, new AlertDialog.Builder(a)
                 .setTitle(R.string.local_sub_sidecar_title)
                 .setMessage(R.string.local_sub_find_app_msg)
                 .setPositiveButton(R.string.local_sub_open_settings_again, (d, w) -> requestSidecarAccess())
@@ -1344,13 +1341,12 @@ final class PlatformsPage {
                 .setOnCancelListener(d -> {
                     a.sidecarAdbDeclinedThisAttempt = true;
                     focusOtherRow("other_local_sidecar");
-                })
-                .show();
+                }));
     }
 
     void showSidecarAdbFallbackDialog() {
         if (a.isFinishing() || a.isDestroyed()) return;
-        new AlertDialog.Builder(a)
+        Lang.showDialog(a, new AlertDialog.Builder(a)
                 .setTitle(R.string.local_sub_sidecar_title)
                 .setMessage(R.string.local_sub_adb_fallback)
                 .setPositiveButton(R.string.btn_confirm, (d, w) -> runSidecarAdbGrant())
@@ -1361,18 +1357,16 @@ final class PlatformsPage {
                 .setOnCancelListener(d -> {
                     a.sidecarAdbDeclinedThisAttempt = true;
                     focusOtherRow("other_local_sidecar");
-                })
-                .show();
+                }));
     }
 
     private void runSidecarAdbGrant() {
         if (a.adbSetup == null) a.adbSetup = new AdbSetup(a);
         if (a.sidecarAdbDialog != null && a.sidecarAdbDialog.isShowing()) { try { a.sidecarAdbDialog.dismiss(); } catch (Exception ignored) {} }
-        a.sidecarAdbDialog = new AlertDialog.Builder(a)
+        a.sidecarAdbDialog = Lang.showDialog(a, new AlertDialog.Builder(a)
                 .setTitle(R.string.local_sub_sidecar_title)
                 .setMessage(a.getString(R.string.adb_status_connecting))
-                .setCancelable(false)
-                .show();
+                .setCancelable(false));
         a.adbSetup.grantManageStorage(new AdbSetup.Listener() {
             @Override public void onProgress(String message) {
                 if (a.isFinishing() || a.isDestroyed()) return;
@@ -1414,7 +1408,7 @@ final class PlatformsPage {
                     } else {
                         dlg.setPositiveButton(R.string.adb_help_close, (d, w) -> focusOtherRow("other_local_sidecar"));
                     }
-                    dlg.show();
+                    Lang.showDialog(a, dlg);
                 }
             }
         });
@@ -1445,11 +1439,10 @@ final class PlatformsPage {
             }
         }
         if (found.isEmpty()) {
-            new AlertDialog.Builder(a)
+            Lang.showDialog(a, new AlertDialog.Builder(a)
                     .setTitle(R.string.plat_other_picker_title)
                     .setMessage(R.string.plat_other_picker_empty)
-                    .setPositiveButton(R.string.adb_help_close, null)
-                    .show();
+                    .setPositiveButton(R.string.adb_help_close, null));
             return;
         }
         List<java.util.Map.Entry<String, String>> entries = new ArrayList<>(found.entrySet());
@@ -1458,15 +1451,14 @@ final class PlatformsPage {
         for (int i = 0; i < entries.size(); i++) {
             labels[i] = entries.get(i).getValue() + "  (" + entries.get(i).getKey() + ")";
         }
-        new AlertDialog.Builder(a)
+        Lang.showDialog(a, new AlertDialog.Builder(a)
                 .setTitle(R.string.plat_other_picker_title)
                 .setItems(labels, (d, which) -> {
                     String pkg = entries.get(which).getKey();
                     OtherPlayersConfig.addCustomPackage(a.prefs, pkg);
                     showPlatforms("other", false, "other_custom_" + pkg);
                 })
-                .setNegativeButton(R.string.btn_cancel, null)
-                .show();
+                .setNegativeButton(R.string.btn_cancel, null));
     }
 
     void authenticatePlatform(PlatformConfig.Platform p, String host, String user, String secret) {

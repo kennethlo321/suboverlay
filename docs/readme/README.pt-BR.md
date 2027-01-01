@@ -15,7 +15,7 @@ Grátis, código aberto, sem anúncios, sem precisar de computador.
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · **Português (Brasil)** · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`944 KB` · `Android 9+ (TV / Google TV / Celular / Tablet)` · `Fire OS 7+` · `Sem Root` · `Sem Computador` · `46 idiomas de legenda`
+`954 KB` · `Android 9+ (TV / Google TV / Celular / Tablet)` · `Fire OS 7+` · `Sem Root` · `Sem Computador` · `46 idiomas de legenda`
 
 </div>
 
@@ -89,15 +89,15 @@ Se a sua IA parar de responder, o SubOverlay pode passar para outra IA que você
 - **Armazenamento local criptografado:** todas as chaves API e tokens de servidor são criptografados localmente com **AndroidKeyStore AES-256-GCM** e nunca enviados a terceiros.
 - **Dados enviados na busca online:** ao buscar legendas online, o título do vídeo (ou IMDb ID) é enviado aos sites de legendas listados acima; o modo **Outros players (sem login)** também envia o título primeiro ao **Cinemeta** (base de filmes e séries do Stremio) e só pesquisa nos sites de legendas se houver correspondência. O **Wikidata** pode receber o ID do IMDb para confirmar um título, e um título que ainda não puder ser identificado pode ser enviado ao motor de IA que você configurou. **Suas contas, senhas e API KEYs nunca são enviadas a esses sites.**
 - **Páginas QR somente na rede local:** a página auxiliar escuta apenas na sua LAN doméstica em um endereço aleatório de uso único e fecha imediatamente após o uso.
-- **Ultraleve (944 KB) e zero bibliotecas externas:** APK em Java puro (944 KB), compatível com **Android 9+ (Android TV / Google TV / Celular / Tablet)** e **Fire OS 7+**, código aberto, sem anúncios e sem rastreadores.
+- **Ultraleve (954 KB) e zero bibliotecas externas:** APK em Java puro (954 KB), compatível com **Android 9+ (Android TV / Google TV / Celular / Tablet)** e **Fire OS 7+**, código aberto, sem anúncios e sem rastreadores.
 
-### 🌏 20 idiomas
+### 🌏 20 idiomas no app, 46 idiomas de legenda
 
 Tanto a interface do app quanto as páginas QR para celular são totalmente traduzidas em 20 idiomas:
 English, 繁體中文, 简体中文, Bahasa Indonesia, Čeština, Deutsch, Español, Français, Italiano, Nederlands, Polski, Português (Brasil), Tiếng Việt, Türkçe, Русский, Українська, हिन्दी, ไทย, 日本語 e 한국어.
 
 Você pode escolher entre 46 idiomas de legenda: os 20 acima e mais:
-العربية, Bahasa Melayu, Bosanski, Català, Dansk, Eesti, Hrvatski, Latviešu, Lietuvių, Magyar, Norsk bokmål, Română, Shqip, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Ελληνικά, Български, Қазақша, Македонски, עברית, فارسی, বাংলা, தமிழ்.
+Bahasa Melayu, Bosanski, Català, Dansk, Eesti, Hrvatski, Latviešu, Lietuvių, Magyar, Norsk bokmål, Română, Shqip, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Ελληνικά, Български, Қазақша, Македонски, עברית, العربية, فارسی, বাংলা, தமிழ்.
 
 <p align="center"><img src="../screenshots/01_language.png" alt="20-language onboarding picker" width="400"> <img src="../screenshots/02_welcome.png" alt="First-launch welcome guide" width="400"></p>
 

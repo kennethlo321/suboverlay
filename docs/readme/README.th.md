@@ -15,7 +15,7 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · **ไทย** · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`944 KB` · `Android 9+ (TV / Google TV / มือถือ / แท็บเล็ต)` · `Fire OS 7+` · `ไม่ต้องรูท` · `ไม่ต้องใช้คอม` · `ซับไตเติล 46 ภาษา`
+`954 KB` · `Android 9+ (TV / Google TV / มือถือ / แท็บเล็ต)` · `Fire OS 7+` · `ไม่ต้องรูท` · `ไม่ต้องใช้คอม` · `ซับไตเติล 46 ภาษา`
 
 </div>
 
@@ -89,15 +89,15 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 - **เข้ารหัสในเครื่องระดับฮาร์ดแวร์:** API Key และโทเค็นเซิร์ฟเวอร์ทั้งหมดเข้ารหัสเก็บไว้ในเครื่องด้วย **AndroidKeyStore AES-256-GCM** ไม่ส่งออกไปยังเซิร์ฟเวอร์ภายนอก
 - **การส่งข้อมูลเมื่อค้นหาซับออนไลน์:** เมื่อค้นหาซับออนไลน์ ชื่อเรื่องวิดีโอ (หรือ IMDb ID) จะถูกส่งไปยังเว็บไซต์ซับไตเติลข้างต้น และโหมด **เครื่องเล่นอื่น (ไม่ต้องเข้าสู่ระบบ)** จะส่งชื่อเรื่องไปที่ **Cinemeta** (ฐานข้อมูลหนัง/ซีรีส์ของ Stremio) ก่อน โดยจะค้นหาต่อเฉพาะเมื่อพบเรื่องที่ตรงกัน **Wikidata** อาจได้รับ IMDb ID เพื่อยืนยันชื่อเรื่อง และชื่อเรื่องที่ยังระบุไม่ได้อาจถูกส่งไปยังเอ็นจิน AI ที่คุณตั้งค่าไว้ **บัญชี รหัสผ่าน และ API KEY ของคุณจะไม่ถูกส่งไปยังเว็บไซต์เหล่านี้เด็ดขาด**
 - **หน้า QR ภายในวง LAN เท่านั้น:** หน้าช่วยกรอกบนมือถือเปิดชั่วคราวเฉพาะในเครือข่ายบ้านด้วยลิงก์สุ่มใช้ครั้งเดียวแล้วปิดทันที
-- **เบาสุดๆ (944 KB) ไร้ไลบรารีภายนอก:** เขียนด้วย Java ล้วนขนาดราว 944 KB รองรับ **Android 9+ (Android TV / Google TV / มือถือ / แท็บเล็ต)** และ **Fire OS 7+** โอเพนซอร์ส ไม่มีโฆษณา ไม่มีตัวติดตาม
+- **เบาสุดๆ (954 KB) ไร้ไลบรารีภายนอก:** เขียนด้วย Java ล้วนขนาดราว 954 KB รองรับ **Android 9+ (Android TV / Google TV / มือถือ / แท็บเล็ต)** และ **Fire OS 7+** โอเพนซอร์ส ไม่มีโฆษณา ไม่มีตัวติดตาม
 
-### 🌏 ครบทั้ง 20 ภาษา
+### 🌏 แอป 20 ภาษา ซับไตเติล 46 ภาษา
 
 ทั้งหน้าจอแอปและหน้า QR บนมือถือรองรับ 20 ภาษาเต็มรูปแบบ:
 English, 繁體中文, 简体中文, Bahasa Indonesia, Čeština, Deutsch, Español, Français, Italiano, Nederlands, Polski, Português (Brasil), Tiếng Việt, Türkçe, Русский, Українська, हिन्दी, ไทย, 日本語 และ 한국어
 
 เลือกภาษาซับไตเติลได้ 46 ภาษา ได้แก่ 20 ภาษาข้างต้น และภาษาเพิ่มเติมดังนี้:
-العربية, Bahasa Melayu, Bosanski, Català, Dansk, Eesti, Hrvatski, Latviešu, Lietuvių, Magyar, Norsk bokmål, Română, Shqip, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Ελληνικά, Български, Қазақша, Македонски, עברית, فارسی, বাংলা, தமிழ்.
+Bahasa Melayu, Bosanski, Català, Dansk, Eesti, Hrvatski, Latviešu, Lietuvių, Magyar, Norsk bokmål, Română, Shqip, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Ελληνικά, Български, Қазақша, Македонски, עברית, العربية, فارسی, বাংলা, தமிழ்.
 
 <p align="center"><img src="../screenshots/01_language.png" alt="20-language onboarding picker" width="400"> <img src="../screenshots/02_welcome.png" alt="First-launch welcome guide" width="400"></p>
 

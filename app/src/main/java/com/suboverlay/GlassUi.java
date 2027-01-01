@@ -138,6 +138,10 @@ final class GlassUi {
         private int cacheW, cacheH;
 
         BadgeDrawable(String kind, int color, String letter) {
+            this(kind, color, letter, null);
+        }
+
+        BadgeDrawable(String kind, int color, String letter, java.util.Locale textLocale) {
             this.kind = kind;
             this.color = color;
             this.letter = letter;
@@ -145,6 +149,7 @@ final class GlassUi {
             fg.setColor(Color.WHITE);
             fg.setTextAlign(Paint.Align.CENTER);
             fg.setTypeface(Typeface.DEFAULT_BOLD);
+            if (textLocale != null) Lang.applyTextLocale(fg, textLocale);
         }
 
         @Override public void draw(Canvas canvas) {
@@ -713,9 +718,31 @@ final class GlassUi {
     }
 
     /**
+     * Pure horizontal-mode width cap for a settingRow's right-hand value on TV and tablets:
+     * keeps short values untouched (returns Integer.MAX_VALUE) while capping long values at
+     * ~60% of availableWidth and prioritizing the title's needed width so the title is never
+     * squeezed into vertical single-character wrapping.
+     */
+    static int horizontalRightMaxWidth(int availableWidth, int titleWidth, int valueWidth,
+                                       int minTitleWidth, int gap) {
+        if (availableWidth <= 0 || valueWidth <= 0) return Integer.MAX_VALUE;
+        int g = Math.max(0, gap);
+        int usable = Math.max(0, availableWidth - g);
+        int sixtyPct = (availableWidth * 60) / 100;
+        int minTitle = Math.min(Math.max(0, minTitleWidth), usable);
+        int minRightFloor = Math.min(valueWidth, (availableWidth * 25) / 100);
+        int maxTitleBudget = Math.max(minTitle, usable - minRightFloor);
+        int neededTitle = Math.min(Math.max(minTitle, Math.max(0, titleWidth)), maxTitleBudget);
+        int remainingAfterTitle = Math.max(0, usable - neededTitle);
+        int cap = Math.min(sixtyPct, remainingAfterTitle);
+        return valueWidth > cap ? cap : Integer.MAX_VALUE;
+    }
+
+    /**
      * Adaptive LinearLayout for settingRow / cycleRow: keeps the exact 1-line horizontal layout
-     * on TV and landscape screens, and automatically stacks into 2 lines (title above, value below)
-     * on narrow portrait screens whenever the title would otherwise be squeezed.
+     * on TV and landscape screens (capping overly long right-side values to 1 line with ellipsis
+     * so the left title is never crushed), and automatically stacks into 2 lines (title above,
+     * value below) on narrow portrait screens whenever the title would otherwise be squeezed.
      */
     private static final class SettingRowLayout extends LinearLayout {
         private final boolean allowStack;
@@ -723,6 +750,8 @@ final class GlassUi {
         private final int gapPx;
         private final int stackGapPx;
         private boolean stacked;
+        private int lastRightMaxW = Integer.MAX_VALUE;
+        private boolean lastRightClamped;
 
         SettingRowLayout(Context c) {
             super(c);
@@ -733,6 +762,28 @@ final class GlassUi {
             this.stackGapPx = dp(c, 6);
             setOrientation(HORIZONTAL);
             setGravity(Gravity.CENTER_VERTICAL);
+        }
+
+        private static int naturalSingleLineWidth(TextView tv) {
+            CharSequence text = tv.getText();
+            if (text == null || text.length() == 0) return 0;
+            float textW = android.text.Layout.getDesiredWidth(text, tv.getPaint());
+            return (int) Math.ceil(textW) + tv.getCompoundPaddingLeft() + tv.getCompoundPaddingRight();
+        }
+
+        private void applyRightCap(TextView right, int cap) {
+            boolean clamp = cap != Integer.MAX_VALUE;
+            if (cap == lastRightMaxW && clamp == lastRightClamped) return;
+            lastRightMaxW = cap;
+            lastRightClamped = clamp;
+            right.setMaxWidth(cap);
+            if (clamp) {
+                right.setMaxLines(1);
+                right.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            } else {
+                right.setMaxLines(Integer.MAX_VALUE);
+                right.setEllipsize(null);
+            }
         }
 
         private void applyMode(boolean stack) {
@@ -762,20 +813,40 @@ final class GlassUi {
         }
 
         @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            if (allowStack && getChildCount() >= 2
+            if (getChildCount() >= 2
                     && MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED) {
                 View left = getChildAt(0);
                 View right = getChildAt(1);
                 if (right.getVisibility() != GONE) {
-                    int unspec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
-                    left.measure(unspec, unspec);
-                    right.measure(unspec, unspec);
                     int availW = Math.max(0, MeasureSpec.getSize(widthMeasureSpec)
                             - getPaddingLeft() - getPaddingRight());
-                    boolean wantStack = shouldStackRow(
-                            availW, left.getMeasuredWidth(), right.getMeasuredWidth(), minTitleW, gapPx);
-                    if (wantStack != stacked) {
-                        applyMode(wantStack);
+                    int leftW;
+                    int rightW;
+                    if (left instanceof TextView) {
+                        leftW = naturalSingleLineWidth((TextView) left);
+                    } else {
+                        int unspec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+                        left.measure(unspec, unspec);
+                        leftW = left.getMeasuredWidth();
+                    }
+                    if (right instanceof TextView) {
+                        rightW = naturalSingleLineWidth((TextView) right);
+                    } else {
+                        int unspec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+                        right.measure(unspec, unspec);
+                        rightW = right.getMeasuredWidth();
+                    }
+                    if (allowStack) {
+                        boolean wantStack = shouldStackRow(availW, leftW, rightW, minTitleW, gapPx);
+                        if (wantStack != stacked) {
+                            applyMode(wantStack);
+                        }
+                        if (right instanceof TextView) {
+                            applyRightCap((TextView) right, Integer.MAX_VALUE);
+                        }
+                    } else if (right instanceof TextView) {
+                        int cap = horizontalRightMaxWidth(availW, leftW, rightW, minTitleW, gapPx);
+                        applyRightCap((TextView) right, cap);
                     }
                 }
             }
@@ -1214,7 +1285,7 @@ final class GlassUi {
 
     static View badgeView(Context c, String kind, int color, String letter, int sizeDp) {
         View v = new View(c);
-        v.setBackground(new BadgeDrawable(kind, color, letter));
+        v.setBackground(new BadgeDrawable(kind, color, letter, Lang.uiLocale(c)));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(c, sizeDp), dp(c, sizeDp));
         v.setLayoutParams(lp);
         return v;

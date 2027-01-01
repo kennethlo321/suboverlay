@@ -15,7 +15,7 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · **Русский** · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`944 КБ` · `Android 9+ (TV / Google TV / Смартфон / Планшет)` · `Fire OS 7+` · `Без Root` · `Без ПК` · `46 языков субтитров`
+`954 КБ` · `Android 9+ (TV / Google TV / Смартфон / Планшет)` · `Fire OS 7+` · `Без Root` · `Без ПК` · `46 языков субтитров`
 
 </div>
 
@@ -89,15 +89,15 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 - **Локальное шифрование:** все API-ключи и токены серверов шифруются локально с помощью **AndroidKeyStore AES-256-GCM** и никогда не отправляются сторонним серверам.
 - **Передача данных при онлайн-поиске:** при поиске субтитров в сети название видео (или IMDb ID) отправляется на указанные выше сайты субтитров; режим **Другие плееры (без входа)** сначала также отправляет название в **Cinemeta** (базу фильмов и сериалов Stremio) и ищет на сайтах субтитров только при совпадении. **Wikidata** может получать IMDb ID для сверки названия, а название, которое всё ещё не удалось определить, может отправляться настроенному вами ИИ-движку. **Ваши аккаунты, пароли и API KEY никогда не отправляются на эти сайты.**
 - **QR-страницы только в локальной сети:** страница для телефона работает лишь в домашней LAN по случайному одноразовому адресу и сразу закрывается.
-- **Сверхлёгкий (944 КБ) и без сторонних библиотек:** чистый Java APK (944 КБ), поддержка **Android 9+ (Android TV / Google TV / Смартфон / Планшет)** и **Fire OS 7+**, открытый код, без рекламы и трекеров.
+- **Сверхлёгкий (954 КБ) и без сторонних библиотек:** чистый Java APK (954 КБ), поддержка **Android 9+ (Android TV / Google TV / Смартфон / Планшет)** и **Fire OS 7+**, открытый код, без рекламы и трекеров.
 
-### 🌏 20 языков
+### 🌏 20 языков приложения, 46 языков субтитров
 
 Интерфейс приложения и QR-страницы для телефона полностью переведены на 20 языков:
 English, 繁體中文, 简体中文, Bahasa Indonesia, Čeština, Deutsch, Español, Français, Italiano, Nederlands, Polski, Português (Brasil), Tiếng Việt, Türkçe, Русский, Українська, हिन्दी, ไทย, 日本語 и 한국어.
 
 На выбор доступно 46 языков субтитров: 20 перечисленных выше, а также:
-العربية, Bahasa Melayu, Bosanski, Català, Dansk, Eesti, Hrvatski, Latviešu, Lietuvių, Magyar, Norsk bokmål, Română, Shqip, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Ελληνικά, Български, Қазақша, Македонски, עברית, فارسی, বাংলা, தமிழ்.
+Bahasa Melayu, Bosanski, Català, Dansk, Eesti, Hrvatski, Latviešu, Lietuvių, Magyar, Norsk bokmål, Română, Shqip, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Ελληνικά, Български, Қазақша, Македонски, עברית, العربية, فارسی, বাংলা, தமிழ்.
 
 <p align="center"><img src="../screenshots/01_language.png" alt="20-language onboarding picker" width="400"> <img src="../screenshots/02_welcome.png" alt="First-launch welcome guide" width="400"></p>
 

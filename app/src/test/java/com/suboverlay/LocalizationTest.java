@@ -325,4 +325,45 @@ public class LocalizationTest {
             }
         }
     }
+
+    @Test
+    public void all20LanguagesWelcomeIntroMentions20And46() throws Exception {
+        File resDir = new File("src/main/res");
+        if (!resDir.isDirectory()) resDir = new File("app/src/main/res");
+        assertTrue("Expected res directory at " + resDir.getAbsolutePath(), resDir.isDirectory());
+
+        DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
+        for (String dirName : ALL_20_VALUES_DIRS) {
+            File xmlFile = new File(new File(resDir, dirName), "strings.xml");
+            assertTrue("Missing strings.xml in " + dirName, xmlFile.isFile());
+
+            Document doc = dbf.newDocumentBuilder().parse(xmlFile);
+            String welcomeIntro = null;
+            NodeList nodes = doc.getElementsByTagName("string");
+            for (int i = 0; i < nodes.getLength(); i++) {
+                Element el = (Element) nodes.item(i);
+                if ("welcome_intro".equals(el.getAttribute("name"))) {
+                    welcomeIntro = el.getTextContent();
+                    break;
+                }
+            }
+            assertNotNull("Missing welcome_intro in " + dirName, welcomeIntro);
+            assertTrue("welcome_intro missing '20' in " + dirName + ": " + welcomeIntro,
+                    welcomeIntro.contains("20"));
+            assertTrue("welcome_intro missing '46' in " + dirName + ": " + welcomeIntro,
+                    welcomeIntro.contains("46"));
+            if ("values".equals(dirName)) {
+                assertTrue("English welcome_intro missing expected language line",
+                        welcomeIntro.contains("The app comes in 20 languages, and subtitles in 46."));
+            } else if ("values-zh-rTW".equals(dirName)) {
+                assertTrue("zh-TW welcome_intro missing expected language line",
+                        welcomeIntro.contains("應用程式介面有 20 種語言，字幕語言有 46 種。"));
+                assertFalse("zh-TW welcome_intro must not contain App", welcomeIntro.contains("App"));
+            } else if ("values-zh-rCN".equals(dirName)) {
+                assertTrue("zh-CN welcome_intro missing 应用界面",
+                        welcomeIntro.contains("应用界面"));
+                assertFalse("zh-CN welcome_intro must not contain App", welcomeIntro.contains("App"));
+            }
+        }
+    }
 }

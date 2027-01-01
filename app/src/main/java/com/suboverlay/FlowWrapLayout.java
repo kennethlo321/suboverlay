@@ -160,6 +160,30 @@ final class FlowWrapLayout extends ViewGroup {
             heights[i] = child.getMeasuredHeight();
         }
 
+        List<List<Integer>> rows = computeRows(widths, maxAvail, hGap, maxItemsPerWrappedRow);
+        for (int r = 0; r < rows.size(); r++) {
+            List<Integer> row = rows.get(r);
+            if (row.size() < 2) continue;
+            int rowH = 0;
+            for (int c = 0; c < row.size(); c++) {
+                int h = heights[row.get(c)];
+                if (h > rowH) rowH = h;
+            }
+            if (rowH <= 0) continue;
+            for (int c = 0; c < row.size(); c++) {
+                int idx = row.get(c);
+                View child = getChildAt(idx);
+                if (child.getVisibility() == GONE || heights[idx] >= rowH) continue;
+                LayoutParams lp = child.getLayoutParams();
+                if (lp == null || lp.height == LayoutParams.WRAP_CONTENT) {
+                    child.measure(
+                            MeasureSpec.makeMeasureSpec(widths[idx], MeasureSpec.EXACTLY),
+                            MeasureSpec.makeMeasureSpec(rowH, MeasureSpec.EXACTLY));
+                    heights[idx] = child.getMeasuredHeight();
+                }
+            }
+        }
+
         int[] flow = measureFlowSize(widths, heights, maxAvail, hGap, vGap, maxItemsPerWrappedRow);
         int widest = flow[0];
         int totalH = padT + padB + flow[1];

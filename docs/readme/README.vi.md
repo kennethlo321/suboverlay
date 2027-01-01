@@ -15,7 +15,7 @@ Miễn phí, mã nguồn mở, không quảng cáo, không cần máy tính.
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · **Tiếng Việt** · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`944 KB` · `Android 9+ (TV / Google TV / Điện thoại / Máy tính bảng)` · `Fire OS 7+` · `Không Root` · `Không cần PC` · `46 ngôn ngữ phụ đề`
+`954 KB` · `Android 9+ (TV / Google TV / Điện thoại / Máy tính bảng)` · `Fire OS 7+` · `Không Root` · `Không cần PC` · `46 ngôn ngữ phụ đề`
 
 </div>
 
@@ -89,15 +89,15 @@ Nếu AI không phản hồi, SubOverlay có thể chuyển sang AI khác mà b�
 - **Lưu trữ mã hóa trên thiết bị:** toàn bộ khóa API và mã đăng nhập máy chủ được mã hóa cục bộ bằng **AndroidKeyStore AES-256-GCM**, không gửi tới máy chủ bên thứ ba.
 - **Dữ liệu gửi khi tìm phụ đề trực tuyến:** khi tìm phụ đề trực tuyến, tên phim (hoặc IMDb ID) sẽ được gửi đến các trang phụ đề nêu trên; chế độ **Trình phát khác (không đăng nhập)** cũng gửi tên phim đến **Cinemeta** (cơ sở dữ liệu phim/series của Stremio) trước và chỉ tìm trên các trang phụ đề khi khớp. **Wikidata** có thể nhận IMDb ID để xác nhận tiêu đề, và tiêu đề vẫn chưa nhận diện được có thể được gửi tới công cụ AI mà bạn đã thiết lập. **Tài khoản, mật khẩu và API KEY của bạn không bao giờ được gửi tới các trang này.**
 - **Trang QR chỉ trong mạng nội bộ:** trang hỗ trợ điện thoại chỉ chạy trên mạng LAN tại đường dẫn ngẫu nhiên dùng một lần rồi đóng ngay.
-- **Siêu nhẹ (944 KB) & không thư viện bên thứ ba:** APK viết thuần Java (944 KB), hỗ trợ **Android 9+ (Android TV / Google TV / Điện thoại / Máy tính bảng)** & **Fire OS 7+**, mã nguồn mở, không quảng cáo, không theo dõi.
+- **Siêu nhẹ (954 KB) & không thư viện bên thứ ba:** APK viết thuần Java (954 KB), hỗ trợ **Android 9+ (Android TV / Google TV / Điện thoại / Máy tính bảng)** & **Fire OS 7+**, mã nguồn mở, không quảng cáo, không theo dõi.
 
-### 🌏 20 Ngôn ngữ
+### 🌏 Ứng dụng 20 ngôn ngữ, phụ đề 46 ngôn ngữ
 
 Cả giao diện ứng dụng và trang QR điện thoại đều hỗ trợ đầy đủ 20 ngôn ngữ:
 English, 繁體中文, 简体中文, Bahasa Indonesia, Čeština, Deutsch, Español, Français, Italiano, Nederlands, Polski, Português (Brasil), Tiếng Việt, Türkçe, Русский, Українська, हिन्दी, ไทย, 日本語 và 한국어.
 
 Bạn có thể chọn trong số 46 ngôn ngữ phụ đề, bao gồm 20 ngôn ngữ ở trên và các ngôn ngữ sau:
-العربية, Bahasa Melayu, Bosanski, Català, Dansk, Eesti, Hrvatski, Latviešu, Lietuvių, Magyar, Norsk bokmål, Română, Shqip, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Ελληνικά, Български, Қазақша, Македонски, עברית, فارسی, বাংলা, தமிழ்.
+Bahasa Melayu, Bosanski, Català, Dansk, Eesti, Hrvatski, Latviešu, Lietuvių, Magyar, Norsk bokmål, Română, Shqip, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Ελληνικά, Български, Қазақша, Македонски, עברית, العربية, فارسی, বাংলা, தமிழ்.
 
 <p align="center"><img src="../screenshots/01_language.png" alt="20-language onboarding picker" width="400"> <img src="../screenshots/02_welcome.png" alt="First-launch welcome guide" width="400"></p>
 

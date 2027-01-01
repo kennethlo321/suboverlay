@@ -40,6 +40,7 @@ final class Updater {
     private static final String KEY_LAST_SEEN_VER = "last_seen_version";
     private static final String KEY_PENDING_VER = "pending_changelog_ver";
     private static final String KEY_PENDING_BODY = "pending_changelog_body";
+    static final String KEY_PROMPTED_VER = "update_prompted_version";
 
     static final class Release {
         final String version, notes, body, apkUrl;
@@ -88,6 +89,35 @@ final class Updater {
         String u = p.getString("update_url", null);
         if (v == null || u == null || compare(v, currentVersion(c)) <= 0) return null;
         return new Release(v, p.getString("update_notes", ""), p.getString("update_body", ""), u);
+    }
+
+    /**
+     * Pure decision for whether to auto-prompt the update modal on app launch.
+     * Only auto-prompts in MODE_AUTO_CHECK when neither onboarding nor What's New was shown,
+     * a newer version is available, and that version has not already been prompted.
+     */
+    static boolean shouldAutoPromptUpdate(
+            String mode,
+            String availableVersion,
+            String promptedVersion,
+            boolean showedOnboardingOrWhatsNew) {
+        if (!MODE_AUTO_CHECK.equals(mode)) return false;
+        if (showedOnboardingOrWhatsNew) return false;
+        if (availableVersion == null || availableVersion.trim().isEmpty()) return false;
+        if (promptedVersion != null && !promptedVersion.trim().isEmpty()
+                && compare(availableVersion, promptedVersion) <= 0) {
+            return false;
+        }
+        return true;
+    }
+
+    static String promptedVersion(Context c) {
+        return prefs(c).getString(KEY_PROMPTED_VER, null);
+    }
+
+    static void markVersionPrompted(Context c, String version) {
+        if (version == null || version.trim().isEmpty()) return;
+        prefs(c).edit().putString(KEY_PROMPTED_VER, version).commit();
     }
 
     static boolean due(Context c) {
@@ -282,8 +312,28 @@ final class Updater {
             if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
                 Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
                 if (confirm != null) {
-                    confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    context.startActivity(confirm);
+                    boolean launched = false;
+                    MainActivity fg = MainActivity.foregroundActivity();
+                    if (fg != null) {
+                        try {
+                            fg.startActivity(confirm);
+                            launched = true;
+                        } catch (RuntimeException e) {
+                            Log.w(TAG, "foreground confirm start failed: " + e.getClass().getSimpleName());
+                        }
+                    }
+                    if (!launched) {
+                        try {
+                            confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            context.startActivity(confirm);
+                            launched = true;
+                        } catch (RuntimeException e) {
+                            Log.w(TAG, "fallback confirm start failed: " + e.getClass().getSimpleName());
+                        }
+                    }
+                    if (launched) {
+                        MainActivity.notifyUpdateInstallerOpened();
+                    }
                 }
                 return;
             }
@@ -292,6 +342,7 @@ final class Updater {
                         .remove("update_version").remove("update_notes")
                         .remove("update_body").remove("update_url")
                         .apply();
+                MainActivity.notifyUpdateInstallerOpened();
                 return;
             }
             int msgRes;
