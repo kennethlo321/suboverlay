@@ -1,0 +1,109 @@
+{
+    "platforms":  {
+                      "title":  "Cách dùng Nền tảng",
+                      "items":  [
+                                    {
+                                        "q":  "Vì sao cần đăng nhập nền tảng?",
+                                        "a":  "Dữ liệu phụ đề nằm trên nền tảng. Sau khi đăng nhập, SubOverlay mới biết bạn đang xem video nào, lấy phụ đề và đồng bộ thời gian phát. Dù trình phát đã đăng nhập, bạn vẫn cần đăng nhập ở đây vì các ứng dụng không dùng chung tài khoản."
+                                    },
+                                    {
+                                        "q":  "Mục \"{plat_supported_apps}\" là gì?",
+                                        "a":  "Đây là các ứng dụng được SubOverlay hỗ trợ sẵn. Sau khi đăng nhập nền tảng, chỉ cần phát video bằng các ứng dụng này là phụ đề tự hiện, không cần thiết lập thêm."
+                                    },
+                                    {
+                                        "q":  "Vì sao cần tự thêm ứng dụng?",
+                                        "a":  "Có rất nhiều ứng dụng bên thứ ba kết nối với các nền tảng này nên danh sách có sẵn không thể bao gồm hết. Nếu ứng dụng của bạn chưa có, hãy đăng nhập nền tảng trước rồi bật trong \"{plat_server_apps_title}\". Nếu không bật, SubOverlay sẽ không hiện phụ đề."
+                                    },
+                                    {
+                                        "q":  "Đã thêm ứng dụng nhưng vẫn không có phụ đề?",
+                                        "a":  "Ứng dụng phải báo trạng thái phát cho máy chủ hoặc gửi tên phim khớp (phim bộ cần có mùa và tập). Tài khoản Plex dùng chung và tài khoản Stremio khác cũng đối chiếu theo tên phim. Nếu hiện \"{notice_no_server_playback}\" hoặc không tìm thấy, hãy thêm vào \"{plat_other_title}\"."
+                                    },
+                                    {
+                                        "q":  "Khi nào nên dùng \"{plat_other_title}\"?",
+                                        "a":  "Phù hợp khi dùng VLC, mpv hay Next Player để xem video trên máy, USB hoặc qua mạng. Không cần đăng nhập, chỉ cần bật trình phát bạn dùng. Nếu chưa có trong danh sách, thêm qua \"{plat_other_choose}\"."
+                                    },
+                                    {
+                                        "q":  "Làm sao đọc phụ đề từ tệp video?",
+                                        "a":  "Trong \"{plat_other_title}\", bật \"{local_sub_embedded_title}\" để đọc phụ đề chữ trong tệp video, hoặc \"{local_sub_sidecar_title}\" cho tệp SRT và ASS cạnh video hay trên USB. Cả hai đều cần quyền truy cập tệp. Mọi xử lý diễn ra trên máy; video không bị tải lên."
+                                    },
+                                    {
+                                        "q":  "Nếu tệp video không có phụ đề thì sao?",
+                                        "a":  "SubOverlay dùng tên phim do trình phát cung cấp để nhận diện phim hoặc series rồi tìm trên các trang phụ đề. Nếu tên quá ngắn hoặc không chính xác, hãy vào \"{menu_source}\" để tìm thủ công."
+                                    }
+                                ]
+                  },
+    "source":  {
+                   "title":  "Cách chọn nguồn phụ đề",
+                   "items":  [
+                                 {
+                                     "q":  "{src_auto}",
+                                     "a":  "Tìm theo thứ tự: ưu tiên phụ đề có sẵn của video, thiếu ngôn ngữ của bạn thì tìm trực tuyến, vẫn không có mới dịch bằng AI. Nếu video đã có sẵn ngôn ngữ của bạn, ứng dụng sẽ không tìm trực tuyến hay dùng AI. Phù hợp cho hầu hết trường hợp."
+                                 },
+                                 {
+                                     "q":  "{src_online_first}",
+                                     "a":  "Luôn tìm trực tuyến trước ngay cả khi video đã có phụ đề. Hữu ích khi phụ đề có sẵn bị lỗi chính tả, dịch kém hoặc lệch giờ. Nếu không tìm được phụ đề trực tuyến phù hợp, sẽ dùng lại phụ đề của video."
+                                 },
+                                 {
+                                     "q":  "{src_ai_first}",
+                                     "a":  "Khi video chỉ có phụ đề ngôn ngữ khác, AI sẽ dịch thẳng mà không tìm trực tuyến trước. Phù hợp với phim ít người xem hoặc phụ đề mạng kém chất lượng. Cần thiết lập AI API và dùng hạn mức AI. Nếu video không có phụ đề nào, vẫn sẽ tìm trực tuyến."
+                                 },
+                                 {
+                                     "q":  "{src_autosync}",
+                                     "a":  "Phụ đề trực tuyến có thể làm cho bản video khác nên bị sớm hoặc trễ. Khi bật, SubOverlay đối chiếu với phụ đề có sẵn của video để tự chỉnh thời gian. Nếu video không có phụ đề để đối chiếu, hãy chỉnh giờ thủ công trong \"{menu_main_sub}\"."
+                                 },
+                                 {
+                                     "q":  "{src_current_video}",
+                                     "a":  "Dùng khi phụ đề tự chọn chưa phù hợp. Hãy phát video trước rồi mở mục này để đổi phụ đề khác hoặc tìm lại."
+                                 },
+                                 {
+                                     "q":  "{src_online_keys}",
+                                     "a":  "Không cần nhập khóa vẫn tìm được nhiều trang phụ đề. Nhập API KEY miễn phí sẽ tìm thêm trên SubDL và SubSource, tăng cơ hội có phụ đề."
+                                 },
+                                 {
+                                     "q":  "{src_cache_limit}",
+                                     "a":  "Phụ đề đã tải và dịch bằng AI được lưu trên thiết bị để khi xem lại không phải tải hay dịch lần nữa. Quá giới hạn hoặc lâu không dùng sẽ tự động xóa."
+                                 },
+                                 {
+                                     "q":  "Vì sao video có phụ đề nhưng không dùng được?",
+                                     "a":  "Một số video dùng phụ đề dạng ảnh như PGS. Vì không chứa văn bản nên không thể đổi cỡ chữ hay dịch. Gặp video loại này, SubOverlay sẽ chuyển sang tìm phụ đề chữ trực tuyến."
+                                 }
+                             ]
+               },
+    "ai":  {
+               "title":  "AI dịch hoạt động thế nào?",
+               "items":  [
+                             {
+                                 "q":  "Khi nào AI được sử dụng?",
+                                 "a":  "Khi cả video và mạng đều không có ngôn ngữ của bạn, AI sẽ dịch phụ đề ngôn ngữ khác sang ngôn ngữ của bạn — ví dụ từ tiếng Anh sang tiếng Việt. Nếu video đã có ngôn ngữ của bạn, AI sẽ không chạy."
+                             },
+                             {
+                                 "q":  "Vì sao cần API KEY?",
+                                 "a":  "SubOverlay không có máy chủ riêng; việc dịch do nhà cung cấp AI bạn chọn xử lý. API KEY giống như thẻ thông hành giúp SubOverlay kết nối với tài khoản của bạn tại đó."
+                             },
+                             {
+                                 "q":  "Cách lấy và nhập API KEY?",
+                                 "a":  "Đăng ký trên trang của nhà cung cấp, tạo API KEY rồi sao chép. Trên TV, chọn \"{ai_input_qr}\" để dán từ điện thoại thay vì gõ từng ký tự bằng điều khiển."
+                             },
+                             {
+                                 "q":  "Có mất phí không?",
+                                 "a":  "SubOverlay hoàn toàn miễn phí. Một số nhà cung cấp có hạn mức miễn phí, dùng hết có thể tạm dừng hoặc tính phí. Với dịch vụ trả phí, nên đặt giới hạn chi tiêu trên trang nhà cung cấp."
+                             },
+                             {
+                                 "q":  "Thiết lập nhiều AI thì dùng cái nào?",
+                                 "a":  "Ứng dụng sẽ dùng AI có nhãn \"{ai_active_badge}\". Để đổi, chọn AI khác rồi nhấn \"{ai_use_provider}\". Mô hình dịch cứ để \"{ai_model_auto}\"."
+                             },
+                             {
+                                 "q":  "Xem lại video có tốn thêm hạn mức không?",
+                                 "a":  "Phụ đề đã dịch được lưu trên thiết bị và dùng lại ngay khi xem lại. Chỉ cần dịch lại nếu bạn xóa bộ nhớ đệm phụ đề."
+                             },
+                             {
+                                 "q":  "Làm gì khi AI không hoạt động?",
+                                 "a":  "Có thể đã hết hạn mức hoặc dịch vụ đang bận. Thiết lập từ hai AI trở lên rồi bật \"{ai_auto_fallback_title}\" để SubOverlay tự chuyển sang AI khác. Nhà cung cấp dự phòng có thể tính phí."
+                             },
+                             {
+                                 "q":  "Có thể dùng mà không cần API KEY không?",
+                                 "a":  "Có. Chạy Ollama trên máy tính của bạn, chọn \"Ollama / Custom\" rồi nhập địa chỉ máy tính. Việc dịch sẽ chạy ngay trên máy tính của bạn."
+                             }
+                         ]
+           }
+}

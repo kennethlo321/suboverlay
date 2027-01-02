@@ -13,6 +13,8 @@ final class Info {
     String name = "", originalTitle = "", seriesName = "", imdb = "";
     int season, episode, year;
     long duration;
+    long mediaSourceDuration;                           // active MediaSource RunTimeTicks (ms), 0 if unknown
+    long itemDuration;                                  // item-level RunTimeTicks (ms), 0 if unknown
     String sourceId = "";                               // the version being played, "" if the server didn't say
     String localSig = "";                               // local video + sidecar + toggle fingerprint for Other Players
     String mediaId = "";                                // MediaMetadata.METADATA_KEY_MEDIA_ID (used by Silo)
@@ -40,6 +42,8 @@ final class Info {
             i.episode = o.optInt("episode", 0);
             i.year = o.optInt("year", 0);
             i.duration = o.optLong("duration", 0);
+            i.mediaSourceDuration = o.optLong("mediaSourceDuration", 0);
+            i.itemDuration = o.optLong("itemDuration", 0);
             JSONArray a = o.getJSONArray("tracks");
             for (int k = 0; k < a.length(); k++) {
                 JSONObject j = a.getJSONObject(k);
@@ -98,7 +102,80 @@ final class Info {
                 .put("mediaId", mediaId == null ? "" : mediaId)
                 .put("name", name).put("originalTitle", originalTitle)
                 .put("seriesName", seriesName).put("imdb", imdb).put("season", season).put("episode", episode)
-                .put("year", year).put("duration", duration).put("tracks", a).put("imageTracks", imgs).toString()).apply();
+                .put("year", year).put("duration", duration)
+                .put("mediaSourceDuration", mediaSourceDuration).put("itemDuration", itemDuration)
+                .put("tracks", a).put("imageTracks", imgs).toString()).apply();
+    }
+
+    static final long DURATION_POSITION_TOLERANCE_MS = 2_000L;
+    static final long DURATION_SUBTITLE_OVERFLOW_MS = 60_000L;
+    static final int DURATION_SUBTITLE_MIN_CUES_PAST_END = 5;
+
+    /**
+     * Returns true only when subtitle cues strongly prove durationMs is untrusted:
+     * the last cue ends more than 60s past durationMs AND at least 5 cues start after durationMs.
+     * Prevents a single end-credits/ad/copyright cue (e.g. 99:59:59) or a few seconds of overhang
+     * from zeroing out a valid duration.
+     */
+    static boolean subtitlesInvalidateDuration(long durationMs, List<Srt.Cue> cues) {
+        if (durationMs <= 0L || cues == null || cues.isEmpty()) return false;
+        long lastEnd = lastCueEndMs(cues);
+        if (lastEnd <= durationMs + DURATION_SUBTITLE_OVERFLOW_MS) return false;
+        int pastEndCount = 0;
+        for (Srt.Cue c : cues) {
+            if (c != null && c.start > durationMs) {
+                pastEndCount++;
+                if (pastEndCount >= DURATION_SUBTITLE_MIN_CUES_PAST_END) return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Resolves the most trustworthy duration (ms) in strict priority order:
+     * 1) Active MediaSource RunTimeTicks
+     * 2) Item RunTimeTicks
+     * 3) MediaSession duration
+     * A source is treated as untrusted if <= 0, if playback position exceeds it by more than 2s,
+     * or if lastSubtitleEndMs exceeds it by more than 60s.
+     * Returns 0 (unknown) if no source is trustworthy.
+     */
+    static long resolveReliableDurationMs(long mediaSourceDurationMs, long itemDurationMs,
+                                          long sessionDurationMs, long positionMs, long lastSubtitleEndMs) {
+        long[] candidates = { mediaSourceDurationMs, itemDurationMs, sessionDurationMs };
+        for (long c : candidates) {
+            if (c <= 0L) continue;
+            if (positionMs > 0L && positionMs > c + DURATION_POSITION_TOLERANCE_MS) continue;
+            if (lastSubtitleEndMs > 0L && lastSubtitleEndMs > c + DURATION_SUBTITLE_OVERFLOW_MS) continue;
+            return c;
+        }
+        return 0L;
+    }
+
+    /**
+     * Same priority order as above, using full subtitle cues so a single trailing ad/copyright cue
+     * or minor overhang never invalidates a valid duration.
+     */
+    static long resolveReliableDurationMs(long mediaSourceDurationMs, long itemDurationMs,
+                                          long sessionDurationMs, long positionMs, List<Srt.Cue> cues) {
+        long[] candidates = { mediaSourceDurationMs, itemDurationMs, sessionDurationMs };
+        for (long c : candidates) {
+            if (c <= 0L) continue;
+            if (positionMs > 0L && positionMs > c + DURATION_POSITION_TOLERANCE_MS) continue;
+            if (subtitlesInvalidateDuration(c, cues)) continue;
+            return c;
+        }
+        return 0L;
+    }
+
+    /** Returns the latest end timestamp (ms) across all cues, or 0 if empty. */
+    static long lastCueEndMs(List<Srt.Cue> cues) {
+        if (cues == null || cues.isEmpty()) return 0L;
+        long maxEnd = 0L;
+        for (Srt.Cue c : cues) {
+            if (c != null && c.end > maxEnd) maxEnd = c.end;
+        }
+        return maxEnd;
     }
 
     /** Returns all known subtitle tracks (both text and image) for player subtitle state matching. */

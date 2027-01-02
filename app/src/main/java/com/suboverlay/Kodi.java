@@ -54,6 +54,9 @@ final class Kodi implements MediaClient {
     private String lastMissedItemId = "";
     private long lastMissedDurationMs;
     private String lastMissedAiConfig = "";
+    private boolean hasMediaSessionHint;
+    private long hintPositionMs;
+    private boolean hintPaused;
 
     Kodi() {
         this((SharedPreferences) null);
@@ -123,6 +126,13 @@ final class Kodi implements MediaClient {
 
     void setCachedHint(Info cachedHint) {
         this.cachedHint = cachedHint;
+    }
+
+    /** Passes the active app's MediaSession position & pause state for strict Kodi fork verification. */
+    void setMediaSessionHint(long positionMs, boolean paused, boolean hasState) {
+        this.hintPositionMs = Math.max(0L, positionMs);
+        this.hintPaused = paused;
+        this.hasMediaSessionHint = hasState;
     }
 
     long lastDurationMs() {
@@ -454,6 +464,139 @@ final class Kodi implements MediaClient {
     }
 
     @Override public Emby.Playing playing(String shown, long duration, boolean lastTry) throws IOException, JSONException {
+        return playingInternal(shown, duration, false);
+    }
+
+    @Override public Emby.Playing playingStrict(String shown, long duration, String buildModel, String globalDeviceName)
+            throws IOException, JSONException {
+        return playingInternal(shown, duration, true);
+    }
+
+    private static String normTitle(String s) {
+        if (s == null) return "";
+        return s.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+    }
+
+    private static boolean isCjkCodePoint(int cp) {
+        Character.UnicodeScript s = Character.UnicodeScript.of(cp);
+        return s == Character.UnicodeScript.HAN
+                || s == Character.UnicodeScript.HIRAGANA
+                || s == Character.UnicodeScript.KATAKANA
+                || s == Character.UnicodeScript.HANGUL;
+    }
+
+    /**
+     * Safe normalized title match:
+     * - exact equality after normalization, OR
+     * - one is a complete word-boundary prefix of the other (delimited by space), AND
+     *   the shorter side has at least 2 words, or >= 6 letters, or >= 3 CJK characters.
+     */
+    static boolean isSafeNormTitleMatch(String a, String b) {
+        if (a == null || b == null || a.isEmpty() || b.isEmpty()) return false;
+        if (a.equals(b)) return true;
+        String shorter = a.length() <= b.length() ? a : b;
+        String longer = a.length() <= b.length() ? b : a;
+        if (!longer.startsWith(shorter + " ")) return false;
+        if (shorter.indexOf(' ') >= 0) return true; // >= 2 words
+        int letters = 0;
+        int cjk = 0;
+        for (int i = 0; i < shorter.length(); ) {
+            int cp = shorter.codePointAt(i);
+            i += Character.charCount(cp);
+            if (isCjkCodePoint(cp)) {
+                cjk++;
+            } else if (Character.isLetter(cp)) {
+                letters++;
+            }
+        }
+        return letters >= 6 || cjk >= 3;
+    }
+
+    private static boolean matchesCandidateTitle(String shown, String normQ, String[] shownNormParts,
+                                                 String cand, String show) {
+        if (cand == null || cand.isEmpty()) return false;
+        if (Timeline.fit(shown, cand, show) >= 2) return true;
+        String nc = normTitle(cand);
+        if (nc.isEmpty()) return false;
+        if (isSafeNormTitleMatch(normQ, nc)) return true;
+        for (String part : shownNormParts) {
+            if (isSafeNormTitleMatch(part, nc)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * For user-added third-party Kodi forks/apps: verifies the connected Kodi instance is playing
+     * the same video as this app's MediaSession (matching title, or consistent playback position
+     * and play/pause state) so subtitles are never taken from another Kodi on another device.
+     */
+    static boolean matchesMediaSession(String shown, JSONObject item, SessionState props,
+                                       long sessionPosMs, boolean sessionPaused, boolean hasSessionState) {
+        if (item == null) return false;
+        String cleanShown = shown == null ? "" : shown.replace("|", " ").trim();
+        String title = cleanStr(item, "title");
+        String orig = cleanStr(item, "originaltitle");
+        String show = cleanStr(item, "showtitle");
+        String label = cleanLabelOrFilename(cleanStr(item, "label"), cleanStr(item, "file"));
+        int itemSeason = Math.max(0, item.optInt("season", 0));
+        int itemEpisode = Math.max(0, item.optInt("episode", 0));
+        boolean isKodiEpisode = "episode".equalsIgnoreCase(item.optString("type", ""))
+                || (itemSeason > 0 && itemEpisode > 0);
+
+        if (!cleanShown.isEmpty()) {
+            GenericMediaClient.ParsedTitle sp = GenericMediaClient.parseTitle(shown);
+            String normQ = normTitle(sp.query);
+            String[] rawParts = shown.split("\\|");
+            String[] shownNormParts = new String[rawParts.length];
+            for (int i = 0; i < rawParts.length; i++) {
+                shownNormParts[i] = normTitle(rawParts[i]);
+            }
+            boolean titleHit = false;
+            for (String cand : new String[] {title, orig, show, label}) {
+                if (matchesCandidateTitle(shown, normQ, shownNormParts, cand, show)) {
+                    titleHit = true;
+                    break;
+                }
+            }
+            if (titleHit) {
+                if (sp.season > 0 && sp.episode > 0 && itemSeason > 0 && itemEpisode > 0) {
+                    return sp.season == itemSeason && sp.episode == itemEpisode;
+                }
+                if (isKodiEpisode && !(sp.season > 0 && sp.episode > 0)) {
+                    String normShow = normTitle(show);
+                    boolean episodeTitleHit = false;
+                    for (String epCand : new String[] {title, orig}) {
+                        String normEp = normTitle(epCand);
+                        if (!normEp.isEmpty() && !normEp.equals(normShow)
+                                && matchesCandidateTitle(shown, normQ, shownNormParts, epCand, "")) {
+                            episodeTitleHit = true;
+                            break;
+                        }
+                    }
+                    if (!episodeTitleHit) {
+                        return hasSessionState && props != null
+                                && sessionPaused == props.paused
+                                && sessionPosMs >= 0L && props.positionMs >= 0L
+                                && Math.abs(props.positionMs - sessionPosMs) <= 8_000L;
+                    }
+                }
+                return true;
+            }
+        }
+
+        if (hasSessionState && props != null && sessionPaused == props.paused) {
+            if (cleanShown.isEmpty()) {
+                return sessionPosMs > 0L && props.positionMs > 0L
+                        && Math.abs(props.positionMs - sessionPosMs) <= 8_000L;
+            }
+            return sessionPosMs >= 15_000L && props.positionMs >= 15_000L
+                    && Math.abs(props.positionMs - sessionPosMs) <= 5_000L;
+        }
+        return false;
+    }
+
+    private Emby.Playing playingInternal(String shown, long duration, boolean verifyMediaSession)
+            throws IOException, JSONException {
         lastResolvedInfo = null;
         lastDurationMs = 0L;
         lastPrivacyRejected = false;
@@ -477,10 +620,23 @@ final class Kodi implements MediaClient {
         JSONObject item = res == null ? null : res.optJSONObject("item");
         if (item == null) return null;
 
+        if (verifyMediaSession && !matchesMediaSession(shown, item, props,
+                hintPositionMs, hintPaused, hasMediaSessionHint)) {
+            return null;
+        }
+
+        String itemType = item.optString("type", "");
+        if ("musicvideo".equalsIgnoreCase(itemType) || "song".equalsIgnoreCase(itemType)) {
+            Emby.Playing music = new Emby.Playing();
+            music.itemId = buildItemId(item);
+            music.music = true;
+            return music;
+        }
+
         String itemId = buildItemId(item);
         long runtimeSec = item.optLong("runtime", 0L);
         long runtimeMs = runtimeSec > 0L ? runtimeSec * 1000L : 0L;
-        long durationMs = totalTimeMs > 0L ? totalTimeMs : runtimeMs;
+        long durationMs = Info.resolveReliableDurationMs(totalTimeMs, runtimeMs, duration, props.positionMs, 0L);
         lastDurationMs = durationMs;
 
         if (cachedHint != null

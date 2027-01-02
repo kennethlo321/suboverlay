@@ -15,7 +15,7 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · **हिन्दी** · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`954 KB` · `Android 9+ (TV / Google TV / फ़ोन / टैबलेट)` · `Fire OS 7+` · `बिना Root` · `बिना कंप्यूटर` · `46 सबटाइटल भाषाएँ`
+`947 KB` · `Android 9+ (TV / Google TV / फ़ोन / टैबलेट)` · `Fire OS 7+` · `बिना Root` · `बिना कंप्यूटर` · `46 सबटाइटल भाषाएँ`
 
 </div>
 
@@ -39,7 +39,7 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 **Android TV, Fire TV, Android फ़ोन और टैबलेट** पर प्लेयर की लाइव प्लेबैक घड़ी के साथ सटीक चलता है:
 
 - **6 आधिकारिक सर्वर प्लेटफ़ॉर्म:** Emby, Jellyfin, Kodi, Plex, Silo, Stremio।
-- **19 थर्ड-पार्टी क्लाइंट:** Streamyfin, Plezy, Findroid, Wholphin, Fladder, Moonfin, DUNE, Litefin, AFinity, Navigator, OpalPlayer, VoidTV, JellyCine, Swiftly, Jellybeam, JellyPlay, Zerk-Play, Serenity, Maven's Kodi।
+- **19 थर्ड-पार्टी क्लाइंट:** Streamyfin, Plezy, Findroid, Wholphin, Fladder, Moonfin, DUNE, Litefin, AFinity, Navigator, OpalPlayer, VoidTV, JellyCine, Swiftly, Jellybeam, JellyPlay, Zerk-Play, Serenity, Maven's Kodi। आपका ऐप सूची में नहीं है? प्लेटफ़ॉर्म में साइन इन करें और उसे **अन्य ऐप्स** में जोड़ें।
 - **16 अन्य प्लेयर्स (बिना साइन-इन) + कस्टम पिकर:** Nuvio, Next Player, VLC, mpv, Just Player, mpvKt, Kazumi, AnymeX, Dartotsu, mpvEx, mpvRx, REX-Player, Shiru, Only Player, LocalViewer, mpvium — साथ ही किसी भी प्लेयर के लिए **+ अन्य इंस्टॉल किया गया ऐप चुनें**।
 - 46 भाषाओं में **मुख्य और द्वितीयक सबटाइटल्स**, एक साथ या ऊपर-नीचे अलग, **6 ऊँचाइयाँ**, **50% से 200% तक का आकार**, **12 रंग** और तुरंत **टाइमिंग ऑफ़सेट** समायोजन।
 - **आपकी अपनी फ़ाइलों के सबटाइटल:** **MKV, WebM, MP4, M4V, MOV** फ़ाइलों के अंदर के टेक्स्ट सबटाइटल और वीडियो के साथ रखी **SRT, ASS, SSA, VTT** फ़ाइलें डिवाइस या USB ड्राइव से पढ़ता है। यह बिना साइन-इन प्लेयर के साथ काम करता है और डिफ़ॉल्ट रूप से बंद रहता है: इसे **प्लेटफ़ॉर्म › अन्य प्लेयर** में चालू करें और फ़ाइल एक्सेस की अनुमति दें।
@@ -89,7 +89,7 @@ TV पर उसी Wi-Fi के फ़ोन से QR कोड स्कै�
 - **डिवाइस पर एन्क्रिप्टेड स्टोरेज:** सभी API कुंजियाँ और सर्वर टोकन **AndroidKeyStore AES-256-GCM** से लोकल एन्क्रिप्ट होते हैं और किसी थर्ड-पार्टी सर्वर पर नहीं भेजे जाते।
 - **ऑनलाइन खोज में डेटा की जानकारी:** ऑनलाइन सबटाइटल खोजते समय वीडियो का नाम (या IMDb ID) ऊपर दी गई सबटाइटल साइटों पर भेजा जाता है; **अन्य प्लेयर (बिना साइन-इन)** मोड पहले शीर्षक **Cinemeta** (Stremio का फ़िल्म/टीवी डेटाबेस) पर भेजता है और मिलान होने पर ही आगे खोजता है। शीर्षक की पुष्टि के लिए **Wikidata** को IMDb ID मिल सकती है, और जो शीर्षक फिर भी न पहचाना जा सके वह आपके सेट किए गए AI इंजन को भेजा जा सकता है। **आपके खाते, पासवर्ड और API KEY इन साइटों पर कभी नहीं भेजे जाते।**
 - **केवल लोकल QR पेज:** फ़ोन पेज केवल होम LAN पर एक रैंडम वन-टाइम पथ पर चलता है और तुरंत बंद हो जाता है।
-- **अत्यंत हल्का (954 KB) और शून्य थर्ड-पार्टी लाइब्रेरी:** शुद्ध Java APK (954 KB), **Android 9+ (Android TV / Google TV / फ़ोन / टैबलेट)** और **Fire OS 7+** समर्थन, ओपन-सोर्स, बिना विज्ञापन, बिना ट्रैकर।
+- **अत्यंत हल्का (947 KB) और शून्य थर्ड-पार्टी लाइब्रेरी:** शुद्ध Java APK (947 KB), **Android 9+ (Android TV / Google TV / फ़ोन / टैबलेट)** और **Fire OS 7+** समर्थन, ओपन-सोर्स, बिना विज्ञापन, बिना ट्रैकर।
 
 ### 🌏 ऐप 20 भाषाओं में, सबटाइटल 46 भाषाओं में
 
@@ -211,6 +211,7 @@ SubOverlay मुफ़्त, ओपन-सोर्स, विज्ञाप�
 ## श्रेय और लाइसेंस
 
 - **[Stickman](https://github.com/MohamedNofal/stickman)** ([MohamedNofal](https://github.com/MohamedNofal) द्वारा), MIT ([लाइसेंस](../../app/src/main/java/com/suboverlay/adb/LICENSE-stickman.txt)): बिना कंप्यूटर अनुमति सेटअप के लिए ऑन-डिवाइस ADB क्लाइंट, यूज़र-स्पेस TCP स्टैक और लूपबैक VPN तकनीक।
+- **लोगो**: [LobeHub Icons](https://github.com/lobehub/lobe-icons) ([MIT](../licenses/lobe-icons-MIT.txt)), [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons) ([Apache-2.0](../licenses/dashboard-icons-Apache-2.0.txt)), [Silo](https://siloserver.org).
 
 <div align="center">
 <br>

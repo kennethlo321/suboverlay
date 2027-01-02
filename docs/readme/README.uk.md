@@ -15,7 +15,7 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · **Українська** · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`954 КБ` · `Android 9+ (TV / Google TV / Смартфон / Планшет)` · `Fire OS 7+` · `Без Root` · `Без ПК` · `46 мов субтитрів`
+`947 КБ` · `Android 9+ (TV / Google TV / Смартфон / Планшет)` · `Fire OS 7+` · `Без Root` · `Без ПК` · `46 мов субтитрів`
 
 </div>
 
@@ -39,7 +39,7 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 Стежить за живим таймером відтворення на **Android TV, Fire TV, смартфонах і планшетах Android**:
 
 - **6 офіційних серверних платформ:** Emby, Jellyfin, Kodi, Plex, Silo, Stremio.
-- **19 сторонніх клієнтів:** Streamyfin, Plezy, Findroid, Wholphin, Fladder, Moonfin, DUNE, Litefin, AFinity, Navigator, OpalPlayer, VoidTV, JellyCine, Swiftly, Jellybeam, JellyPlay, Zerk-Play, Serenity, Maven's Kodi.
+- **19 сторонніх клієнтів:** Streamyfin, Plezy, Findroid, Wholphin, Fladder, Moonfin, DUNE, Litefin, AFinity, Navigator, OpalPlayer, VoidTV, JellyCine, Swiftly, Jellybeam, JellyPlay, Zerk-Play, Serenity, Maven's Kodi. Вашого застосунку немає у списку? Увійдіть на платформу й додайте його в розділі **Інші застосунки**.
 - **16 інших плеєрів (без входу) + довільний вибір:** Nuvio, Next Player, VLC, mpv, Just Player, mpvKt, Kazumi, AnymeX, Dartotsu, mpvEx, mpvRx, REX-Player, Shiru, Only Player, LocalViewer, mpvium — плюс **+ Вибрати інший застосунок** для будь-якого плеєра.
 - **Основні та додаткові субтитри** 46 мовами, разом або окремо (зверху та знизу), **6 висот**, **розмір від 50% до 200%**, **12 кольорів** і миттєве налаштування **зміщення часу**.
 - **Субтитри з ваших файлів:** читає текстові субтитри всередині файлів **MKV, WebM, MP4, M4V, MOV** і файли **SRT, ASS, SSA, VTT** поруч із відео — на пристрої або USB-накопичувачі. Працює з плеєрами без входу й типово вимкнено: увімкніть у розділі **Платформи › Інші плеєри** та дозвольте доступ до файлів.
@@ -89,7 +89,7 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 - **Локальне шифрування:** усі API-ключі та токени серверів шифруються локально за допомогою **AndroidKeyStore AES-256-GCM** і ніколи не передаються третім сторонам.
 - **Передавання даних під час онлайн-пошуку:** під час пошуку субтитрів онлайн назва відео (або IMDb ID) надсилається на зазначені вище сайти субтитрів; режим **Інші плеєри (без входу)** також спершу надсилає назву до **Cinemeta** (бази фільмів і серіалів Stremio) і шукає на сайтах субтитрів лише за збігом. **Wikidata** може отримувати IMDb ID для звірки назви, а назву, яку все ще не вдалося визначити, може бути надіслано налаштованому вами ШІ-рушію. **Ваші акаунти, паролі та API KEY ніколи не надсилаються на ці сайти.**
 - **QR-сторінки лише в локальній мережі:** сторінка для телефону працює тільки в домашній LAN за випадковою одноразовою адресою й одразу закривається.
-- **Надлегкий (954 КБ) і без сторонніх бібліотек:** чистий Java APK (954 КБ), підтримка **Android 9+ (Android TV / Google TV / Смартфон / Планшет)** і **Fire OS 7+**, відкритий код, без реклами й трекерів.
+- **Надлегкий (947 КБ) і без сторонніх бібліотек:** чистий Java APK (947 КБ), підтримка **Android 9+ (Android TV / Google TV / Смартфон / Планшет)** і **Fire OS 7+**, відкритий код, без реклами й трекерів.
 
 ### 🌏 20 мов застосунку, 46 мов субтитрів
 
@@ -211,6 +211,7 @@ SubOverlay безкоштовний, відкритий, без реклами �
 ## Подяки та ліцензії
 
 - **[Stickman](https://github.com/MohamedNofal/stickman)** від [MohamedNofal](https://github.com/MohamedNofal), MIT ([ліцензія](../../app/src/main/java/com/suboverlay/adb/LICENSE-stickman.txt)): вбудований ADB-клієнт, користувацький TCP-стек і loopback-VPN для налаштування без комп'ютера.
+- **Логотипи**: [LobeHub Icons](https://github.com/lobehub/lobe-icons) ([MIT](../licenses/lobe-icons-MIT.txt)), [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons) ([Apache-2.0](../licenses/dashboard-icons-Apache-2.0.txt)), [Silo](https://siloserver.org).
 
 <div align="center">
 <br>

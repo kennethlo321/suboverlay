@@ -1,0 +1,109 @@
+{
+    "platforms":  {
+                      "title":  "Hoe gebruik je Platforms?",
+                      "items":  [
+                                    {
+                                        "q":  "Waarom inloggen op een platform?",
+                                        "a":  "De ondertitels staan op het platform. Na inloggen ziet SubOverlay welke video je afspeelt, haalt de ondertitels op en houdt ze synchroon. Ook als je speler al is ingelogd, moet je hier apart inloggen omdat apps geen accounts delen."
+                                    },
+                                    {
+                                        "q":  "Wat zijn \"{plat_supported_apps}\"?",
+                                        "a":  "SubOverlay ondersteunt deze apps standaard. Zodra je bent ingelogd op het platform, speel je een video in een van deze apps af en verschijnen de ondertitels vanzelf."
+                                    },
+                                    {
+                                        "q":  "Waarom zelf een app toevoegen?",
+                                        "a":  "Er zijn veel apps van derden voor deze platforms; ze staan niet allemaal in de standaardlijst. Ontbreekt jouw app, log dan eerst in bij het platform en zet hem aan bij \"{plat_server_apps_title}\". Anders toont SubOverlay geen ondertitels."
+                                    },
+                                    {
+                                        "q":  "App toegevoegd, maar nog geen ondertitels?",
+                                        "a":  "De app moet het afspelen aan de server melden of een overeenkomende titel geven (bij series met seizoen en aflevering). Gedeelde Plex-accounts en een ander Stremio-account matchen ook op titel. Zie je \"{notice_no_server_playback}\" of geen resultaat, voeg hem toe bij \"{plat_other_title}\"."
+                                    },
+                                    {
+                                        "q":  "Wanneer gebruik je \"{plat_other_title}\"?",
+                                        "a":  "Geschikt voor spelers zoals VLC, mpv of Next Player bij lokale, USB- of netwerkvideo\u0027s. Inloggen is niet nodig: schakel alleen je speler in. Staat hij er niet bij, voeg hem toe via \"{plat_other_choose}\"."
+                                    },
+                                    {
+                                        "q":  "Hoe lees je ondertitels uit videobestanden?",
+                                        "a":  "Zet in \"{plat_other_title}\" de optie \"{local_sub_embedded_title}\" aan voor tekstsporen in de video, of \"{local_sub_sidecar_title}\" voor SRT- en ASS-bestanden naast de video of op USB. Beide vereisen bestandstoegang. Alles blijft op je apparaat; video\u0027s worden niet geüpload."
+                                    },
+                                    {
+                                        "q":  "Wat als het videobestand geen ondertitels heeft?",
+                                        "a":  "SubOverlay gebruikt de titel uit de speler om de film of serie te herkennen en zoekt online op ondertitelsites. Is de titel te kort of onjuist, zoek dan handmatig via \"{menu_source}\"."
+                                    }
+                                ]
+                  },
+    "source":  {
+                   "title":  "Hoe kies je een ondertitelbron?",
+                   "items":  [
+                                 {
+                                     "q":  "{src_auto}",
+                                     "a":  "Zoekt op volgorde: eerst de ondertitels van de video, mist je taal dan online zoeken, en als laatste AI-vertaling. Heeft de video jouw taal al, dan worden web en AI niet gebruikt. Geschikt voor de meeste mensen."
+                                 },
+                                 {
+                                     "q":  "{src_online_first}",
+                                     "a":  "Zoekt eerst online, zelfs als de video al ondertitels heeft. Handig bij spelfouten, slechte vertaling of verkeerde timing. Wordt er online niets goeds gevonden, dan gebruikt SubOverlay de ondertitels van de video."
+                                 },
+                                 {
+                                     "q":  "{src_ai_first}",
+                                     "a":  "Heeft de video alleen een andere taal, dan vertaalt AI direct zonder eerst online te zoeken. Fijn bij zeldzame titels of matige online ondertitels. Vereist een AI API en gebruikt AI-tegoed. Zonder enige ondertitel wordt er wel online gezocht."
+                                 },
+                                 {
+                                     "q":  "{src_autosync}",
+                                     "a":  "Online ondertitels kunnen voor een andere versie zijn gemaakt en voor- of achterlopen. Ingeschakeld vergelijkt SubOverlay ze met de video-ondertitels en past de timing aan. Zonder referentietrack stel je de tijd handmatig in bij \"{menu_main_sub}\"."
+                                 },
+                                 {
+                                     "q":  "{src_current_video}",
+                                     "a":  "Gebruik dit als de automatisch gekozen ondertitel niet past. Start de video, open deze optie en kies een andere track of zoek opnieuw."
+                                 },
+                                 {
+                                     "q":  "{src_online_keys}",
+                                     "a":  "Zonder sleutel wordt al op meerdere sites gezocht. Met gratis API KEY\u0027s worden ook SubDL en SubSource doorzocht, wat de kans op een treffer vergroot."
+                                 },
+                                 {
+                                     "q":  "{src_cache_limit}",
+                                     "a":  "Gedownloade en door AI vertaalde ondertitels worden lokaal opgeslagen, zodat terugkijken niet opnieuw downloadt of vertaalt. Bij overschrijding of lang niet gebruiken worden ze automatisch gewist."
+                                 },
+                                 {
+                                     "q":  "Waarom werken de ondertitels van de video niet?",
+                                     "a":  "Sommige video\u0027s gebruiken beeldondertitels zoals PGS. Omdat ze geen tekst bevatten, kunnen ze niet worden vergroot of vertaald. SubOverlay zoekt dan online naar tekstondertitels."
+                                 }
+                             ]
+               },
+    "ai":  {
+               "title":  "Hoe werkt AI-vertaling?",
+               "items":  [
+                             {
+                                 "q":  "Wanneer wordt AI gebruikt?",
+                                 "a":  "Als noch de video noch internet jouw taal heeft, vertaalt AI een beschikbare taal—bijvoorbeeld Engels naar Nederlands. Heeft de video jouw taal al, dan wordt AI niet gebruikt."
+                             },
+                             {
+                                 "q":  "Waarom heb ik een API KEY nodig?",
+                                 "a":  "SubOverlay heeft geen eigen server; de AI-aanbieder die je kiest doet de vertaling. De API KEY is de sleutel waarmee SubOverlay verbinding maakt met jouw account daar."
+                             },
+                             {
+                                 "q":  "Hoe krijg en vul ik een API KEY in?",
+                                 "a":  "Maak een account aan bij de aanbieder, genereer een API KEY en kopieer die. Op tv kies je \"{ai_input_qr}\" om hem vanaf je telefoon te plakken in plaats van te typen met de afstandsbediening."
+                             },
+                             {
+                                 "q":  "Kost het geld?",
+                                 "a":  "SubOverlay is helemaal gratis. Sommige aanbieders bieden een gratis tegoed en pauzeren of rekenen kosten daarna. Stel bij betaalde diensten een uitgavenlimiet in op de site van de aanbieder."
+                             },
+                             {
+                                 "q":  "Welke AI wordt gebruikt bij meerdere opties?",
+                                 "a":  "De AI met het label \"{ai_active_badge}\". Om te wisselen kies je een andere AI en druk je op \"{ai_use_provider}\". Het model mag op \"{ai_model_auto}\" blijven."
+                             },
+                             {
+                                 "q":  "Kost opnieuw kijken weer tegoed?",
+                                 "a":  "Vertaalde ondertitels worden op je apparaat bewaard en bij herbekijken direct hergebruikt. Pas na het wissen van de ondertitelcache wordt opnieuw vertaald."
+                             },
+                             {
+                                 "q":  "Wat als de AI niet werkt?",
+                                 "a":  "Misschien is je tegoed op of is de dienst druk. Stel twee of meer AI\u0027s in en zet \"{ai_auto_fallback_title}\" aan, dan schakelt SubOverlay vanzelf over. De reserve-aanbieder kan geld kosten."
+                             },
+                             {
+                                 "q":  "Kan het ook zonder API KEY?",
+                                 "a":  "Ja. Draai Ollama op je eigen computer, kies \"Ollama / Custom\" en vul het adres van je computer in. De vertaling draait dan lokaal op je pc."
+                             }
+                         ]
+           }
+}

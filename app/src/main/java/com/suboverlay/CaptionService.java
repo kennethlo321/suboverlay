@@ -54,6 +54,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
@@ -64,8 +65,9 @@ public class CaptionService extends NotificationListenerService implements Share
 
     private static final String TAG = "SubOverlay";
     private static final int TRIES = 6;                 // the server hears about a new video a few seconds late
-    private static final long MIN_VIDEO_DURATION_MS = 180_000L;     // skip <3 min music/shorts/trailers
-    private static final long MUSIC_MAX_DURATION_MS = 600_000L;     // skip 3-10 min tracks with artist+album+track#
+    static final long MIN_VIDEO_DURATION_MS = 180_000L;     // skip <3 min music/shorts/trailers
+    static final long MUSIC_MAX_DURATION_MS = 600_000L;     // skip 3-10 min tracks with artist+album+track#
+    static final long DURATION_SKIP_RECHECK_MS = 5_000L;    // low-freq recheck when Other Players skips <3 min
     private static final long LONG_PAUSE_MS = 30_000L;              // slow poll + pause AI after 30s pause
     private static final long FIND_DEBOUNCE_MS = 2_500L;            // avoid burning API/quota on quick video flips
     private static final long TRANSLATE_WARMUP_MS = 15_000L;        // translate first batch immediately, wait 15s for bulk
@@ -405,6 +407,7 @@ public class CaptionService extends NotificationListenerService implements Share
     private int subViewFixedHeightPx;
     private CaptionView noticeView;                     // dedicated top status banner (never replaces subtitles)
     private int noticeViewFixedHeightPx;
+    private PhoneOverlayView phoneOverlay;              // single MATCH_PARENT overlay for phones/tablets (!useFixedOverlayHeight)
     private String video;                               // what is playing, as the player describes it
     private Info activeInfo;                            // current playing video's metadata & subtitle tracks
     private List<Srt.Cue> cues;                         // the original, which the translations follow
@@ -447,6 +450,7 @@ public class CaptionService extends NotificationListenerService implements Share
     private boolean serverDiscoveryInFlight;
     private int serverDiscoveryMisses;
     private long serverDiscoveryNextMs;
+    private boolean noServerPlaybackNotifiedForVideo;
     private final ServerClock serverClock = new ServerClock();
     private String serverItemId;
     private MediaClient serverClient;
@@ -525,6 +529,7 @@ public class CaptionService extends NotificationListenerService implements Share
     private int resyncRetries;
     private final Map<MediaSession.Token, MediaController> watched = new LinkedHashMap<>();
     private final Map<MediaSession.Token, MediaController.Callback> watchedCallbacks = new HashMap<>();
+    private final java.util.concurrent.ConcurrentHashMap<MediaSession.Token, PlaybackState> watchedRawStates = new java.util.concurrent.ConcurrentHashMap<>();
     // --- Step 2: Local video prototype ---
     private boolean mediaReceiverRegistered;
     private volatile AtomicBoolean localProbeCancel;
@@ -693,19 +698,32 @@ public class CaptionService extends NotificationListenerService implements Share
         if (key != null && (key.matches("on|token|show|key|model|pick|online|online_pick|autosync|src_mode|ai_provider|main_lang|sub_lang|other_players_custom|pip_subs")
                 || LocalVideo.PREF_EMBEDDED.equals(key) || LocalVideo.PREF_SIDECAR.equals(key)
                 || key.startsWith("platform_token_") || key.startsWith("other_player_")
+                || key.startsWith(ServerAppsConfig.PREF_PREFIX)
                 || key.startsWith("ai_key_") || key.startsWith("ai_model_") || key.startsWith("ai_endpoint_"))) {
             forget();
             if (sessions != null) resyncSessions();
             else check();
         }
-        if ("app_language".equals(key) && noticeView != null) {
-            noticeView.setNoticeLocale(Lang.uiLocale(this));
+        if ("app_language".equals(key)) {
+            Locale uiLoc = Lang.uiLocale(this);
+            if (noticeView != null) noticeView.setNoticeLocale(uiLoc);
+            if (phoneOverlay != null) phoneOverlay.setNoticeLocale(uiLoc);
         }
-        if (key != null && key.matches("size|place|main_size|sub_size|main_scale|sub_scale|main_color|sub_color|main_pos|sub_pos")) hide(); // drawn anew when next needed
+        if (key != null && key.matches("size|place|main_size|sub_size|main_scale|sub_scale|main_color|sub_color|main_pos|sub_pos")) {
+            if (phoneOverlay != null && !CaptionView.useFixedOverlayHeight(this)) {
+                phoneOverlay.refreshPrefs(prefs);
+                show();
+            } else {
+                hide(); // drawn anew when next needed
+            }
+        }
     }
 
     @Override public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        if (phoneOverlay != null) {
+            phoneOverlay.markLayoutDirty();
+        }
         if (view != null || subView != null || noticeView != null) {
             hide();
             show();
@@ -791,6 +809,7 @@ public class CaptionService extends NotificationListenerService implements Share
         }
         watched.clear();
         watchedCallbacks.clear();
+        watchedRawStates.clear();
     }
 
     private void syncWatchedSessions(List<MediaController> active) {
@@ -803,11 +822,16 @@ public class CaptionService extends NotificationListenerService implements Share
                 if (!watched.containsKey(tok)) {
                     final MediaSession.Token tokenRef = tok;
                     MediaController.Callback cb = new MediaController.Callback() {
-                        @Override public void onPlaybackStateChanged(PlaybackState s) { reselectFromWatched(true, false); }
+                        @Override public void onPlaybackStateChanged(PlaybackState s) {
+                            if (s != null) watchedRawStates.put(tokenRef, s);
+                            else watchedRawStates.remove(tokenRef);
+                            reselectFromWatched(true, false);
+                        }
                         @Override public void onMetadataChanged(MediaMetadata m) { reselectFromWatched(true, true); }
                         @Override public void onSessionDestroyed() {
                             MediaController dead = watched.remove(tokenRef);
                             MediaController.Callback deadCb = watchedCallbacks.remove(tokenRef);
+                            watchedRawStates.remove(tokenRef);
                             if (dead != null && deadCb != null) {
                                 try { dead.unregisterCallback(deadCb); } catch (RuntimeException ignored) {}
                             }
@@ -828,6 +852,7 @@ public class CaptionService extends NotificationListenerService implements Share
             Map.Entry<MediaSession.Token, MediaController> e = it.next();
             if (!keepTokens.contains(e.getKey())) {
                 MediaController.Callback cb = watchedCallbacks.remove(e.getKey());
+                watchedRawStates.remove(e.getKey());
                 if (cb != null) {
                     try { e.getValue().unregisterCallback(cb); } catch (RuntimeException ignored) {}
                 }
@@ -965,6 +990,49 @@ public class CaptionService extends NotificationListenerService implements Share
         boolean serverFallback = !normalActive && stateNone && supportsSessions && m != null && !serverClockStopped;
         boolean activeState = normalActive || serverFallback;
 
+        // User-added server app playing without a MediaSession title: discover this device's unique server session.
+        boolean userCustomNoTitle = supportsSessions
+                && MediaClient.isUserCustomServerApp(prefs, activePkg)
+                && (m == null || (metaTitle.replace("|", "").isEmpty() && extractMediaId(m).isEmpty()));
+        if (normalActive && userCustomNoTitle && !hasOtherActiveWatchedPlayer(player)) {
+            keep(true);
+            if (screenOff) {
+                main.removeCallbacks(watch);
+                main.removeCallbacks(tick);
+                main.removeCallbacks(serverPoll);
+                hide();
+                pauseTranslators(true);
+                return;
+            }
+            serverClockMode = true;
+            serverMetaNullMode = true;
+            boolean isPaused = serverItemId != null
+                    ? serverClock.isPaused()
+                    : (s != null && s.getState() == PlaybackState.STATE_PAUSED);
+            long now = SystemClock.elapsedRealtime();
+            if (isPaused) {
+                if (pausedSince == 0) pausedSince = now;
+            } else {
+                if (wasPlayerPaused) {
+                    for (Translator t : translators) t.onUserResume();
+                }
+                pausedSince = 0;
+            }
+            wasPlayerPaused = isPaused;
+            boolean longPaused = isPaused && (now - pausedSince >= LONG_PAUSE_MS);
+            pauseTranslators(longPaused);
+
+            boolean seen = isVisible(s);
+            if (seen && serverItemId == null && !serverDiscoveryInFlight && now >= serverDiscoveryNextMs) {
+                discoverDeviceSession(activePkg, load);
+            }
+            main.removeCallbacks(watch);
+            main.postDelayed(watch, longPaused ? 5000 : 2000);
+            if (seen) show(true);
+            else { main.removeCallbacks(tick); hide(); }
+            return;
+        }
+
         // Player just started playing/buffering before metadata is populated: wait briefly instead of giving up
         if (normalActive && supported && m == null) {
             keep(true);
@@ -973,14 +1041,32 @@ public class CaptionService extends NotificationListenerService implements Share
             return;
         }
 
-        if (m != null && shouldSkipMedia(m)) {
+        boolean signedInServer = activePkg != null && MediaClient.hasSignedInServer(prefs, activePkg);
+        long nowCheck = SystemClock.elapsedRealtime();
+        long metaDur = m != null ? m.getLong(MediaMetadata.METADATA_KEY_DURATION) : 0L;
+        PlaybackState rawState = rawPlaybackStateFor(player);
+        StateSample polledSample = sampleOf(s);
+        StateSample rawSample = sampleOf(rawState);
+        long knownRealDur = activeInfo != null ? activeInfo.duration : 0L;
+        PlaybackReading checkReading = resolvePlaybackPosition(
+                clock, serverClockMode, serverClock, polledSample, rawSample, metaDur, knownRealDur, nowCheck);
+        long polledPosMs = polledSample != null ? Math.max(0L, polledSample.positionMs) : 0L;
+        long sessionPosMs = checkReading.valid ? checkReading.positionMs : polledPosMs;
+        if (m != null && !signedInServer && shouldSkipMedia(m, sessionPosMs, false)) {
             keep(false);
             forget();
+            if (shouldScheduleDurationSkipRecheck(normalActive, supported, false, screenOff, metaDur, sessionPosMs)) {
+                main.postDelayed(watch, DURATION_SKIP_RECHECK_MS);
+            }
             return;
         }
         boolean up = activeState && m != null && supported;
         keep(up);
-        if (!up) { pausedSince = 0; forget(); return; }
+        if (!up) {
+            pausedSince = 0;
+            forget();
+            return;
+        }
         if (screenOff) {
             main.removeCallbacks(watch);
             main.removeCallbacks(tick);
@@ -989,9 +1075,10 @@ public class CaptionService extends NotificationListenerService implements Share
             pauseTranslators(true);
             return;
         }
-        long metaDur = m.getLong(MediaMetadata.METADATA_KEY_DURATION);
+        long reliableMetaDur = Info.resolveReliableDurationMs(0L, 0L, metaDur, sessionPosMs, 0L);
         boolean forceServerClock = normalActive && supportsSessions
-                && shouldUseServerClockWhenActive(activePkg, metaDur);
+                && shouldUseServerClockWhenActive(activePkg, metaDur, rawSample != null, polledPosMs);
+        boolean enteredServerClock = !serverClockMode && (serverFallback || forceServerClock);
         if (normalActive && !forceServerClock && serverClockMode) {
             serverClockMode = false;
             serverMetaNullMode = false;
@@ -1001,7 +1088,11 @@ public class CaptionService extends NotificationListenerService implements Share
             serverClockMode = true;
             serverMetaNullMode = false;
         }
-        boolean isPaused = serverClockMode ? serverClock.isPaused() : (s != null && s.getState() == PlaybackState.STATE_PAUSED);
+        PlaybackState effectiveState = (rawState != null
+                && shouldUseRawCallbackState(metaDur, polledSample, rawSample, knownRealDur, nowCheck))
+                ? rawState : s;
+        boolean isPaused = serverClockMode ? serverClock.isPaused()
+                : (effectiveState != null && effectiveState.getState() == PlaybackState.STATE_PAUSED);
         long now = SystemClock.elapsedRealtime();
         if (isPaused) {
             if (pausedSince == 0) pausedSince = now;
@@ -1018,7 +1109,7 @@ public class CaptionService extends NotificationListenerService implements Share
         String title = metaTitle;
         String mediaId = extractMediaId(m);
         String videoKey = videoCacheKey(activePkg, title, mediaId);
-        boolean seen = isVisible(s);
+        boolean seen = isVisible(effectiveState);
         if (seen && !videoKey.equals(video)) {
             boolean keepServerMode = serverFallback || forceServerClock;
             forget();
@@ -1028,7 +1119,7 @@ public class CaptionService extends NotificationListenerService implements Share
                     || "kodi".equals(MediaClient.platformForPackage(activePkg))) {
                 final String pkgSnap = activePkg;
                 final String mediaIdSnap = mediaId;
-                final long durSnap = metaDur;
+                final long durSnap = reliableMetaDur;
                 final int mineSnap = load;
                 Info cached = Info.read(prefs);
                 boolean known = isCachedInfoMatch(cached, pkgSnap, title, mediaIdSnap);
@@ -1045,7 +1136,7 @@ public class CaptionService extends NotificationListenerService implements Share
                     main.postDelayed(pendingFind, FIND_DEBOUNCE_MS);
                 }
             }
-        } else if (seen && fromCallback && serverClockMode && !serverClockStopped && !screenOff
+        } else if (seen && (fromCallback || enteredServerClock) && serverClockMode && !serverClockStopped && !screenOff
                 && serverClient != null && serverItemId != null) {
             boolean checkItem = metadataChanged && "kodi".equals(MediaClient.platformForPackage(activePkg));
             triggerImmediateServerPoll(checkItem);
@@ -1056,17 +1147,232 @@ public class CaptionService extends NotificationListenerService implements Share
         else { main.removeCallbacks(tick); hide(); }
     }
 
+    /** True when a MediaMetadata artist/album tag is a real non-placeholder value. */
+    static boolean isValidMediaTag(CharSequence s) {
+        if (s == null) return false;
+        String t = s.toString().trim();
+        if (t.isEmpty()) return false;
+        return !"undefined".equalsIgnoreCase(t)
+                && !"null".equalsIgnoreCase(t)
+                && !"unknown".equalsIgnoreCase(t);
+    }
+
+    /** Pure-Java snapshot of an Android PlaybackState for unified position resolution and unit tests. */
+    static final class StateSample {
+        final int state;
+        final long positionMs;
+        final long updateTimeMs;
+        final float speed;
+
+        StateSample(int state, long positionMs, long updateTimeMs, float speed) {
+            this.state = state;
+            this.positionMs = positionMs;
+            this.updateTimeMs = updateTimeMs;
+            this.speed = speed;
+        }
+
+        boolean isMoving() {
+            return state == PlaybackState.STATE_PLAYING && speed > 0f;
+        }
+    }
+
+    /** Unified result of reading current playback position (Clock, show, tick, Translator, seek, pause). */
+    static final class PlaybackReading {
+        final boolean valid;
+        final boolean moving;
+        final long positionMs;
+        final float speed;
+        final boolean usedRawState;
+        final boolean usedServerClock;
+
+        PlaybackReading(boolean valid, boolean moving, long positionMs, float speed,
+                        boolean usedRawState, boolean usedServerClock) {
+            this.valid = valid;
+            this.moving = moving;
+            this.positionMs = positionMs;
+            this.speed = speed;
+            this.usedRawState = usedRawState;
+            this.usedServerClock = usedServerClock;
+        }
+    }
+
+    static StateSample sampleOf(PlaybackState s) {
+        if (s == null) return null;
+        return new StateSample(s.getState(), s.getPosition(), s.getLastPositionUpdateTime(), s.getPlaybackSpeed());
+    }
+
+    static long estimateSamplePositionMs(StateSample s, long elapsedRealtimeMs) {
+        if (s == null) return 0L;
+        long pos = Math.max(0L, s.positionMs);
+        if (s.isMoving() && s.updateTimeMs > 0L) {
+            long dt = Math.max(0L, elapsedRealtimeMs - s.updateTimeMs);
+            pos += Math.round(dt * s.speed);
+        }
+        return pos;
+    }
+
+    /** Estimates current MediaSession playback position (ms) without mutating Clock state. */
+    static long estimateSessionPositionMs(PlaybackState s, long elapsedRealtimeMs) {
+        return estimateSamplePositionMs(sampleOf(s), elapsedRealtimeMs);
+    }
+
+    /** True when MediaSession's METADATA_KEY_DURATION is untrusted (< 3 min or smaller than real pos/duration). */
+    static boolean isMediaSessionDurationUntrusted(long metaDurationMs, long referencePosMs, long knownRealDurationMs) {
+        if (metaDurationMs <= 0L) return true;
+        if (metaDurationMs < MIN_VIDEO_DURATION_MS) return true;
+        if (referencePosMs > 0L && metaDurationMs < referencePosMs) return true;
+        if (knownRealDurationMs > 0L && knownRealDurationMs > metaDurationMs + 2_000L) return true;
+        return false;
+    }
+
+    /** True when MediaController.getPlaybackState() appears clamped at METADATA_KEY_DURATION. */
+    static boolean isPolledPositionClamped(long metaDurationMs, StateSample polled) {
+        return metaDurationMs > 0L && polled != null && polled.positionMs >= metaDurationMs;
+    }
+
+    /**
+     * True when we should bypass Android's clamped MediaController.getPlaybackState() and compute
+     * playback position from the raw Callback.onPlaybackStateChanged(state) snapshot.
+     * Normal videos with accurate duration and unclamped position keep using getPlaybackState() identically.
+     */
+    static boolean shouldUseRawCallbackState(long metaDurationMs, StateSample polled, StateSample raw,
+                                             long knownRealDurationMs, long nowRt) {
+        if (isPolledPositionClamped(metaDurationMs, polled)) return true;
+        long rawEst = raw != null ? estimateSamplePositionMs(raw, nowRt) : 0L;
+        return metaDurationMs > 0L && isMediaSessionDurationUntrusted(metaDurationMs, rawEst, knownRealDurationMs);
+    }
+
+    /**
+     * Single unified playback-position resolver used by Clock, show, tick, Translator, seek, pause, and check:
+     * 1) In serverClockMode: uses serverClock (or valid=false until initialized).
+     * 2) When MediaSession duration is untrusted or getPlaybackState() is clamped at duration:
+     *    - If a raw callback state has been received, computes position from raw state via Clock.now().
+     *    - If no callback has been received yet AND polled position is clamped, returns valid=false
+     *      so we never display subtitles at the wrong clamped position.
+     * 3) Otherwise (normal video with accurate duration): uses polled state via Clock.now() identically to before.
+     */
+    static PlaybackReading resolvePlaybackPosition(Clock clk, boolean useServerClock, ServerClock srvClock,
+                                                   StateSample polled, StateSample raw,
+                                                   long metaDurationMs, long knownRealDurationMs, long nowRt) {
+        if (useServerClock) {
+            if (srvClock == null || !srvClock.isInitialized()) {
+                return new PlaybackReading(false, false, -1L, 0f, false, true);
+            }
+            boolean moving = !srvClock.isPaused();
+            float speed = moving ? srvClock.effectiveSpeed() : 1f;
+            long base = srvClock.positionMs(nowRt);
+            if (base < 0L) {
+                return new PlaybackReading(false, false, -1L, 0f, false, true);
+            }
+            return new PlaybackReading(true, moving, base, speed, false, true);
+        }
+        boolean clamped = isPolledPositionClamped(metaDurationMs, polled);
+        boolean useRaw = shouldUseRawCallbackState(metaDurationMs, polled, raw, knownRealDurationMs, nowRt);
+        if (useRaw) {
+            if (raw != null) {
+                boolean moving = raw.isMoving();
+                long at = raw.updateTimeMs > 0L ? raw.updateTimeMs : nowRt;
+                long pos = clk.now(moving, raw.positionMs, at, raw.speed, nowRt);
+                return new PlaybackReading(true, moving, Math.max(0L, pos), raw.speed, true, false);
+            }
+            if (clamped) {
+                return new PlaybackReading(false, false, -1L, 0f, false, false);
+            }
+        }
+        StateSample src = polled != null ? polled : raw;
+        if (src == null) {
+            return new PlaybackReading(false, false, -1L, 0f, false, false);
+        }
+        boolean moving = src.isMoving();
+        long at = src.updateTimeMs > 0L ? src.updateTimeMs : nowRt;
+        long pos = clk.now(moving, src.positionMs, at, src.speed, nowRt);
+        return new PlaybackReading(true, moving, Math.max(0L, pos), src.speed, src == raw, false);
+    }
+
+    private PlaybackState rawPlaybackStateFor(MediaController ctrl) {
+        if (ctrl == null) return null;
+        try {
+            MediaSession.Token tok = ctrl.getSessionToken();
+            return tok == null ? null : watchedRawStates.get(tok);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private PlaybackReading readPlaybackPosition(long nowRt) {
+        MediaController p = player;
+        PlaybackState polled = p == null ? null : p.getPlaybackState();
+        PlaybackState raw = rawPlaybackStateFor(p);
+        MediaMetadata m = p == null ? null : p.getMetadata();
+        long metaDur = m != null ? m.getLong(MediaMetadata.METADATA_KEY_DURATION) : 0L;
+        long knownRealDur = activeInfo != null ? activeInfo.duration : 0L;
+        return resolvePlaybackPosition(
+                clock, serverClockMode, serverClock,
+                sampleOf(polled), sampleOf(raw), metaDur, knownRealDur, nowRt);
+    }
+
     /** Skips short clips (<3 min) and obvious music tracks (artist+album+track# under 10 min). */
     static boolean shouldSkipMedia(MediaMetadata m) {
+        return shouldSkipMedia(m, 0L, false);
+    }
+
+    static boolean shouldSkipMedia(MediaMetadata m, long positionMs, boolean signedInServer) {
         if (m == null) return false;
-        long dur = m.getLong(MediaMetadata.METADATA_KEY_DURATION);
-        if (dur > 0 && dur < MIN_VIDEO_DURATION_MS) return true;
-        if (dur > 0 && dur < MUSIC_MAX_DURATION_MS && m.getLong(MediaMetadata.METADATA_KEY_TRACK_NUMBER) > 0) {
-            CharSequence artist = m.getText(MediaMetadata.METADATA_KEY_ARTIST);
-            CharSequence album = m.getText(MediaMetadata.METADATA_KEY_ALBUM);
-            if (artist != null && artist.length() > 0 && album != null && album.length() > 0) return true;
+        return shouldSkipMedia(
+                m.getLong(MediaMetadata.METADATA_KEY_DURATION),
+                positionMs,
+                m.getLong(MediaMetadata.METADATA_KEY_TRACK_NUMBER),
+                m.getText(MediaMetadata.METADATA_KEY_ARTIST),
+                m.getText(MediaMetadata.METADATA_KEY_ALBUM),
+                signedInServer);
+    }
+
+    /**
+     * Pure-Java pre-query skip decision:
+     * - Signed-in server platforms NEVER skip before querying the server.
+     * - Other Players skip <3 min clips and obvious music tracks (<10 min + track# + valid artist & album),
+     *   UNLESS playback position has already exceeded the reported duration (treating duration as unknown).
+     */
+    static boolean shouldSkipMedia(long durationMs, long positionMs, long trackNumber,
+                                   CharSequence artist, CharSequence album, boolean signedInServer) {
+        if (signedInServer) return false;
+        long effectiveDur = Info.resolveReliableDurationMs(0L, 0L, durationMs, positionMs, 0L);
+        if (effectiveDur > 0L && effectiveDur < MIN_VIDEO_DURATION_MS) return true;
+        if (effectiveDur > 0L && effectiveDur < MUSIC_MAX_DURATION_MS && trackNumber > 0L
+                && isValidMediaTag(artist) && isValidMediaTag(album)) {
+            return true;
         }
         return false;
+    }
+
+    /** True when Other Players skipped due to <3 min duration and should keep a 5s recheck running. */
+    static boolean shouldScheduleDurationSkipRecheck(boolean normalActive, boolean supported,
+                                                     boolean signedInServer, boolean screenOff,
+                                                     long durationMs, long positionMs) {
+        if (!normalActive || !supported || signedInServer || screenOff) return false;
+        long effectiveDur = Info.resolveReliableDurationMs(0L, 0L, durationMs, positionMs, 0L);
+        return effectiveDur > 0L && effectiveDur < MIN_VIDEO_DURATION_MS;
+    }
+
+    static boolean hasTextSubtitleTrack(Info info) {
+        if (info == null || info.tracks == null) return false;
+        for (Emby.Subtitle t : info.tracks) {
+            if (t != null && t.text) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Post-server-confirmation skip rule for signed-in server platforms:
+     * 1) Server says music or music video -> skip.
+     * 2) Has any text subtitle track -> display regardless of duration.
+     * 3) Otherwise (no text subtitle): skip if reliable duration is known (>0) and < 3 min
+     *    (no online search, no AI).
+     */
+    static boolean shouldSkipServerItem(boolean serverSaysMusic, Info info, long effectiveDurationMs) {
+        if (serverSaysMusic) return true;
+        if (hasTextSubtitleTrack(info)) return false;
+        return effectiveDurationMs > 0L && effectiveDurationMs < MIN_VIDEO_DURATION_MS;
     }
 
     static boolean isTelevision(Context c) {
@@ -1170,6 +1476,17 @@ public class CaptionService extends NotificationListenerService implements Share
         return "kodi".equals(MediaClient.platformForPackage(pkg)) && metadataDurationMs <= 0L;
     }
 
+    /**
+     * Also enables serverClock temporarily when SubOverlay starts mid-playback without having received
+     * any Callback.onPlaybackStateChanged yet and Android has clamped getPlaybackState() at metadataDurationMs.
+     * As soon as a real callback arrives (hasRawCallbackState=true), switches back to raw callback state.
+     */
+    static boolean shouldUseServerClockWhenActive(String pkg, long metadataDurationMs,
+                                                  boolean hasRawCallbackState, long polledPositionMs) {
+        if (shouldUseServerClockWhenActive(pkg, metadataDurationMs)) return true;
+        return !hasRawCallbackState && metadataDurationMs > 0L && polledPositionMs >= metadataDurationMs;
+    }
+
     /** For Kodi, cached Info is reusable only when live itemId and duration both match. */
     static boolean isKodiCachedInfoMatch(Info cached, String liveItemId, long liveDurationMs) {
         if (cached == null || liveItemId == null || liveItemId.isEmpty()) return false;
@@ -1252,6 +1569,7 @@ public class CaptionService extends NotificationListenerService implements Share
         serverDiscoveryInFlight = false;
         serverDiscoveryMisses = 0;
         serverDiscoveryNextMs = 0L;
+        noServerPlaybackNotifiedForVideo = false;
         serverClock.reset();
         serverItemId = null;
         serverClient = null;
@@ -1345,10 +1663,13 @@ public class CaptionService extends NotificationListenerService implements Share
                 MediaClient matchedClient = null;
                 MediaClient.SessionState matchedState = null;
                 boolean sawIoError = false;
+                boolean anyServerOk = false;
+                int authErrorCode = 0;
                 for (MediaClient cand : MediaClient.signedInServersForPackage(prefs, pkg)) {
                     if (mine != load) return;
                     try {
                         MediaClient.SessionState st = cand.deviceSession(pkg, buildModel, devName);
+                        anyServerOk = true;
                         if (st != null && st.ambiguous) {
                             post(mine, this::recordServerDiscoveryMiss);
                             return;
@@ -1358,16 +1679,38 @@ public class CaptionService extends NotificationListenerService implements Share
                             matchedState = st;
                             break;
                         }
+                    } catch (Emby.Failure f) {
+                        if (f.code == 401) authErrorCode = 401;
                     } catch (IOException ioe) {
-                        if (!(ioe instanceof Emby.Failure)) sawIoError = true;
+                        sawIoError = true;
                     } catch (Exception ignored) {}
                 }
                 if (mine != load) return;
                 if (matchedClient == null || matchedState == null) {
+                    final boolean isUserCustom = MediaClient.isUserCustomServerApp(prefs, pkg);
+                    final boolean respondedOk = anyServerOk;
+                    final boolean netOrAuthErr = authErrorCode == 401 || sawIoError;
+                    if (authErrorCode == 401 && !respondedOk) {
+                        post(mine, () -> {
+                            showImmediateNotice(NoticePolicy.KEY_AUTH_EXPIRED, tr(R.string.notice_auth_expired));
+                            recordServerDiscoveryMiss();
+                        });
+                        return;
+                    }
                     if (NoticePolicy.shouldShowNoNetworkOnFindRetry(sawIoError, isNetworkAvailable())) {
                         post(mine, () -> showImmediateNotice(NoticePolicy.KEY_NO_NETWORK, tr(R.string.notice_no_network)));
                     }
-                    post(mine, this::recordServerDiscoveryMiss);
+                    post(mine, () -> {
+                        recordServerDiscoveryMiss();
+                        boolean playingNow = isPlayerCurrentlyActive() || isMediaAudioActive();
+                        if (NoticePolicy.shouldShowNoServerPlaybackNotice(
+                                isUserCustom, respondedOk, netOrAuthErr, playingNow,
+                                serverDiscoveryMisses, noServerPlaybackNotifiedForVideo)) {
+                            noServerPlaybackNotifiedForVideo = true;
+                            showImmediateNotice(NoticePolicy.KEY_NO_SERVER_PLAYBACK,
+                                    tr(R.string.notice_no_server_playback));
+                        }
+                    });
                     return;
                 }
                 final MediaClient client = matchedClient;
@@ -1521,11 +1864,142 @@ public class CaptionService extends NotificationListenerService implements Share
         });
     }
 
+    private boolean isPlayerCurrentlyActive() {
+        PlaybackState s = player == null ? null : player.getPlaybackState();
+        return s != null && s.getState() == PlaybackState.STATE_PLAYING;
+    }
+
+    /**
+     * Single entry point in CaptionService for querying a MediaClient's currently playing item.
+     * User-added third-party server apps (on any of the 6 platforms) ALWAYS use playingStrict;
+     * built-in apps keep normal playing() on their built-in platform.
+     */
+    static Emby.Playing queryPlaying(SharedPreferences prefs, String pkg, MediaClient client,
+                                     String title, long duration, boolean lastTry,
+                                     String buildModel, String globalDeviceName)
+            throws IOException, JSONException {
+        if (client == null) return null;
+        if ((MediaClient.isUserCustomServerApp(prefs, pkg)
+                || MediaClient.isUserCustomServerPlatform(prefs, pkg, client.platformId()))
+                && !"other".equals(client.platformId())) {
+            return client.playingStrict(title, duration, buildModel, globalDeviceName);
+        }
+        return client.playing(title, duration, lastTry, buildModel, globalDeviceName);
+    }
+
+    static final class MultiPlatformResult {
+        final MediaClient matchedClient;
+        final Emby.Playing playing;
+        final boolean anyRespondedOk;
+        final Exception firstError;
+
+        MultiPlatformResult(MediaClient matchedClient, Emby.Playing playing,
+                            boolean anyRespondedOk, Exception firstError) {
+            this.matchedClient = matchedClient;
+            this.playing = playing;
+            this.anyRespondedOk = anyRespondedOk;
+            this.firstError = firstError;
+        }
+    }
+
+    /**
+     * Queries all signed-in candidate platforms sequentially; first confirmed match wins.
+     * A connection/HTTP failure on one platform never stops remaining platforms from being queried.
+     */
+    static MultiPlatformResult queryMultiPlatform(SharedPreferences prefs, String pkg, List<MediaClient> candidates,
+                                                  String title, String mediaId, long duration,
+                                                  String buildModel, String globalDeviceName,
+                                                  AtomicBoolean cancel, Info cachedHint,
+                                                  long sessionPosMs, boolean sessionPaused, boolean hasSessionState) {
+        return queryMultiPlatform(prefs, pkg, candidates, title, mediaId, duration, buildModel,
+                globalDeviceName, cancel, cachedHint, sessionPosMs, sessionPaused, hasSessionState,
+                false, 1, false);
+    }
+
+    /**
+     * Queries all signed-in candidate platforms sequentially; first confirmed match wins.
+     * When allowBuiltInFallback is true (built-in, non-hybrid, non-user-custom apps only) and the
+     * primary pass finds no match, restores recent() on attempt > 1 (duration >= MIN_VIDEO_DURATION_MS)
+     * and lastTry on the final attempt across each signed-in candidate.
+     */
+    static MultiPlatformResult queryMultiPlatform(SharedPreferences prefs, String pkg, List<MediaClient> candidates,
+                                                  String title, String mediaId, long duration,
+                                                  String buildModel, String globalDeviceName,
+                                                  AtomicBoolean cancel, Info cachedHint,
+                                                  long sessionPosMs, boolean sessionPaused, boolean hasSessionState,
+                                                  boolean allowBuiltInFallback, int attempt, boolean lastTry) {
+        boolean anyOk = false;
+        Exception firstErr = null;
+        if (candidates != null) {
+            for (MediaClient cand : candidates) {
+                if (cand == null) continue;
+                if (cancel != null && cancel.get()) break;
+                try {
+                    if (cand instanceof Silo) {
+                        if (cancel != null) ((Silo) cand).setCancelFlag(cancel);
+                        Emby.Playing match = ((Silo) cand).findVideo(title, mediaId, duration);
+                        anyOk = true;
+                        if (match != null) return new MultiPlatformResult(cand, match, true, firstErr);
+                        continue;
+                    }
+                    if (cand instanceof Kodi) {
+                        Kodi k = (Kodi) cand;
+                        if (cancel != null) k.setCancelFlag(cancel);
+                        if (cachedHint != null) k.setCachedHint(cachedHint);
+                        k.setMediaSessionHint(sessionPosMs, sessionPaused, hasSessionState);
+                    }
+                    Emby.Playing match = queryPlaying(prefs, pkg, cand, title, duration, false, buildModel, globalDeviceName);
+                    anyOk = true;
+                    if (match != null) return new MultiPlatformResult(cand, match, true, firstErr);
+                } catch (Exception e) {
+                    if (firstErr == null) firstErr = e;
+                }
+            }
+            if (allowBuiltInFallback && (cancel == null || !cancel.get())) {
+                if (attempt > 1 && duration >= MIN_VIDEO_DURATION_MS) {
+                    for (MediaClient cand : candidates) {
+                        if (cand == null) continue;
+                        if (cancel != null && cancel.get()) break;
+                        try {
+                            Emby.Playing match = cand.recent(title, duration);
+                            anyOk = true;
+                            if (match != null) return new MultiPlatformResult(cand, match, true, firstErr);
+                        } catch (Exception e) {
+                            if (firstErr == null) firstErr = e;
+                        }
+                    }
+                }
+                if (lastTry && (cancel == null || !cancel.get())) {
+                    for (MediaClient cand : candidates) {
+                        if (cand == null || cand instanceof Silo) continue;
+                        if (cancel != null && cancel.get()) break;
+                        try {
+                            Emby.Playing match = queryPlaying(prefs, pkg, cand, title, duration, true, buildModel, globalDeviceName);
+                            anyOk = true;
+                            if (match != null) return new MultiPlatformResult(cand, match, true, firstErr);
+                        } catch (Exception e) {
+                            if (firstErr == null) firstErr = e;
+                        }
+                    }
+                }
+            }
+        }
+        return new MultiPlatformResult(null, null, anyOk, firstErr);
+    }
+
+    private Emby.Playing queryPlaying(String pkg, MediaClient client,
+                                      String title, long duration, boolean lastTry)
+            throws IOException, JSONException {
+        String buildModel = Build.MODEL == null ? "" : Build.MODEL;
+        return queryPlaying(prefs, pkg, client, title, duration, lastTry, buildModel, globalDeviceName());
+    }
+
     private void find(String pkg, String title, String mediaId, long duration, int mine, int attempt, int offline) {
         if (worker == null || worker.isShutdown()) return;
         MediaClient initialClient = MediaClient.forPackage(this, prefs, pkg);
         if (initialClient == null) return;
-        final boolean hybrid = MediaClient.isHybridAddonPlayer(pkg);
+        final boolean hybrid = MediaClient.isHybridAddonPlayer(prefs, pkg);
+        final boolean userCustomServer = MediaClient.isUserCustomServerApp(prefs, pkg);
         final AtomicBoolean cancel = new AtomicBoolean(false);
         localProbeCancel = cancel;
         if (initialClient instanceof Silo) {
@@ -1567,31 +2041,44 @@ public class CaptionService extends NotificationListenerService implements Share
                 if (!known) {
                     long qStart = SystemClock.elapsedRealtime();
                     Emby.Playing p = null;
-                    if (client instanceof Silo) {
-                        p = ((Silo) client).findVideo(title, mediaId, duration);
-                    } else if (hybrid && !"other".equals(client.platformId())) {
-                        // Hybrid app (e.g. Nuvio): check signed-in Emby/Jellyfin /Sessions with strict title match ONLY
-                        // (never duration-only lastTry or recent() guesses), then fall back to GenericMediaClient.
-                        for (MediaClient cand : MediaClient.signedInServersForPackage(prefs, pkg)) {
-                            try {
-                                Emby.Playing match = cand.playing(title, duration, false);
-                                if (match != null) {
-                                    client = cand;
-                                    p = match;
-                                    break;
-                                }
-                            } catch (Exception ignored) {}
+                    boolean userCustomServerOk = false;
+                    Exception userCustomLastErr = null;
+                    List<MediaClient> signedInCandidates = MediaClient.signedInServersForPackage(prefs, pkg);
+                    boolean useMultiPlatform = (hybrid || userCustomServer || signedInCandidates.size() > 1)
+                            && !"other".equals(client.platformId());
+                    if (useMultiPlatform) {
+                        PlaybackReading hintReading = readPlaybackPosition(SystemClock.elapsedRealtime());
+                        String buildModel = Build.MODEL == null ? "" : Build.MODEL;
+                        boolean allowBuiltInFallback = !hybrid && !userCustomServer;
+                        MultiPlatformResult mr = queryMultiPlatform(
+                                prefs, pkg, signedInCandidates, title, mediaId, duration,
+                                buildModel, globalDeviceName(), cancel, info,
+                                hintReading.valid ? hintReading.positionMs : 0L,
+                                hintReading.valid && !hintReading.moving,
+                                hintReading.valid,
+                                allowBuiltInFallback, attempt, attempt == TRIES);
+                        userCustomServerOk = mr.anyRespondedOk;
+                        userCustomLastErr = mr.firstError;
+                        if (mr.playing != null && mr.matchedClient != null) {
+                            client = mr.matchedClient;
+                            p = mr.playing;
+                            if (client instanceof Silo) activeSiloClient = (Silo) client;
                         }
                         if (p == null && OtherPlayersConfig.isEnabled(prefs, pkg)) {
                             GenericMediaClient gc = new GenericMediaClient(pkg, this, prefs);
                             localProbeCancel = cancel;
                             gc.setCancelFlag(cancel);
                             client = gc;
-                            p = client.playing(title, duration, false);
+                            p = queryPlaying(pkg, client, title, duration, false);
                         }
+                        if (p == null && userCustomServer && !userCustomServerOk && userCustomLastErr != null) {
+                            throw userCustomLastErr;
+                        }
+                    } else if (client instanceof Silo) {
+                        p = ((Silo) client).findVideo(title, mediaId, duration);
                     } else {
-                        p = client.playing(title, duration, attempt == TRIES);
-                        if (p == null && attempt > 1) p = client.recent(title, duration);
+                        p = queryPlaying(pkg, client, title, duration, attempt == TRIES);
+                        if (p == null && attempt > 1 && duration >= MIN_VIDEO_DURATION_MS) p = client.recent(title, duration);
                     }
                     if (mine != load || cancel.get()) return;
                     if (p == null) {
@@ -1600,8 +2087,25 @@ public class CaptionService extends NotificationListenerService implements Share
                         // For Other Players (and Kodi privacy-gated misses), stop silently.
                         if ("other".equals(client.platformId())) return;
                         if (client instanceof Kodi && ((Kodi) client).wasPrivacyRejected()) return;
-                        if (attempt < TRIES) again(pkg, title, mediaId, duration, mine, attempt + 1, 0);
-                        else post(mine, () -> showImmediateNotice(NoticePolicy.KEY_NO_VIDEO, tr(R.string.notice_no_video)));
+                        if (userCustomServer && userCustomServerOk) {
+                            final boolean respondedOk = userCustomServerOk;
+                            final boolean netOrAuthErr = userCustomLastErr != null;
+                            post(mine, () -> {
+                                boolean playingNow = isPlayerCurrentlyActive() || isMediaAudioActive();
+                                if (NoticePolicy.shouldShowNoServerPlaybackNotice(
+                                        true, respondedOk, netOrAuthErr, playingNow,
+                                        attempt, noServerPlaybackNotifiedForVideo)) {
+                                    noServerPlaybackNotifiedForVideo = true;
+                                    showImmediateNotice(NoticePolicy.KEY_NO_SERVER_PLAYBACK,
+                                            tr(R.string.notice_no_server_playback));
+                                }
+                            });
+                        }
+                        if (attempt < TRIES) {
+                            again(pkg, title, mediaId, duration, mine, attempt + 1, 0);
+                        } else if (!userCustomServer) {
+                            post(mine, () -> showImmediateNotice(NoticePolicy.KEY_NO_VIDEO, tr(R.string.notice_no_video)));
+                        }
                         return;
                     }
                     if (p.music) return;
@@ -1615,6 +2119,17 @@ public class CaptionService extends NotificationListenerService implements Share
                         info = client.info(p);
                         info.title = title;
                         info.mediaId = mediaId == null ? "" : mediaId;
+                        long resolvedDur = Info.resolveReliableDurationMs(
+                                info.mediaSourceDuration,
+                                info.itemDuration > 0L ? info.itemDuration : info.duration,
+                                duration, currentPlaybackPositionMs(), 0L);
+                        info.duration = resolvedDur;
+                        if (!"other".equals(client.platformId()) && shouldSkipServerItem(false, info, resolvedDur)) {
+                            Log.i(TAG, "platform query platform=" + client.platformId()
+                                    + " ms=" + (SystemClock.elapsedRealtime() - qStart)
+                                    + " result=skip_short_no_sub dur=" + resolvedDur);
+                            return;
+                        }
                         info.save(prefs);
                         Log.i(TAG, "platform query platform=" + client.platformId()
                                 + " ms=" + (SystemClock.elapsedRealtime() - qStart)
@@ -1622,7 +2137,17 @@ public class CaptionService extends NotificationListenerService implements Share
                     }
                 }
                 if (mine != load || cancel.get()) return;
-                boolean skipServerSessions = "other".equals(client.platformId()) || "silo".equals(client.platformId());
+                long effectiveDur = Info.resolveReliableDurationMs(
+                        info.mediaSourceDuration,
+                        info.itemDuration > 0L ? info.itemDuration : info.duration,
+                        duration, currentPlaybackPositionMs(), 0L);
+                info.duration = effectiveDur;
+                if (!"other".equals(client.platformId()) && shouldSkipServerItem(false, info, effectiveDur)) {
+                    return;
+                }
+                boolean skipServerSessions = "other".equals(client.platformId())
+                        || "silo".equals(client.platformId())
+                        || "stremio".equals(client.platformId());
                 if (!skipServerSessions && info.itemId != null && !info.itemId.isEmpty()) {
                     final MediaClient sc = client;
                     final String sid = info.itemId;
@@ -1641,7 +2166,7 @@ public class CaptionService extends NotificationListenerService implements Share
                     });
                 }
                 prepare(client, info, mine, known);
-                if (known && !skipServerSessions && !(client instanceof Kodi) && mine == load) choiceInPlayer(client, info, duration, mine);
+                if (known && !skipServerSessions && !(client instanceof Kodi) && mine == load) choiceInPlayer(pkg, client, info, duration, mine);
             } catch (MkvSubtitles.CancelledException ignored) {
                 // Playback stopped or switched while scanning local subtitles or waiting on Silo: abort silently.
             } catch (Exception e) {
@@ -1708,10 +2233,10 @@ public class CaptionService extends NotificationListenerService implements Share
     }
 
     /** Another subtitle or version may have been picked in the player app since. Updates seamlessly only if changed. */
-    private void choiceInPlayer(MediaClient client, Info info, long duration, int mine) {
+    private void choiceInPlayer(String pkg, MediaClient client, Info info, long duration, int mine) {
         try {
             if (mine != load) return;
-            Emby.Playing p = client.playing(info.title, duration, false);
+            Emby.Playing p = queryPlaying(pkg, client, info.title, duration, false);
             if (mine != load || p == null || p.music) return;
             Info fresh = client.info(p);
             if (mine != load) return;
@@ -1887,7 +2412,7 @@ public class CaptionService extends NotificationListenerService implements Share
                     // A7: Stale cached Info returned 404 or empty subtitle: re-query server tracks immediately
                     allowStaleRefresh = false;
                     try {
-                        Emby.Playing curP = client.playing(info.title, info.duration, false);
+                        Emby.Playing curP = queryPlaying(activePkg, client, info.title, info.duration, false);
                         if (curP != null && !curP.music && mine == load) {
                             Info fresh = client.info(curP);
                             fresh.title = info.title;
@@ -2306,6 +2831,14 @@ public class CaptionService extends NotificationListenerService implements Share
             }
         }
         final List<Srt.Cue> original = SubtitleLang.repairCorruptedAlbanian(pick.other.language, rawOriginal);
+        long refinedDur = Info.resolveReliableDurationMs(
+                info.mediaSourceDuration,
+                info.itemDuration > 0L ? info.itemDuration : info.duration,
+                0L, currentPlaybackPositionMs(), original);
+        if (refinedDur != info.duration) {
+            info.duration = refinedDur;
+            try { info.save(prefs); } catch (Exception ignored) {}
+        }
         String mainFam = langFamily(mainLang);
         String subFam = langFamily(subLang);
         String origFam = Pick.lang(pick.other.language);
@@ -2488,14 +3021,24 @@ public class CaptionService extends NotificationListenerService implements Share
         if (info == null) return "";
         if (info.itemId != null && info.itemId.startsWith("local_")) {
             if (info.imdb == null || info.imdb.isEmpty()) return "";
-            return info.name == null ? "" : info.name;
+            return joinShowTitle(info.seriesName, info.name);
         }
         if (info.itemId != null && info.itemId.startsWith("kodi_")) {
             if (info.imdb == null || info.imdb.isEmpty()) return "";
-            if (info.seriesName != null && !info.seriesName.isEmpty()) return info.seriesName;
-            return info.name == null ? "" : info.name;
+            return joinShowTitle(info.seriesName, info.name);
         }
-        return Info.plain(info.title);
+        return joinShowTitle(info.seriesName, Info.plain(info.title));
+    }
+
+    private static String joinShowTitle(String seriesName, String episodeTitle) {
+        String s = seriesName == null ? "" : seriesName.trim();
+        String t = episodeTitle == null ? "" : episodeTitle.trim();
+        if (s.isEmpty()) return t;
+        if (t.isEmpty()) return s;
+        if (t.equalsIgnoreCase(s) || t.toLowerCase(java.util.Locale.ROOT).startsWith(s.toLowerCase(java.util.Locale.ROOT))) {
+            return t;
+        }
+        return s + " - " + t;
     }
 
     private File file(Info info, Emby.Subtitle t) {
@@ -2504,18 +3047,8 @@ public class CaptionService extends NotificationListenerService implements Share
 
     private long currentPlaybackPositionMs() {
         try {
-            if (serverClockMode && serverClock.isInitialized()) {
-                long pos = serverClock.positionMs(SystemClock.elapsedRealtime());
-                return Math.max(0L, pos);
-            }
-            MediaController p = player;
-            PlaybackState s = p == null ? null : p.getPlaybackState();
-            if (s != null) {
-                boolean moving = s.getState() == PlaybackState.STATE_PLAYING && s.getPlaybackSpeed() > 0;
-                long pos = clock.now(moving, s.getPosition(), s.getLastPositionUpdateTime(),
-                        s.getPlaybackSpeed(), SystemClock.elapsedRealtime());
-                return Math.max(0L, pos);
-            }
+            PlaybackReading r = readPlaybackPosition(SystemClock.elapsedRealtime());
+            if (r.valid) return r.positionMs;
         } catch (Throwable ignored) {}
         return 0L;
     }
@@ -2660,6 +3193,7 @@ public class CaptionService extends NotificationListenerService implements Share
                         NoticePolicy.KEY_AI_SWITCHED, tr(R.string.notice_ai_switched, fromProviderName, toProviderName)));
             }
         });
+        t.setAudioLanguage(AiClient.inferAudioLanguageWithConfidence(info));
         t.setFallbackTargets(AiConfig.fallbackTargets(prefs));
         t.setNetworkCheck(this::isNetworkAvailable);
         t.setWarmupMs(TRANSLATE_WARMUP_MS);
@@ -2990,7 +3524,13 @@ public class CaptionService extends NotificationListenerService implements Share
     /** Shows what belongs to this moment, and comes back exactly when that changes: nothing runs in between. */
     private void show() {
         PlaybackState s = player == null ? null : player.getPlaybackState();
-        show(isVisible(s));
+        PlaybackState raw = rawPlaybackStateFor(player);
+        MediaMetadata m = player == null ? null : player.getMetadata();
+        long metaDur = m != null ? m.getLong(MediaMetadata.METADATA_KEY_DURATION) : 0L;
+        long knownRealDur = activeInfo != null ? activeInfo.duration : 0L;
+        PlaybackState effective = (raw != null && shouldUseRawCallbackState(
+                metaDur, sampleOf(s), sampleOf(raw), knownRealDur, SystemClock.elapsedRealtime())) ? raw : s;
+        show(isVisible(effective));
     }
 
     private void show(boolean seen) {
@@ -3002,36 +3542,15 @@ public class CaptionService extends NotificationListenerService implements Share
             syncNoticeOverlay(nowRt);
             return;
         }
-        boolean moving;
-        long now;
-        float speed;
-        if (serverClockMode) {
-            if (!serverClock.isInitialized()) {
-                removeSubtitleViewsOnly();
-                syncNoticeOverlay(nowRt);
-                return;
-            }
-            moving = !serverClock.isPaused();
-            speed = moving ? serverClock.effectiveSpeed() : 1f;
-            long base = serverClock.positionMs(nowRt);
-            if (base < 0L) {
-                removeSubtitleViewsOnly();
-                syncNoticeOverlay(nowRt);
-                return;
-            }
-            now = base - prefs.getInt("shift", 0);
-        } else {
-            PlaybackState s = player == null ? null : player.getPlaybackState();
-            if (s == null) {
-                removeSubtitleViewsOnly();
-                syncNoticeOverlay(nowRt);
-                return;
-            }
-            moving = s.getState() == PlaybackState.STATE_PLAYING && s.getPlaybackSpeed() > 0;
-            speed = s.getPlaybackSpeed();
-            now = clock.now(moving, s.getPosition(), s.getLastPositionUpdateTime(), speed, nowRt)
-                    - prefs.getInt("shift", 0);
+        PlaybackReading r = readPlaybackPosition(nowRt);
+        if (!r.valid) {
+            removeSubtitleViewsOnly();
+            syncNoticeOverlay(nowRt);
+            return;
         }
+        boolean moving = r.moving;
+        float speed = r.speed;
+        long now = r.positionMs - prefs.getInt("shift", 0);
         int cur = Plan.current(cues, now);
         current = cur;
         if (cur != lastPokedCurrent || lastPokedPosMs == Long.MIN_VALUE || Math.abs(now - lastPokedPosMs) > 5_000L) {
@@ -3071,15 +3590,62 @@ public class CaptionService extends NotificationListenerService implements Share
         if (next >= 0) main.postDelayed(tick, Math.max(16L, (long) Math.ceil((next - now) / speed)));
     }
 
-    private WindowManager.LayoutParams overlayParams(boolean top, int marginPx, int heightPx) {
+    static int overlayWindowAnimationsFor(int mode) {
+        switch (mode) {
+            case CaptionView.MODE_BOTH:
+            case CaptionView.MODE_MAIN_ONLY:
+            case CaptionView.MODE_SUB_ONLY:
+            case CaptionView.MODE_NOTICE:
+            default:
+                return R.style.SubOverlay_NoWindowAnimation;
+        }
+    }
+
+    static final float PHONE_OVERLAY_ALPHA = 0.8f;
+
+    static WindowManager.LayoutParams createOverlayParams(int mode, boolean top, int marginPx, int heightPx) {
         WindowManager.LayoutParams p = new WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT,
                 heightPx, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
         p.gravity = top ? Gravity.TOP : Gravity.BOTTOM;
         p.y = marginPx;
+        p.windowAnimations = overlayWindowAnimationsFor(mode);
         p.setTitle("SubOverlay");
         return p;
+    }
+
+    /** Single MATCH_PARENT x MATCH_PARENT overlay window params for phones/tablets (never moved or resized). */
+    static WindowManager.LayoutParams createSingleWindowOverlayParams() {
+        WindowManager.LayoutParams p = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT);
+        p.gravity = Gravity.TOP | Gravity.START;
+        p.x = 0;
+        p.y = 0;
+        p.alpha = PHONE_OVERLAY_ALPHA;
+        p.windowAnimations = R.style.SubOverlay_NoWindowAnimation;
+        p.setTitle("SubOverlay");
+        return p;
+    }
+
+    private boolean ensurePhoneOverlay(WindowManager wm) {
+        if (phoneOverlay != null) return true;
+        PhoneOverlayView host = new PhoneOverlayView(this, prefs);
+        try {
+            wm.addView(host, createSingleWindowOverlayParams());
+            phoneOverlay = host;
+            return true;
+        } catch (RuntimeException e) {
+            phoneOverlay = null;
+            Log.w(TAG, "No phone overlay: " + e.getClass().getSimpleName());
+            return false;
+        }
     }
 
     private NoticePolicy.Placement computeNoticePlacement() {
@@ -3093,20 +3659,24 @@ public class CaptionService extends NotificationListenerService implements Share
         boolean fixed = CaptionView.useFixedOverlayHeight(this);
 
         boolean two = layers[1] != null;
-        boolean split = two && (CaptionView.isSubSplit(prefs) || suppressMainForImageSub);
+        boolean oppositeSplit = two && (CaptionView.isOppositeSideSplit(prefs) || suppressMainForImageSub);
+        boolean sameSideTwo = two && !oppositeSplit;
         boolean mainOccupiesTop = hasSubs && !suppressMainForImageSub && mainTop;
         boolean mainOccupiesBottom = hasSubs && (suppressMainForImageSub || !mainTop);
-        boolean subOccupiesTop = hasSubs && split && (suppressMainForImageSub || CaptionView.isSubTop(prefs));
-        boolean subOccupiesBottom = hasSubs && split && !suppressMainForImageSub && !CaptionView.isSubTop(prefs);
+        boolean subOccupiesTop = hasSubs && oppositeSplit && (suppressMainForImageSub || CaptionView.isSubTop(prefs));
+        boolean subOccupiesBottom = hasSubs && oppositeSplit && !suppressMainForImageSub && !CaptionView.isSubTop(prefs);
 
         boolean topOccupied = mainOccupiesTop || subOccupiesTop;
         boolean bottomOccupied = mainOccupiesBottom || subOccupiesBottom;
 
         int topSubtitleBottomPx = 0;
         if (mainOccupiesTop) {
-            int estH = Math.round(CaptionView.textSizePx(width, height, CaptionView.mainScale(prefs), false) * (two && !split ? 3.8f : 2.5f));
+            int topMarginPx = sameSideTwo
+                    ? SubtitleLayout.sameSideOuterMarginPx(height, CaptionView.mainPos(prefs), CaptionView.subPos(prefs))
+                    : mainMarginPx;
+            int estH = Math.round(CaptionView.textSizePx(width, height, CaptionView.mainScale(prefs), false) * (sameSideTwo ? 3.8f : 2.5f));
             int measuredH = view != null ? (fixed ? view.measureRequiredHeightPx(width) : view.getHeight()) : 0;
-            topSubtitleBottomPx = Math.max(topSubtitleBottomPx, mainMarginPx + Math.max(measuredH, estH));
+            topSubtitleBottomPx = Math.max(topSubtitleBottomPx, topMarginPx + Math.max(measuredH, estH));
         }
         if (subOccupiesTop) {
             int subMarginPx = suppressMainForImageSub
@@ -3133,9 +3703,32 @@ public class CaptionService extends NotificationListenerService implements Share
 
     /** Status banner positioned at main subtitle area before subtitles exist, or non-overlapping top/safe area after. */
     private void putNoticeOverlay(String text) {
+        boolean fixed = CaptionView.useFixedOverlayHeight(this);
+        if (!fixed) {
+            boolean hasSubs = noticeSession.hasSubtitles() || (cues != null && !cues.isEmpty());
+            if (text == null || text.isEmpty()) {
+                noticeViewText = null;
+                if (phoneOverlay != null) {
+                    phoneOverlay.setNotice("", hasSubs, suppressMainForImageSub, Lang.uiLocale(this));
+                }
+                return;
+            }
+            if (!Settings.canDrawOverlays(this)) return;
+            if (phoneOverlay != null && phoneOverlay.hasVisibleNotice() && text.equals(noticeViewText)) {
+                return;
+            }
+            WindowManager wm = getSystemService(WindowManager.class);
+            if (wm == null || !ensurePhoneOverlay(wm)) return;
+            phoneOverlay.setNotice(text, hasSubs, suppressMainForImageSub, Lang.uiLocale(this));
+            noticeViewText = text;
+            return;
+        }
+
         if (text == null || text.isEmpty()) {
             noticeViewText = null;
-            if (noticeView != null) noticeView.setVisibility(android.view.View.INVISIBLE);
+            if (noticeView != null) {
+                noticeView.setOverlayVisible(false, true);
+            }
             return;
         }
         if (!Settings.canDrawOverlays(this)) return;
@@ -3146,26 +3739,22 @@ public class CaptionService extends NotificationListenerService implements Share
         if (noticeView != null
                 && noticeViewGravity == gravity
                 && noticeViewMarginY == marginY
-                && noticeView.getVisibility() == android.view.View.VISIBLE
+                && noticeView.hasVisibleContent()
                 && text.equals(noticeViewText)) {
             return;
         }
         WindowManager wm = getSystemService(WindowManager.class);
         if (wm == null) return;
-        boolean fixed = CaptionView.useFixedOverlayHeight(this);
-        int[] screen = fixed ? CaptionView.realScreenSize(this) : null;
+        int[] screen = CaptionView.realScreenSize(this);
         if (noticeView == null) {
             noticeView = new CaptionView(this, prefs, CaptionView.MODE_NOTICE);
             noticeView.setVerticalEdge(top);
-            int h = fixed
-                    ? CaptionView.fixedOverlayHeightPx(CaptionView.MODE_NOTICE, false, screen[0], screen[1],
-                            CaptionView.mainScale(prefs), CaptionView.subScale(prefs))
-                    : WindowManager.LayoutParams.WRAP_CONTENT;
+            int h = Math.max(1, screen[1] - marginY);
             try {
-                wm.addView(noticeView, overlayParams(top, marginY, h));
+                wm.addView(noticeView, createOverlayParams(CaptionView.MODE_NOTICE, top, marginY, h));
                 noticeViewGravity = gravity;
                 noticeViewMarginY = marginY;
-                noticeViewFixedHeightPx = fixed ? h : 0;
+                noticeViewFixedHeightPx = h;
             } catch (RuntimeException e) {
                 noticeView = null;
                 noticeViewText = null;
@@ -3176,71 +3765,73 @@ public class CaptionService extends NotificationListenerService implements Share
                 return;
             }
         } else if (noticeViewGravity != gravity || noticeViewMarginY != marginY) {
-            if (fixed) {
-                try {
-                    wm.removeView(noticeView);
-                } catch (IllegalArgumentException ignored) {}
-                noticeView.setVerticalEdge(top);
-                int h = noticeViewFixedHeightPx > 0
-                        ? noticeViewFixedHeightPx
-                        : CaptionView.fixedOverlayHeightPx(CaptionView.MODE_NOTICE, false, screen[0], screen[1],
-                                CaptionView.mainScale(prefs), CaptionView.subScale(prefs));
-                try {
-                    wm.addView(noticeView, overlayParams(top, marginY, h));
-                    noticeViewGravity = gravity;
-                    noticeViewMarginY = marginY;
-                    noticeViewFixedHeightPx = h;
-                } catch (RuntimeException e) {
-                    noticeView = null;
-                    noticeViewText = null;
-                    noticeViewGravity = -1;
-                    noticeViewMarginY = -1;
-                    noticeViewFixedHeightPx = 0;
-                    Log.w(TAG, "Notice re-add failed: " + e.getClass().getSimpleName());
-                    return;
-                }
-            } else {
-                try {
-                    wm.updateViewLayout(noticeView, overlayParams(top, marginY, WindowManager.LayoutParams.WRAP_CONTENT));
-                    noticeViewGravity = gravity;
-                    noticeViewMarginY = marginY;
-                } catch (RuntimeException e) {
-                    Log.w(TAG, "Notice reposition failed: " + e.getClass().getSimpleName());
-                }
+            try {
+                wm.removeView(noticeView);
+            } catch (IllegalArgumentException ignored) {}
+            noticeView.setVerticalEdge(top);
+            int h = Math.max(1, screen[1] - marginY);
+            try {
+                wm.addView(noticeView, createOverlayParams(CaptionView.MODE_NOTICE, top, marginY, h));
+                noticeViewGravity = gravity;
+                noticeViewMarginY = marginY;
+                noticeViewFixedHeightPx = h;
+            } catch (RuntimeException e) {
+                noticeView = null;
+                noticeViewText = null;
+                noticeViewGravity = -1;
+                noticeViewMarginY = -1;
+                noticeViewFixedHeightPx = 0;
+                Log.w(TAG, "Notice re-add failed: " + e.getClass().getSimpleName());
+                return;
             }
         }
         noticeView.setNoticeLocale(Lang.uiLocale(this));
         noticeView.setNotice(text);
-        if (fixed && noticeViewFixedHeightPx > 0) {
-            int reqH = noticeView.measureRequiredHeightPx(screen[0]);
-            int nextH = CaptionView.nextFixedHeightOnOverflow(
-                    noticeViewFixedHeightPx, reqH, Math.max(1, screen[1] - marginY));
-            if (nextH > noticeViewFixedHeightPx) {
-                try {
-                    wm.removeView(noticeView);
-                } catch (IllegalArgumentException ignored) {}
-                noticeView.setVerticalEdge(top);
-                try {
-                    wm.addView(noticeView, overlayParams(top, marginY, nextH));
-                    noticeViewFixedHeightPx = nextH;
-                } catch (RuntimeException e) {
-                    noticeView = null;
-                    noticeViewText = null;
-                    noticeViewGravity = -1;
-                    noticeViewMarginY = -1;
-                    noticeViewFixedHeightPx = 0;
-                    Log.w(TAG, "Notice grow re-add failed: " + e.getClass().getSimpleName());
-                    return;
-                }
+        int gap = SubtitleLayout.gapForHeight(screen[1]);
+        int availNoticeH = Math.max(1, screen[1] - marginY);
+        if (top && view != null && view.hasVisibleContent() && !CaptionView.isTop(prefs)) {
+            int subTopPx = screen[1] - CaptionView.mainMargin(this, prefs) - view.measureRequiredHeightPx(screen[0]);
+            if (subTopPx > marginY + gap) {
+                availNoticeH = Math.min(availNoticeH, subTopPx - gap - marginY);
             }
         }
+        final int noticeLimitH = availNoticeH;
+        SubtitleLayout.findMaxFittingScale(scale -> {
+            noticeView.setTextScaleFactor(scale);
+            return noticeView.measureRequiredHeightPx(screen[0]) <= noticeLimitH;
+        });
         noticeViewText = text;
-        noticeView.setVisibility(android.view.View.VISIBLE);
+        noticeView.setOverlayVisible(true, true);
     }
 
     private void put(String text, String under, boolean two, boolean tempSubTop, Locale mainLocale, Locale subLocale) {
-        boolean split = two && (CaptionView.isSubSplit(prefs) || tempSubTop);
-        if (subView != null && subViewTempTop != tempSubTop) {
+        boolean fixed = CaptionView.useFixedOverlayHeight(this);
+        if (!fixed) {
+            if (text.isEmpty() && under.isEmpty()) {
+                if (phoneOverlay != null) phoneOverlay.clearSubtitles();
+                return;
+            }
+            if (!Settings.canDrawOverlays(this)) return;
+            WindowManager wm = getSystemService(WindowManager.class);
+            if (wm == null || !ensurePhoneOverlay(wm)) return;
+            boolean hasSubs = noticeSession.hasSubtitles() || (cues != null && !cues.isEmpty());
+            phoneOverlay.setSubtitles(text, under, two, tempSubTop, mainLocale, subLocale, hasSubs, suppressMainForImageSub);
+            boolean oppositeSplit = two && (tempSubTop || CaptionView.isOppositeSideSplit(prefs));
+            boolean sameSideTwo = two && !oppositeSplit;
+            String displayedMain = (!tempSubTop && !text.isEmpty()) ? text : "";
+            String displayedSub = ((oppositeSplit || sameSideTwo) && !under.isEmpty()) ? under : "";
+            if (!screenOff) noticeSession.onSubtitleDisplayed(displayedMain, displayedSub);
+            return;
+        }
+
+        String mainPos = CaptionView.mainPos(prefs);
+        String subPos = tempSubTop ? "top" : CaptionView.subPos(prefs);
+        boolean oppositeSplit = two && (tempSubTop || CaptionView.isOppositeSideSplit(prefs));
+        boolean sameSideTwo = two && !oppositeSplit;
+        boolean isFollow = "follow".equals(subPos);
+        boolean secondAboveMain = sameSideTwo && SubtitleLayout.isSecondAboveMain(mainPos, subPos);
+
+        if (subView != null && (subViewTempTop != tempSubTop || !oppositeSplit)) {
             WindowManager wm = getSystemService(WindowManager.class);
             try { if (wm != null) wm.removeView(subView); } catch (IllegalArgumentException ignored) {}
             subView = null;
@@ -3248,32 +3839,31 @@ public class CaptionService extends NotificationListenerService implements Share
             subViewTempTop = false;
         }
         if (text.isEmpty() && under.isEmpty()) {
-            if (view != null) view.setVisibility(android.view.View.INVISIBLE);
-            if (subView != null) subView.setVisibility(android.view.View.INVISIBLE);
+            if (view != null) view.setOverlayVisible(false, true);
+            if (subView != null) subView.setOverlayVisible(false, true);
             return;
         }
         if (!Settings.canDrawOverlays(this)) return;
         WindowManager wm = getSystemService(WindowManager.class);
         if (wm == null) return;
-        boolean fixed = CaptionView.useFixedOverlayHeight(this);
-        int[] screen = fixed ? CaptionView.realScreenSize(this) : null;
+        int[] screen = CaptionView.realScreenSize(this);
+        int mainScale = CaptionView.mainScale(prefs);
+        int subScale = CaptionView.subScale(prefs);
         String displayedMain = "";
         String displayedSub = "";
-        if (!tempSubTop) {
+
+        if (!oppositeSplit) {
             boolean mainTop = CaptionView.isTop(prefs);
-            int mainMargin = CaptionView.mainMargin(this, prefs);
-            int mainMode = split ? CaptionView.MODE_MAIN_ONLY : CaptionView.MODE_BOTH;
-            boolean combinedBilingual = !split && two;
+            int outerMargin = sameSideTwo
+                    ? SubtitleLayout.sameSideOuterMarginPx(screen[1], mainPos, subPos)
+                    : CaptionView.mainMargin(this, prefs);
             if (view == null) {
-                view = new CaptionView(this, prefs, mainMode);
+                view = new CaptionView(this, prefs, CaptionView.MODE_BOTH);
                 view.setVerticalEdge(mainTop);
-                int h = fixed
-                        ? CaptionView.fixedOverlayHeightPx(mainMode, combinedBilingual, screen[0], screen[1],
-                                CaptionView.mainScale(prefs), CaptionView.subScale(prefs))
-                        : WindowManager.LayoutParams.WRAP_CONTENT;
+                int h = Math.max(1, screen[1] - outerMargin);
                 try {
-                    wm.addView(view, overlayParams(mainTop, mainMargin, h));
-                    viewFixedHeightPx = fixed ? h : 0;
+                    wm.addView(view, createOverlayParams(CaptionView.MODE_BOTH, mainTop, outerMargin, h));
+                    viewFixedHeightPx = h;
                 } catch (RuntimeException e) {
                     view = null;
                     viewFixedHeightPx = 0;
@@ -3281,97 +3871,109 @@ public class CaptionService extends NotificationListenerService implements Share
                     return;
                 }
             }
-            view.setTextLocales(mainLocale, split ? null : subLocale);
-            view.set(text, split ? "" : under, combinedBilingual);
-            if (fixed && viewFixedHeightPx > 0) {
-                int baselineH = CaptionView.fixedOverlayHeightPx(mainMode, combinedBilingual, screen[0], screen[1],
-                        CaptionView.mainScale(prefs), CaptionView.subScale(prefs));
-                int reqH = Math.max(baselineH, view.measureRequiredHeightPx(screen[0]));
-                int nextH = CaptionView.nextFixedHeightOnOverflow(
-                        viewFixedHeightPx, reqH, Math.max(1, screen[1] - mainMargin));
-                if (nextH > viewFixedHeightPx) {
-                    try {
-                        wm.removeView(view);
-                    } catch (IllegalArgumentException ignored) {}
-                    view.setVerticalEdge(mainTop);
-                    try {
-                        wm.addView(view, overlayParams(mainTop, mainMargin, nextH));
-                        viewFixedHeightPx = nextH;
-                    } catch (RuntimeException e) {
-                        view = null;
-                        viewFixedHeightPx = 0;
-                        Log.w(TAG, "Overlay grow re-add failed: " + e.getClass().getSimpleName());
-                        return;
-                    }
-                }
+            view.setSecondAboveMain(secondAboveMain);
+            view.setTextLocales(mainLocale, two ? subLocale : null);
+            view.resetChildMargins();
+            if (sameSideTwo) {
+                view.setSameSide(text, under, isFollow);
+            } else {
+                view.set(text, "", false);
             }
-            boolean mainVisible = !(text.isEmpty() && split);
-            view.setVisibility(mainVisible ? android.view.View.VISIBLE : android.view.View.INVISIBLE);
-            if (mainVisible) {
-                displayedMain = text;
-                if (combinedBilingual) displayedSub = under;
-            }
-        } else if (view != null) {
-            view.setVisibility(android.view.View.INVISIBLE);
+            String effectiveSubPos = sameSideTwo ? subPos : "follow";
+            final SubtitleLayout.Result[] layoutHolder = new SubtitleLayout.Result[1];
+            SubtitleLayout.findMaxFittingScale(scale -> {
+                view.setTextScaleFactor(scale);
+                int mainH = text.isEmpty() ? 0 : view.measureMainHeightPx(screen[0]);
+                int subH = (!sameSideTwo || under.isEmpty()) ? 0 : view.measureSubHeightPx(screen[0]);
+                SubtitleLayout.Result r = SubtitleLayout.compute(
+                        screen[0], screen[1], mainPos, effectiveSubPos, mainScale, subScale, mainH, subH);
+                layoutHolder[0] = r;
+                return r.scale >= 0.999f;
+            });
+            SubtitleLayout.Result layout = layoutHolder[0];
+            view.applySameSideLayout(layout, outerMargin, screen[1], mainTop, secondAboveMain);
+            boolean anyVisible = !text.isEmpty() || (sameSideTwo && !under.isEmpty());
+            view.setOverlayVisible(anyVisible, true);
+            if (!text.isEmpty()) displayedMain = text;
+            if (sameSideTwo && !under.isEmpty()) displayedSub = under;
+            if (!screenOff) noticeSession.onSubtitleDisplayed(displayedMain, displayedSub);
+            return;
         }
 
-        if (split) {
-            boolean subTop = tempSubTop || CaptionView.isSubTop(prefs);
-            int subMargin = tempSubTop ? CaptionView.marginFor(this, "top") : CaptionView.subMargin(this, prefs);
-            if (subView == null) {
-                subView = new CaptionView(this, prefs, CaptionView.MODE_SUB_ONLY);
-                subView.setVerticalEdge(subTop);
-                int h = fixed
-                        ? CaptionView.fixedOverlayHeightPx(CaptionView.MODE_SUB_ONLY, false, screen[0], screen[1],
-                                CaptionView.mainScale(prefs), CaptionView.subScale(prefs))
-                        : WindowManager.LayoutParams.WRAP_CONTENT;
+        // Opposite-side split (top vs bottom) or tempSubTop
+        if (!tempSubTop) {
+            boolean mainTop = CaptionView.isTop(prefs);
+            int mainMargin = CaptionView.mainMargin(this, prefs);
+            if (view == null) {
+                view = new CaptionView(this, prefs, CaptionView.MODE_MAIN_ONLY);
+                view.setVerticalEdge(mainTop);
+                int h = Math.max(1, screen[1] - mainMargin);
                 try {
-                    wm.addView(subView, overlayParams(subTop, subMargin, h));
-                    subViewFixedHeightPx = fixed ? h : 0;
-                    subViewTempTop = tempSubTop;
+                    wm.addView(view, createOverlayParams(CaptionView.MODE_MAIN_ONLY, mainTop, mainMargin, h));
+                    viewFixedHeightPx = h;
                 } catch (RuntimeException e) {
-                    subView = null;
-                    subViewFixedHeightPx = 0;
-                    subViewTempTop = false;
-                    if (!screenOff) noticeSession.onSubtitleDisplayed(displayedMain, displayedSub);
+                    view = null;
+                    viewFixedHeightPx = 0;
+                    Log.w(TAG, "No overlay: " + e.getClass().getSimpleName());
                     return;
                 }
             }
-            subView.setTextLocales(null, subLocale);
-            subView.set("", under, true);
-            if (fixed && subViewFixedHeightPx > 0) {
-                int reqH = subView.measureRequiredHeightPx(screen[0]);
-                int nextH = CaptionView.nextFixedHeightOnOverflow(
-                        subViewFixedHeightPx, reqH, Math.max(1, screen[1] - subMargin));
-                if (nextH > subViewFixedHeightPx) {
-                    try {
-                        wm.removeView(subView);
-                    } catch (IllegalArgumentException ignored) {}
-                    subView.setVerticalEdge(subTop);
-                    try {
-                        wm.addView(subView, overlayParams(subTop, subMargin, nextH));
-                        subViewFixedHeightPx = nextH;
-                    } catch (RuntimeException e) {
-                        subView = null;
-                        subViewFixedHeightPx = 0;
-                        subViewTempTop = false;
-                        if (!screenOff) noticeSession.onSubtitleDisplayed(displayedMain, displayedSub);
-                        return;
-                    }
-                }
-            }
-            boolean subVisible = !under.isEmpty();
-            subView.setVisibility(subVisible ? android.view.View.VISIBLE : android.view.View.INVISIBLE);
-            if (subVisible) {
-                displayedSub = under;
-            }
-        } else if (subView != null) {
-            subView.setVisibility(android.view.View.INVISIBLE);
+            view.setTextLocales(mainLocale, null);
+            view.setTextScaleFactor(1.0f);
+            view.resetChildMargins();
+            view.set(text, "", false);
+        } else if (view != null) {
+            view.setOverlayVisible(false, true);
         }
+
+        boolean subTop = tempSubTop || CaptionView.isSubTop(prefs);
+        int subMargin = tempSubTop ? CaptionView.marginFor(this, "top") : CaptionView.subMargin(this, prefs);
+        if (subView == null) {
+            subView = new CaptionView(this, prefs, CaptionView.MODE_SUB_ONLY);
+            subView.setVerticalEdge(subTop);
+            int h = Math.max(1, screen[1] - subMargin);
+            try {
+                wm.addView(subView, createOverlayParams(CaptionView.MODE_SUB_ONLY, subTop, subMargin, h));
+                subViewFixedHeightPx = h;
+                subViewTempTop = tempSubTop;
+            } catch (RuntimeException e) {
+                subView = null;
+                subViewFixedHeightPx = 0;
+                subViewTempTop = false;
+                if (!screenOff) noticeSession.onSubtitleDisplayed(displayedMain, displayedSub);
+                return;
+            }
+        }
+        subView.setTextLocales(null, subLocale);
+        subView.setTextScaleFactor(1.0f);
+        subView.resetChildMargins();
+        subView.set("", under, true);
+
+        SubtitleLayout.findMaxFittingScale(scale -> {
+            if (!tempSubTop && view != null) view.setTextScaleFactor(scale);
+            subView.setTextScaleFactor(scale);
+            int mainH = (!tempSubTop && view != null && !text.isEmpty()) ? view.measureMainHeightPx(screen[0]) : 0;
+            int subH = !under.isEmpty() ? subView.measureSubHeightPx(screen[0]) : 0;
+            SubtitleLayout.Result r = SubtitleLayout.compute(
+                    screen[0], screen[1], mainPos, subPos, mainScale, subScale, mainH, subH);
+            return r.scale >= 0.999f;
+        });
+
+        if (!tempSubTop && view != null) {
+            boolean mainVisible = !text.isEmpty();
+            view.setOverlayVisible(mainVisible, true);
+            if (mainVisible) displayedMain = text;
+        }
+        boolean subVisible = !under.isEmpty();
+        subView.setOverlayVisible(subVisible, true);
+        if (subVisible) displayedSub = under;
         if (!screenOff) noticeSession.onSubtitleDisplayed(displayedMain, displayedSub);
     }
 
     private void removeSubtitleViewsOnly() {
+        if (phoneOverlay != null) {
+            phoneOverlay.clearSubtitles();
+        }
         WindowManager wm = getSystemService(WindowManager.class);
         if (view != null) {
             try { if (wm != null) wm.removeView(view); } catch (IllegalArgumentException ignored) {}
@@ -3389,6 +3991,11 @@ public class CaptionService extends NotificationListenerService implements Share
     private void hide() {
         removeSubtitleViewsOnly();
         WindowManager wm = getSystemService(WindowManager.class);
+        if (phoneOverlay != null) {
+            try { if (wm != null) wm.removeView(phoneOverlay); } catch (IllegalArgumentException ignored) {}
+            phoneOverlay = null;
+            noticeViewText = null;
+        }
         if (noticeView != null) {
             try { if (wm != null) wm.removeView(noticeView); } catch (IllegalArgumentException ignored) {}
             noticeView = null;

@@ -3,9 +3,6 @@
     <string name="app_name">SubOverlay</string>
     <string name="choose_language">Dil Seçin</string>
     <string name="welcome_title">SubOverlay\'e Hoş Geldiniz</string>
-    <string name="welcome_intro">SubOverlay\'i seçtiğiniz için teşekkürler! Ücretsiz, açık kaynak ve reklamsız.\n- Emby, Jellyfin, Kodi, Plex, Silo ve Stremio ile VLC, mpv ve Next Player gibi giriş gerektirmeyen oynatıcılarda videonun üzerinde senkronize çift altyazı gösterir.\n- Video dosyalarının içindeki ve yanındaki altyazı dosyalarını okur (Platformlar › Diğer Oynatıcılar altında etkinleştirin).\n- Altyazı boyutu, konumu, rengi ve zamanlamasını özelleştirin.\n- Uygulama 20 dilde, altyazılar ise 46 dilde kullanılabilir.\n- Çevrimiçi altyazı bulur, zamanlamayı hizalar (FFsubsync) ve gerektiğinde 20 yapay zeka motoruyla çevirir.\n- TV, telefon ve tabletlerde çalışır.\n- Hesaplarınız ve API anahtarlarınız bu cihazda şifrelenir ve yalnızca seçtiğiniz medya sunucusuna veya yapay zeka sağlayıcısına gönderilir. Çevrimiçi aramada video adı altyazı sitelerine gönderilir.</string>
-    <string name="welcome_body">## 1. Adım: Geliştirici seçeneklerini açın\nKumandadan Ana Sayfa\'ya basıp TV Ayarları\'nı açın:\n- **Fire TV**: Ayarlar › Fire TV\'m (veya Cihaz ve Yazılım) › Hakkında — cihaz adı üzerinde 7 kez OK\'a basın.\n- **Google TV / Android TV**: Ayarlar › Sistem › Hakkında — «Android TV OS derlemesi» üzerinde 7 kez OK\'a basın.\n\n## 2. Adım: Geliştirici seçeneklerinden bir yöntem seçin (bilgisayar gerekmez)\n**Doğrudan bağlantı (Fire TV / Android TV)**\n- **ADB hata ayıklama** veya **Ağ hata ayıklama** seçeneğini açın.\n- Burada «İzinler ve ADB Kurulumu»nu açın ve **Doğrudan bağlantı (Fire TV / Android TV)** seçeneğini seçin.\n- Bağlantı isteği (VPN) çıkınca **Tamam**\'a basın (yalnızca bu TV için yerel olarak bir kez kullanılır, sonra kapanır).\n- «USB hata ayıklamaya izin verilsin mi?» sorusunda **Her zaman izin ver**\'i işaretleyip **Tamam**\'a basın.\n\n**Eşleme kodu (Google TV / Android 11+)**\n- **Kablosuz hata ayıklama**yı açın.\n- Burada «İzinler ve ADB Kurulumu»nu açın, **Eşleme kodu (Google TV / Android 11+)** seçeneğini seçin ve QR kodu telefonunuzla tarayın (adım adım talimatlar için telefon sayfasındaki **Yardım** düğmesine dokunun).\n- TV\'deki 6 haneli kodu girin. VPN gerekmez.\n\nHangisini seçeceğinizden emin değil misiniz? **Kablosuz hata ayıklama**yı açın: «Cihazı eşleme koduyla eşle» varsa **Eşleme kodu**, yoksa **Doğrudan bağlantı** seçin.</string>
-    <string name="welcome_body_mobile">## İzinler\n«İzinler ve ADB Kurulumu» bölümünü açın ve «Diğer uygulamaların üzerinde göster», «Bildirim erişimi» ve «Kullanım erişimi» izinlerini açın. Bir anahtar gri görünüyorsa: Android Ayarları › Uygulamalar › SubOverlay › ⋮ (sağ üst) › Kısıtlanmış ayarlara izin ver.</string>
     <string name="welcome_footer">## Sıfır kaynak israfı\n**Kayan Altyazılar**ı kapattığınızda tüm arka plan hizmetleri tamamen durur.</string>
     <string name="welcome_scroll_hint">▼ Devamı için aşağı kaydırın</string>
     <string name="welcome_start">Başla</string>
@@ -98,7 +95,6 @@
     <string name="adb_direct_title">Doğrudan bağlantı (Fire TV / Android TV)</string>
     <string name="adb_direct_badge">Port 5555</string>
     <string name="adb_pair_title">Eşleme kodu (Google TV / Android 11+)</string>
-    <string name="adb_pair_steps">1. Aynı Wi-Fi\'daki telefonla QR kodu tarayın (tüm adımlar için telefonda Yardım\'a dokunun).\n2. Geliştirici seçenekleri › Kablosuz hata ayıklama › Cihazı eşleme koduyla eşle yolunu açın.\n3. 6 haneli kodu telefona girin; izinler otomatik verilecektir.</string>
     <string name="adb_pair_code_hint">6 haneli eşleme kodu</string>
     <string name="adb_pair_port_hint">Port (isteğe bağlı, bulunamazsa)</string>
     <string name="adb_pair_submit">Eşle ve izin ver</string>
@@ -124,8 +120,6 @@
     <string name="pos_bottom_high">Alt (daha yüksek)</string>
     <string name="pos_top_low">Üst (daha alçak)</string>
     <string name="pos_top_edge">En üst kenar</string>
-    <string name="ai_disclaimer">⚠️ Bu uygulama açık kaynaklıdır. Yapay zeka API anahtarlarınız yalnızca %1$s yerel olarak saklanır ve sadece altyazı çevirisi veya başlık tanıma için seçtiğiniz yapay zeka sağlayıcısına doğrudan gönderilir — başka hiçbir sunucuya yüklenmez. Ücretli bir API kullanıyorsanız kullanımınızı takip edin ve sağlayıcı panelinizden harcama limiti belirleyin. Tüm ücretler, kotalar, çeviri doğruluğu ve üçüncü taraf şartları tamamen sizin sorumluluğunuzdadır; bu uygulama hiçbir sorumluluk kabul etmez.</string>
-    <string name="plat_disclaimer">⚠️ Bu uygulama açık kaynaklıdır. Sunucu adresi, hesap, parola ve belirteçler yalnızca %1$s yerel olarak saklanır ve yalnızca doğrudan seçtiğiniz medya sunucusuna gönderilir — başka hiçbir sunucuya gönderilmez. QR ile giriş yalnızca yerel Wi-Fi ağında çalışır — halka açık ağlarda kullanmayın. Yalnızca erişim yetkiniz olan kitaplıklarla kullanın; uygulama üçüncü taraf hizmet değişiklikleri, hesap güvenliği, telif hakkı veya kullanım risklerinden sorumlu değildir.</string>
     <string name="whats_new_title">SubOverlay v%s Yenilikleri</string>
     <string name="whats_new_loading">Sürüm notları yükleniyor…</string>
     <string name="whats_new_fallback">En son sürüme güncellendi. Tüm sürüm notlarını GitHub\'da görebilirsiniz.</string>
@@ -141,7 +135,6 @@
     <string name="adb_help_btn">Yardım</string>
     <string name="adb_help_title">Rehber: Eşleme kodu (Google TV / Android 11+)</string>
     <string name="adb_help_sub">Google TV veya eşleme kodunu destekleyen Android TV için</string>
-    <string name="adb_help_steps">Geliştirici seçeneklerini açın\nAyarlar › Sistem › Hakkında bölümünde «Android TV OS derlemesi» üzerinde 7 kez OK\'a basın.\n\nKablosuz hata ayıklamayı açın\nAyarlar › Sistem › Geliştirici seçenekleri › Kablosuz hata ayıklama. Bu ağ için izin istenirse «İzin ver» seçin.\n\nKodu gösterin\nKablosuz hata ayıklama içinde «Cihazı eşleme koduyla eşle» seçin. TV 6 haneli bir kod gösterir — bu ekranı açık bırakın.\n\nKodu telefona girin\nBuraya dönün, 6 haneyi yazın ve «Eşle ve izin ver» düğmesine dokunun.\nPort bulunamazsa TV IP adresinde iki noktadan sonraki sayıyı port alanına girin (örn. 192.168.1.20:37123 için 37123).</string>
     <string name="adb_help_note">Bu yöntemde VPN isteği çıkmaz. İzinler verildikten sonra Kablosuz hata ayıklamayı kapatabilirsiniz.</string>
     <string name="adb_help_close">Kapat</string>
     <string name="phone_save_btn">TV\'ye Kaydet</string>
@@ -162,7 +155,6 @@
     <string name="plat_other_subtitle">Girişsiz</string>
     <string name="plat_other_none">0 açık</string>
     <string name="plat_other_short_desc">Giriş gerekmez. Yerel altyazıları okur veya adla arar.</string>
-    <string name="plat_other_desc">Sunucu girişi gerekmez. İstenen dilde yerel altyazı zaten varsa başlık gönderilmez («Önce Çevrimiçi Ara» seçili değilse). Çevrimiçi arama gerektiğinde başlık film veya dizi tanıma için Cinemeta\'ya gönderilir ve gerekirse IMDb kimliğiyle Wikidata\'da başlık doğrulanır (başlık gönderilmez); yalnızca eşleşen başlıklar OpenSubtitles, Subvault, Podnapisi, Xunlei (ve ayarlıysa SubDL/SubSource) üzerinde aranır. Video dosyaları cihazdan asla çıkmaz. Yapay zeka çevirisi kullanıldığında altyazı metni seçilen yapay zeka sağlayıcısına gönderilir; video hâlâ tanınamazsa başlık da gönderilir.</string>
     <string name="plat_other_choose">+ Yüklü başka uygulama seç</string>
     <string name="plat_other_picker_title">Yüklü oynatıcı seç</string>
     <string name="plat_other_picker_empty">Başka başlatılabilir uygulama bulunamadı.</string>
@@ -248,13 +240,10 @@
         <item quantity="other">%d gün</item>
     </plurals>
     <string name="src_cache_cleared">Temizlendi</string>
-    <string name="local_sub_sidecar_privacy_adb">SubOverlay dosya erişimi vermek için yerleşik ADB kurulumunu kullanır. SubOverlay yalnızca video ve altyazı dosyalarını okur; hiçbir dosyayı değiştirmez veya silmez ve videolar cihazınızdan çıkmaz. Yapay zeka çevirisi kullanılırken altyazı metni seçtiğiniz yapay zekaya gönderilir.</string>
     <string name="src_clear_key">Anahtarı Kaldır</string>
     <string name="src_subsource_hint">API KEY almak için subsource.net\'e ücretsiz kaydolun.</string>
     <string name="src_subdl_hint">API KEY almak için subdl.com\'a ücretsiz kaydolun.</string>
     <string name="about_open_browser">Tarayıcıda aç</string>
-    <string name="local_sub_sidecar_privacy">Android «Tüm dosyalara erişim» sayfasını açacaktır. Listede SubOverlay\'i bulup açın. SubOverlay yalnızca video ve altyazı dosyalarını okur — dosyaları değiştirmez veya silmez, videolar cihazınızdan çıkmaz. Yapay zeka çevirisi kullanılırken altyazı metni seçtiğiniz yapay zekaya gönderilir.</string>
-    <string name="local_sub_sidecar_privacy_storage">Android depolama izni isteyecektir. Devam etmek için «İzin ver» seçeneğini seçin. SubOverlay yalnızca video ve altyazı dosyalarını okur — dosyaları değiştirmez veya silmez, videolar cihazınızdan çıkmaz. Yapay zeka çevirisi kullanılırken altyazı metni seçtiğiniz yapay zekaya gönderilir.</string>
     <string name="local_sub_find_app_msg">Dosya erişimi henüz açılmadı. «Tüm dosyalara erişim» listesinde SubOverlay\'i bulup açın.</string>
     <string name="local_sub_open_settings">Ayarları aç</string>
     <string name="local_sub_open_settings_again">Ayarları Tekrar Aç</string>
@@ -290,7 +279,6 @@
     <string name="ai_auto_fallback_title">Kullanılamadığında başka bir yapay zekaya geç</string>
     <string name="ai_auto_fallback_desc">Altyazı metni yapılandırılmış başka bir yapay zekaya gönderilir ve ücret doğurabilir.</string>
     <string name="notice_ai_switched">%1$s geçici olarak kullanılamıyor; %2$s kullanılıyor</string>
-    <string name="welcome_last_step">## Son adım: İzlemeye başlayın\n- Emby, Jellyfin, Kodi, Plex, Silo veya Stremio için: «Platformlar» bölümünden giriş yapın.\n- VLC, mpv, Next Player ve diğer oynatıcılar için: «Platformlar › Diğer Oynatıcılar» bölümünden kullandığınız oynatıcıları açın (varsayılan olarak tümü kapalıdır).\n- Ana ve ikincil altyazı dillerini seçin. Yapay zeka çevirisi gerekiyorsa «Yapay Zeka API» bölümünü ayarlayın.</string>
     <string name="perm_restricted_hint">Anahtar gri görünüyorsa Android Ayarları › Uygulamalar › SubOverlay › ⋮ (sağ üst) › Kısıtlanmış ayarlara izin ver yolunu izleyin.</string>
     <string name="perm_no_settings">Bu cihazda bu izin için bir ayar sayfası bulunmuyor. Android Ayarları\'nı manuel olarak açın veya aşağıdaki «Bilgisayarsız Otomatik Kurulum» seçeneğini kullanın.</string>
     <string name="adb_nocomp_desc_mobile">Gerekli 3 izni verir ve pil optimizasyonunu yoksayma ayarını kısa bir yerel bağlantıyla doğrudan bu cihazda yapar, ardından ADB bağlantısını otomatik keser.</string>
@@ -298,4 +286,7 @@
     <string name="plat_silo_addr_hint">Web arayüzünün 8090 bağlantı noktası yerine Jellyfin uyumlu adresi (varsayılan bağlantı noktası 8096) kullanın.</string>
     <string name="plat_silo_profile_hint">Hesabınızda birden fazla profil varsa kullanıcı adına hesap#profil yazın.</string>
     <string name="local_sub_partial_video_msg">Yalnızca kısmi video erişimine izin verdiniz. Gömülü altyazıları otomatik okumak için Ayarlar\'ı açın ve Fotoğraflar ve videolar için «Tümüne izin ver» seçeneğini seçin.</string>
+    <string name="plat_server_apps_title">Diğer uygulamalar</string>
+    <string name="plat_server_apps_desc">%1$s ile uyumlu üçüncü taraf uygulamaları seçin. %1$s ile uyumlu olmayan uygulamalar etkinleştirilse bile çalışmaz.</string>
+    <string name="notice_no_server_playback">Bu uygulama sunucuya oynatma verisi göndermiyor</string>
 </resources>

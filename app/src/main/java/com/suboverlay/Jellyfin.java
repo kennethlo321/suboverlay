@@ -93,29 +93,18 @@ class Jellyfin implements MediaClient {
     }
 
     @Override public Emby.Playing playing(String shown, long duration, boolean lastTry) throws IOException, JSONException {
+        return playing(shown, duration, lastTry, "", "");
+    }
+
+    @Override public Emby.Playing playing(String shown, long duration, boolean lastTry,
+                                          String buildModel, String globalDeviceName) throws IOException, JSONException {
         JSONArray a = new JSONArray(call("GET", "/Sessions", null, 20000));
-        Emby.Playing best = null, sameLength = null;
-        int fits = 0;
-        for (int i = 0; i < a.length(); i++) {
-            JSONObject s = a.getJSONObject(i);
-            JSONObject item = s.optJSONObject("NowPlayingItem");
-            JSONObject state = s.optJSONObject("PlayState");
-            if (item == null) continue;
-            if (userId != null && !userId.isEmpty() && !userId.equals(s.optString("UserId"))) continue;
-            Emby.Playing p = new Emby.Playing();
-            p.itemId = item.getString("Id");
-            p.music = "Audio".equals(item.optString("MediaType"));
-            if (state != null) {
-                p.sourceId = state.optString("MediaSourceId", null);
-                p.subtitle = state.optInt("SubtitleStreamIndex", -1);
-                p.audio = state.optInt("AudioStreamIndex", -1);
-            }
-            long length = item.optLong("RunTimeTicks") / 10000;
-            int f = Timeline.fit(shown, duration, item.optString("Name"), item.optString("SeriesName"), length);
-            if (f > fits) { best = p; fits = f; }
-            if (!p.music && duration > 0 && Math.abs(length - duration) < 2000) sameLength = p;
-        }
-        return best != null ? best : lastTry ? sameLength : null;
+        return MediaClient.parsePlayingSessions(a, userId, shown, duration, lastTry, buildModel, globalDeviceName);
+    }
+
+    @Override public Emby.Playing playingStrict(String shown, long duration, String buildModel, String globalDeviceName) throws IOException, JSONException {
+        JSONArray a = new JSONArray(call("GET", "/Sessions", null, 20000));
+        return MediaClient.parseStrictTitlePlaying(a, userId, shown, duration, buildModel, globalDeviceName);
     }
 
     /** Polls live playback state for itemId from /Sessions using the HTTP Date header for server-clock skew correction. */
@@ -147,6 +136,7 @@ class Jellyfin implements MediaClient {
 
     @Override public Emby.Playing recent(String shown, long duration) throws IOException, JSONException {
         if (userId == null || userId.isEmpty()) return null;
+        if (duration <= 0L || duration < CaptionService.MIN_VIDEO_DURATION_MS) return null;
         JSONArray a = new JSONObject(call("GET", "/Users/" + userId + "/Items/Resume?MediaTypes=Video&Limit=8", null, 20000))
                 .optJSONArray("Items");
         if (a == null) return null;
@@ -160,6 +150,7 @@ class Jellyfin implements MediaClient {
             fits = f;
             best = new Emby.Playing();
             best.itemId = o.getString("Id");
+            best.music = MediaClient.isMusicOrMusicVideo(o);
         }
         return best;
     }
@@ -183,7 +174,8 @@ class Jellyfin implements MediaClient {
         out.seriesName = item.optString("SeriesName");
         out.season = item.optInt("ParentIndexNumber", 0);
         out.episode = item.optInt("IndexNumber", 0);
-        out.duration = item.optLong("RunTimeTicks") / 10000;
+        out.itemDuration = Math.max(0L, item.optLong("RunTimeTicks", 0L) / 10000L);
+        out.duration = Info.resolveReliableDurationMs(out.mediaSourceDuration, out.itemDuration, 0L, 0L, 0L);
         out.imdb = imdbId(item);
         if (!out.series.isEmpty() && out.imdb.isEmpty()) {
             try {

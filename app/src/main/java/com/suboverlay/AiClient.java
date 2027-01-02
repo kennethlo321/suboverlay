@@ -67,15 +67,154 @@ final class AiClient {
 
     private AiClient() {}
 
+    enum RestoreMode {
+        NONE,
+        CONFIRMED,
+        CONDITIONAL
+    }
+
+    static final class AudioLangInference {
+        final String language;
+        final boolean confident;
+
+        AudioLangInference(String language, boolean confident) {
+            this.language = language == null ? "" : language;
+            this.confident = confident && !this.language.isEmpty();
+        }
+    }
+
+    private static final String RESTORE_ZH_TW = "\n8. 這套作品的原本對白就是中文，提供的字幕是由原對白翻譯成外語的版本。請還原成當地人物在該場景會自然說出的對白，不要逐字翻譯外語。人名、地名、職稱、稱謂用作品原本的寫法，依片名和上下文推斷。不能確定時用自然的說法，不可加入沒有的內容。";
+    private static final String RESTORE_ZH_CN = "\n8. 这套作品的原本对白就是中文，提供的字幕是由原对白翻译成外语的版本。请还原成当地人物在该场景会自然说出的对白，不要逐字翻译外语。人名、地名、职称、称谓用作品原本的写法，依片名和上下文推断。不能确定时用自然的说法，不可加入没有的内容。";
+    private static final String RESTORE_JA = "\n5. この作品の元のセリフは日本語であり、提供された字幕は元のセリフを外国語に翻訳したものです。外国語を直訳せず、その場面で登場人物が自然に話す元の日本語のセリフに復元してください。人名・地名・役職・呼び方は作品本来の表記をタイトルと文脈から推測し、不確かな場合は自然な表現にして、原文にない内容は付け加えないでください。";
+    private static final String RESTORE_KO = "\n5. 이 작품의 원래 대사는 한국어이며, 제공된 자막은 원 대사를 외국어로 번역한 버전입니다. 외국어를 직역하지 말고 해당 장면에서 인물이 자연스럽게 말할 원래 한국어 대사로 복원하세요. 인명·지명·직책·호칭은 작품 제목과 문맥으로 원래 표기를 추론하되, 확실하지 않으면 자연스럽게 표현하고 없는 내용을 덧붙이지 마세요.";
+
+    private static final String RESTORE_CONDITIONAL_ZH_TW = "\n8. 如果這套作品的原本對白是中文，請還原成角色在該場景原本會自然說出的對白，不要逐字翻譯外語；如果這是外語作品，請照常翻譯，人名和地名使用通行譯名，不可改成本地名字，也不可加入沒有的內容。";
+    private static final String RESTORE_CONDITIONAL_ZH_CN = "\n8. 如果这套作品的原本对白是中文，请还原成角色在该场景原本会自然说出的对白，不要逐字翻译外语；如果这是外语作品，请照常翻译，人名和地名使用通行译名，不可改成本地名字，也不可加入没有的内容。";
+    private static final String RESTORE_CONDITIONAL_JA = "\n5. この作品の元のセリフが日本語であれば、外国語を直訳せず登場人物が本来の場面で自然に話す日本語のセリフに復元してください。外国語作品であれば通常通り翻訳し、人名や地名は一般的な訳名を使って日本の名前に変えず、原文にない内容は付け加えないでください。";
+    private static final String RESTORE_CONDITIONAL_KO = "\n5. 이 작품의 원래 대사가 한국어라면 외국어를 직역하지 말고 해당 장면에서 인물이 자연스럽게 말할 원래 한국어 대사로 복원하세요. 외국어 작품이라면 평소처럼 번역하고, 인명과 지명은 통용되는 번역명을 사용하며 현지 이름으로 바꾸거나 없는 내용을 덧붙이지 마세요.";
+
+    private static String restoreGenericFor(String to) {
+        String langName = "en".equals(to) ? "English" : languageName(to);
+        if (langName == null || langName.isEmpty()) langName = "the target language";
+        return "\nThis work's original spoken dialogue is in " + langName
+                + ", and the provided subtitles are a translation of that original dialogue into a foreign language. "
+                + "Restore the lines into natural " + langName
+                + " dialogue that the characters would originally speak in this scene, rather than translating the foreign subtitle literally. "
+                + "Use the work's original names, places, titles, and forms of address inferred from the show title and context. "
+                + "When uncertain, use natural phrasing and never add content that is not there.";
+    }
+
+    private static String restoreConditionalGenericFor(String to) {
+        String langName = "en".equals(to) ? "English" : languageName(to);
+        if (langName == null || langName.isEmpty()) langName = "the target language";
+        return "\nIf this work's original spoken dialogue is in " + langName
+                + ", restore the lines into natural " + langName
+                + " dialogue that the characters would originally speak in this scene rather than translating literally. "
+                + "If it is a foreign-language work, translate normally using standard localized names for characters and places—never replace foreign names with local ones or add content that is not there.";
+    }
+
     static String promptFor(String to, boolean withJsonRule) {
+        return promptFor(to, withJsonRule, RestoreMode.NONE);
+    }
+
+    static String promptFor(String to, boolean withJsonRule, boolean restoreOriginal) {
+        return promptFor(to, withJsonRule, restoreOriginal ? RestoreMode.CONFIRMED : RestoreMode.NONE);
+    }
+
+    static String promptFor(String to, boolean withJsonRule, RestoreMode restoreMode) {
+        RestoreMode mode = restoreMode == null ? RestoreMode.NONE : restoreMode;
         String base;
-        if ("en".equals(to)) base = PROMPT_EN;
-        else if ("zh-CN".equals(to)) base = PROMPT_ZH_CN;
-        else if ("ja".equals(to)) base = PROMPT_JA;
-        else if ("ko".equals(to)) base = PROMPT_KO;
-        else if (to == null || to.isEmpty() || "zh".equals(to) || "zh-TW".equals(to)) base = PROMPT_ZH_TW;
-        else base = genericPromptFor(to);
-        return withJsonRule ? base + JSON_RULE : base;
+        String restore;
+        if ("en".equals(to)) {
+            base = PROMPT_EN;
+            restore = mode == RestoreMode.CONDITIONAL ? restoreConditionalGenericFor("en") : restoreGenericFor("en");
+        } else if ("zh-CN".equals(to)) {
+            base = PROMPT_ZH_CN;
+            restore = mode == RestoreMode.CONDITIONAL ? RESTORE_CONDITIONAL_ZH_CN : RESTORE_ZH_CN;
+        } else if ("ja".equals(to)) {
+            base = PROMPT_JA;
+            restore = mode == RestoreMode.CONDITIONAL ? RESTORE_CONDITIONAL_JA : RESTORE_JA;
+        } else if ("ko".equals(to)) {
+            base = PROMPT_KO;
+            restore = mode == RestoreMode.CONDITIONAL ? RESTORE_CONDITIONAL_KO : RESTORE_KO;
+        } else if (to == null || to.isEmpty() || "zh".equals(to) || "zh-TW".equals(to)) {
+            base = PROMPT_ZH_TW;
+            restore = mode == RestoreMode.CONDITIONAL ? RESTORE_CONDITIONAL_ZH_TW : RESTORE_ZH_TW;
+        } else {
+            base = genericPromptFor(to);
+            restore = mode == RestoreMode.CONDITIONAL ? restoreConditionalGenericFor(to) : restoreGenericFor(to);
+        }
+        String full = mode != RestoreMode.NONE ? (base + restore) : base;
+        return withJsonRule ? full + JSON_RULE : full;
+    }
+
+    /** Returns true when the video's spoken dialogue language and target subtitle language are the same language. */
+    static boolean isSameDialogueLanguage(String audioLang, String targetLang) {
+        String a = normalizeKnownLang(audioLang);
+        if (a.isEmpty()) return false;
+        String t = normalizeKnownLang((targetLang == null || targetLang.isEmpty()) ? "zh-TW" : targetLang);
+        return !t.isEmpty() && a.equals(t);
+    }
+
+    static RestoreMode resolveRestoreMode(String audioLang, boolean confident, String targetLang) {
+        if (!isSameDialogueLanguage(audioLang, targetLang)) return RestoreMode.NONE;
+        return confident ? RestoreMode.CONFIRMED : RestoreMode.CONDITIONAL;
+    }
+
+    /** Infers the video's spoken dialogue language from existing local metadata (no network lookup). */
+    static String inferAudioLanguage(Info info) {
+        return inferAudioLanguageWithConfidence(info).language;
+    }
+
+    static String inferAudioLanguage(String audio, String originalTitle, String title, String seriesName, String name) {
+        return inferAudioLanguageWithConfidence(audio, originalTitle, title, seriesName, name).language;
+    }
+
+    static AudioLangInference inferAudioLanguageWithConfidence(Info info) {
+        if (info == null) return new AudioLangInference("", false);
+        return inferAudioLanguageWithConfidence(info.audio, info.originalTitle, info.title, info.seriesName, info.name);
+    }
+
+    static AudioLangInference inferAudioLanguageWithConfidence(String audio, String originalTitle,
+                                                               String title, String seriesName, String name) {
+        String fromAudio = normalizeKnownLang(audio);
+        if (!fromAudio.isEmpty()) return new AudioLangInference(fromAudio, true);
+        if (originalTitle != null && !originalTitle.trim().isEmpty()) {
+            String fromOrig = inferLangFromScript(originalTitle);
+            return new AudioLangInference(fromOrig, !fromOrig.isEmpty());
+        }
+        for (String candidate : new String[] { seriesName, name, title }) {
+            String inferred = inferLangFromScript(candidate);
+            if (!inferred.isEmpty()) return new AudioLangInference(inferred, false);
+        }
+        return new AudioLangInference("", false);
+    }
+
+    private static String normalizeKnownLang(String code) {
+        String n = Pick.lang(code);
+        if (n.isEmpty() || "und".equals(n) || "unknown".equals(n) || "mul".equals(n)
+                || "zxx".equals(n) || "mis".equals(n) || "qaa".equals(n)) {
+            return "";
+        }
+        return n;
+    }
+
+    private static String inferLangFromScript(String text) {
+        if (text == null || text.isEmpty()) return "";
+        boolean hasHan = false;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if ((c >= 0xAC00 && c <= 0xD7A3) || (c >= 0x1100 && c <= 0x11FF)) return "ko";
+            if ((c >= 0x3040 && c <= 0x309F) || (c >= 0x30A0 && c <= 0x30FF)) return "ja";
+            if (c >= 0x0E00 && c <= 0x0E7F) return "th";
+            if (c >= 0x0900 && c <= 0x097F) return "hi";
+            if (c >= 0x0980 && c <= 0x09FF) return "bn";
+            if (c >= 0x0B80 && c <= 0x0BFF) return "ta";
+            if (c >= 0x0590 && c <= 0x05FF) return "he";
+            if (c >= 0x0370 && c <= 0x03FF) return "el";
+            if (c >= 0x4E00 && c <= 0x9FFF) hasHan = true;
+        }
+        return hasHan ? "zh" : "";
     }
 
     private static String genericPromptFor(String tag) {
@@ -200,20 +339,34 @@ final class AiClient {
     static Map<Integer, String> translate(String providerId, String key, String model, String endpoint,
                                           String to, String show, List<String[]> before, int from,
                                           List<String> lines, List<String> after, int readTimeoutMs) throws IOException, JSONException {
+        return translate(providerId, key, model, endpoint, to, show, before, from, lines, after, readTimeoutMs, "");
+    }
+
+    static Map<Integer, String> translate(String providerId, String key, String model, String endpoint,
+                                          String to, String show, List<String[]> before, int from,
+                                          List<String> lines, List<String> after, int readTimeoutMs, String audioLang) throws IOException, JSONException {
+        return translate(providerId, key, model, endpoint, to, show, before, from, lines, after, readTimeoutMs, audioLang, true);
+    }
+
+    static Map<Integer, String> translate(String providerId, String key, String model, String endpoint,
+                                          String to, String show, List<String[]> before, int from,
+                                          List<String> lines, List<String> after, int readTimeoutMs,
+                                          String audioLang, boolean audioConfident) throws IOException, JSONException {
         AiConfig.Provider p = AiConfig.byId(providerId);
         if (p == null) throw new IOException("No AI provider selected");
         int timeout = readTimeoutMs > 0 ? readTimeoutMs : DEFAULT_READ_TIMEOUT_MS;
+        RestoreMode restoreMode = resolveRestoreMode(audioLang, audioConfident, to);
         boolean useLiveAuto = isAutoModel(p, model, endpoint);
         String resolvedModel = useLiveAuto
                 ? resolveAutoModelLive(p, key, endpoint, false, null)
                 : resolveModel(p, model, endpoint);
         try {
-            return executeTranslate(p, key, resolvedModel, endpoint, to, show, before, from, lines, after, timeout);
+            return executeTranslate(p, key, resolvedModel, endpoint, to, show, before, from, lines, after, timeout, restoreMode);
         } catch (Gemini.Failure e) {
             if (e.modelNotFound() && useLiveAuto) {
                 String refreshed = resolveAutoModelLive(p, key, endpoint, true, resolvedModel);
                 if (refreshed != null && !refreshed.isEmpty() && !refreshed.equals(resolvedModel)) {
-                    return executeTranslate(p, key, refreshed, endpoint, to, show, before, from, lines, after, timeout);
+                    return executeTranslate(p, key, refreshed, endpoint, to, show, before, from, lines, after, timeout, restoreMode);
                 }
             }
             throw e;
@@ -222,14 +375,15 @@ final class AiClient {
 
     private static Map<Integer, String> executeTranslate(AiConfig.Provider p, String key, String resolvedModel, String endpoint,
                                                          String to, String show, List<String[]> before, int from,
-                                                         List<String> lines, List<String> after, int timeout) throws IOException, JSONException {
+                                                         List<String> lines, List<String> after, int timeout,
+                                                         RestoreMode restoreMode) throws IOException, JSONException {
         if ("gemini".equals(p.id)) {
-            return Gemini.translate(key, resolvedModel, to, show, before, from, lines, after, timeout);
+            return Gemini.translate(key, resolvedModel, to, show, before, from, lines, after, timeout, restoreMode);
         }
         if ("deepl".equals(p.id)) {
             return callDeepL(key, resolvedModel, to, from, lines, timeout);
         }
-        String systemPrompt = promptFor(to, true);
+        String systemPrompt = promptFor(to, true, restoreMode);
         String userJson = buildInputJson(show, before, from, lines, after);
         if ("claude".equals(p.id)) {
             return callClaude(key, resolvedModel, systemPrompt, userJson, from, lines.size(), timeout);

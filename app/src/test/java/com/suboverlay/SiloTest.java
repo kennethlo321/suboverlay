@@ -421,10 +421,25 @@ public class SiloTest {
     @Test public void all20LanguagesIncludeSiloStringsAndWelcomeOrder() throws Exception {
         File resDir = resolveResDir();
 
+        File textDir = new File(resDir.getParentFile(), "assets/text");
+        assertTrue("Expected assets/text dir", textDir.isDirectory());
+
         for (String dir : ALL_20_VALUES_DIRS) {
             File xml = new File(new File(resDir, dir), "strings.xml");
             assertTrue("Missing " + xml.getPath(), xml.isFile());
             Map<String, String> map = parseStrings(xml);
+            String lang = "values".equals(dir) ? "en"
+                    : "values-in".equals(dir) ? "id"
+                    : "values-pt-rBR".equals(dir) ? "pt-BR"
+                    : "values-zh-rCN".equals(dir) ? "zh-CN"
+                    : "values-zh-rTW".equals(dir) ? "zh-TW"
+                    : dir.substring("values-".length());
+            File jsonFile = new File(textDir, lang + ".json");
+            assertTrue("Missing " + jsonFile.getPath(), jsonFile.isFile());
+            Map<String, String> longMap = LongText.parseJson(new String(
+                    java.nio.file.Files.readAllBytes(jsonFile.toPath()), java.nio.charset.StandardCharsets.UTF_8));
+            assertNotNull("Invalid JSON: " + jsonFile.getPath(), longMap);
+            map.putAll(longMap);
 
             assertNotNull(dir + " missing plat_silo_addr_hint", map.get("plat_silo_addr_hint"));
             assertFalse(dir + " empty plat_silo_addr_hint", map.get("plat_silo_addr_hint").trim().isEmpty());
@@ -467,9 +482,49 @@ public class SiloTest {
         Map<String, String> map = new HashMap<>();
         for (int i = 0; i < nodes.getLength(); i++) {
             Element el = (Element) nodes.item(i);
-            map.put(el.getAttribute("name"), el.getTextContent());
+            map.put(el.getAttribute("name"), unescapeAndroidString(el.getTextContent()));
         }
         return map;
+    }
+
+    private static String unescapeAndroidString(String raw) {
+        if (raw == null || raw.indexOf('\\') < 0) return raw;
+        StringBuilder sb = new StringBuilder(raw.length());
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (c == '\\' && i + 1 < raw.length()) {
+                char next = raw.charAt(i + 1);
+                if (next == 'n') { sb.append('\n'); i++; }
+                else if (next == 't') { sb.append('\t'); i++; }
+                else if (next == 'r') { sb.append('\r'); i++; }
+                else if (next == '\'') { sb.append('\''); i++; }
+                else if (next == '"') { sb.append('"'); i++; }
+                else if (next == '\\') { sb.append('\\'); i++; }
+                else if (next == '@') { sb.append('@'); i++; }
+                else if (next == '?') { sb.append('?'); i++; }
+                else if (next == 'u' && i + 5 < raw.length()) {
+                    String hex = raw.substring(i + 2, i + 6);
+                    boolean validHex = true;
+                    for (int h = 0; h < 4; h++) {
+                        if (Character.digit(hex.charAt(h), 16) < 0) {
+                            validHex = false;
+                            break;
+                        }
+                    }
+                    if (validHex) {
+                        sb.append((char) Integer.parseInt(hex, 16));
+                        i += 5;
+                    } else {
+                        sb.append(c);
+                    }
+                } else {
+                    sb.append(c);
+                }
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
     }
 
     private interface MiniHandler {

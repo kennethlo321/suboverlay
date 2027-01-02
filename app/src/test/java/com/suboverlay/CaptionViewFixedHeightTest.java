@@ -1,13 +1,15 @@
 package com.suboverlay;
 
 import android.view.Gravity;
+import android.view.View;
 import org.junit.Test;
 
 import static org.junit.Assert.*;
 
 /**
  * Unit tests for TV fixed-height overlay window calculations, device selection,
- * top/bottom alignment, and grow-only overflow rebuild rules.
+ * top/bottom alignment, grow-only overflow rebuild rules, per-cue visibility rules,
+ * and disabled window animations across all overlay windows.
  */
 public class CaptionViewFixedHeightTest {
 
@@ -88,5 +90,49 @@ public class CaptionViewFixedHeightTest {
         assertEquals(available, CaptionView.nextFixedHeightOnOverflow(initial, 1200, available));
         // Once at available screen height, further overflow returns same height (no rebuild loop)
         assertEquals(available, CaptionView.nextFixedHeightOnOverflow(available, 1200, available));
+    }
+
+    @Test
+    public void tvKeepsRootVisibleBetweenCuesAndHidesInnerContentWhenEmpty() {
+        boolean tvFixed = CaptionView.shouldUseFixedOverlayHeight(true, false);
+        assertTrue(CaptionView.keepRootVisibleBetweenCues(tvFixed));
+
+        // Cue showing: root stays VISIBLE and inner text is VISIBLE
+        assertEquals(View.VISIBLE, CaptionView.rootVisibilityFor(tvFixed, true));
+        assertEquals(View.VISIBLE, CaptionView.childVisibilityFor(true, View.GONE));
+        assertTrue(CaptionView.hasVisibleContent(View.VISIBLE, View.VISIBLE, View.GONE));
+
+        // Gap between cues (no subtitle): root stays VISIBLE, inner text is GONE, content hidden
+        assertEquals(View.VISIBLE, CaptionView.rootVisibilityFor(tvFixed, false));
+        assertEquals(View.GONE, CaptionView.childVisibilityFor(false, View.GONE));
+        assertFalse(CaptionView.hasVisibleContent(View.VISIBLE, View.GONE, View.GONE));
+
+        // Next cue showing: root stays VISIBLE (no INVISIBLE -> VISIBLE window transition)
+        assertEquals(View.VISIBLE, CaptionView.rootVisibilityFor(tvFixed, true));
+        assertTrue(CaptionView.hasVisibleContent(View.VISIBLE, View.VISIBLE, View.VISIBLE));
+    }
+
+    @Test
+    public void phoneKeepsOriginalRootVisibilityToggling() {
+        boolean phoneFixed = CaptionView.shouldUseFixedOverlayHeight(false, true);
+        assertFalse(CaptionView.keepRootVisibleBetweenCues(phoneFixed));
+
+        assertEquals(View.VISIBLE, CaptionView.rootVisibilityFor(phoneFixed, true));
+        assertEquals(View.INVISIBLE, CaptionView.rootVisibilityFor(phoneFixed, false));
+        assertFalse(CaptionView.hasVisibleContent(View.INVISIBLE, View.VISIBLE, View.GONE));
+    }
+
+    @Test
+    public void allThreeOverlayWindowTypesDisableWindowAnimations() {
+        int noAnim = R.style.SubOverlay_NoWindowAnimation;
+        assertNotEquals(0, noAnim);
+
+        // Main subtitle window (combined and split)
+        assertEquals(noAnim, CaptionService.overlayWindowAnimationsFor(CaptionView.MODE_BOTH));
+        assertEquals(noAnim, CaptionService.overlayWindowAnimationsFor(CaptionView.MODE_MAIN_ONLY));
+        // Secondary subtitle window
+        assertEquals(noAnim, CaptionService.overlayWindowAnimationsFor(CaptionView.MODE_SUB_ONLY));
+        // Status notice window
+        assertEquals(noAnim, CaptionService.overlayWindowAnimationsFor(CaptionView.MODE_NOTICE));
     }
 }

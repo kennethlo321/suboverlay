@@ -157,7 +157,7 @@ final class PermissionsPage {
         pairCard.setPadding(a.dp(20), a.dp(16), a.dp(20), a.dp(16));
 
         TextView steps = new TextView(a);
-        steps.setText(a.getString(R.string.adb_pair_steps));
+        steps.setText(LongText.get(a, "adb_pair_steps"));
         steps.setTextColor(0xFFE0E5EE);
         steps.setTextSize(14);
         steps.setLineSpacing(a.dp(4), 1f);
@@ -180,7 +180,7 @@ final class PermissionsPage {
                     a.getString(R.string.adb_help_btn),
                     a.getString(R.string.adb_help_title),
                     a.getString(R.string.adb_help_sub),
-                    a.getString(R.string.adb_help_steps),
+                    LongText.get(a, "adb_help_steps"),
                     a.getString(R.string.adb_help_note),
                     a.getString(R.string.adb_help_close),
                     pairTexts,
@@ -209,7 +209,7 @@ final class PermissionsPage {
 
             TextView urlTv = new TextView(a);
             urlTv.setText(a.keyPage.address());
-            urlTv.setTextColor(0xFF7FE0B8);
+            urlTv.setTextColor(GlassUi.WELCOME_SCROLL_HINT);
             urlTv.setTextSize(14);
             urlTv.setTypeface(Typeface.MONOSPACE);
             LinearLayout.LayoutParams urlLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
@@ -261,7 +261,7 @@ final class PermissionsPage {
         adbStatus.setTag("perm_adb_status");
         adbStatus.setTextSize(15);
         adbStatus.setTextColor(Color.WHITE);
-        adbStatus.setBackground(GlassUi.rounded(a, GlassUi.CARD, GlassUi.FOCUS_BORDER, 12, 1));
+        adbStatus.setBackground(GlassUi.rounded(a, GlassUi.CARD, GlassUi.CARD_BORDER, 12, 1));
         adbStatus.setPadding(a.dp(16), a.dp(12), a.dp(16), a.dp(12));
         if (initialStatusMsg != null && !initialStatusMsg.isEmpty()) {
             adbStatus.setVisibility(View.VISIBLE);
@@ -460,7 +460,7 @@ final class PermissionsPage {
         code.setText(cmd);
         code.setTextSize(13);
         code.setTypeface(Typeface.MONOSPACE);
-        code.setTextColor(0xFF7FE0B8);
+        code.setTextColor(GlassUi.MUTED_FOCUSED);
         code.setBackground(GlassUi.rounded(a, GlassUi.CARD, GlassUi.CARD_BORDER, 12, 1));
         code.setPadding(a.dp(16), a.dp(12), a.dp(16), a.dp(12));
         a.page.addView(code, a.row(8));

@@ -107,6 +107,17 @@ final class Gemini {
 
     static Map<Integer, String> translate(String key, String model, String to, String show, List<String[]> before, int from, List<String> lines,
             List<String> after, int readTimeoutMs) throws IOException, JSONException {
+        return translate(key, model, to, show, before, from, lines, after, readTimeoutMs, false);
+    }
+
+    static Map<Integer, String> translate(String key, String model, String to, String show, List<String[]> before, int from, List<String> lines,
+            List<String> after, int readTimeoutMs, boolean restoreOriginal) throws IOException, JSONException {
+        return translate(key, model, to, show, before, from, lines, after, readTimeoutMs,
+                restoreOriginal ? AiClient.RestoreMode.CONFIRMED : AiClient.RestoreMode.NONE);
+    }
+
+    static Map<Integer, String> translate(String key, String model, String to, String show, List<String[]> before, int from, List<String> lines,
+            List<String> after, int readTimeoutMs, AiClient.RestoreMode restoreMode) throws IOException, JSONException {
         JSONObject input = new JSONObject();
         if (show != null && !show.trim().isEmpty()) input.put("show", show.trim());
         JSONArray b = new JSONArray(), l = new JSONArray();
@@ -121,7 +132,7 @@ final class Gemini {
                 .put("lines", new JSONObject().put("type", "array").put("items", line))).put("required", new JSONArray().put("lines"));
         JSONObject body = new JSONObject().put("model", model)
                 .put("store", false)                                    // Google keeps no copy for later retrieval
-                .put("system_instruction", AiClient.promptFor(to, false))
+                .put("system_instruction", AiClient.promptFor(to, false, restoreMode))
                 .put("input", input.toString())
                 .put("response_format", new JSONObject().put("type", "text").put("mime_type", "application/json").put("schema", schema))
                 .put("generation_config", new JSONObject().put("thinking_level", "low").put("max_output_tokens", 24000));

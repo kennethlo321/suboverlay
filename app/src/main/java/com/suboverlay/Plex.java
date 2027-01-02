@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -204,17 +205,322 @@ final class Plex implements MediaClient {
     }
 
     @Override public Emby.Playing playing(String shown, long duration, boolean lastTry) throws IOException, JSONException {
-        JSONObject mc = new JSONObject(get("/status/sessions")).optJSONObject("MediaContainer");
-        return matchList(mc == null ? null : mc.optJSONArray("Metadata"), shown, duration, lastTry);
+        return playing(shown, duration, lastTry, "", "");
+    }
+
+    @Override public Emby.Playing playing(String shown, long duration, boolean lastTry,
+                                          String buildModel, String globalDeviceName) throws IOException, JSONException {
+        return playingInternal(shown, duration, lastTry, false, buildModel, globalDeviceName);
+    }
+
+    @Override public Emby.Playing playingStrict(String shown, long duration,
+                                                String buildModel, String globalDeviceName) throws IOException, JSONException {
+        return playingInternal(shown, duration, false, true, buildModel, globalDeviceName);
+    }
+
+    private Emby.Playing playingInternal(String shown, long duration, boolean lastTry, boolean strict,
+                                         String buildModel, String globalDeviceName) throws IOException, JSONException {
+        try {
+            JSONObject mc = new JSONObject(get("/status/sessions")).optJSONObject("MediaContainer");
+            return matchSessions(mc == null ? null : mc.optJSONArray("Metadata"),
+                    shown, duration, lastTry, strict, buildModel, globalDeviceName);
+        } catch (Emby.Failure f) {
+            // Shared Plex accounts lack permission to read /status/sessions (HTTP 401 or 403).
+            // This does NOT mean sign-in expired: fall back to /library/onDeck and /search.
+            if (f.code == 401 || f.code == 403) {
+                return matchFallbackOnDeckAndSearch(shown, duration);
+            }
+            throw f;
+        }
+    }
+
+    @Override public MediaClient.SessionState sessionState(String itemId) throws IOException, JSONException {
+        try {
+            JSONObject mc = new JSONObject(get("/status/sessions")).optJSONObject("MediaContainer");
+            JSONArray list = mc == null ? null : mc.optJSONArray("Metadata");
+            if (list != null) {
+                for (int i = 0; i < list.length(); i++) {
+                    JSONObject m = list.optJSONObject(i);
+                    if (m == null) continue;
+                    if (itemId != null && !itemId.isEmpty() && !itemId.equals(m.optString("ratingKey"))) continue;
+                    long viewOffset = Math.max(0L, m.optLong("viewOffset", 0L));
+                    JSONObject playerObj = m.optJSONObject("Player");
+                    String pState = playerObj == null ? "" : playerObj.optString("state", "");
+                    boolean paused = "paused".equalsIgnoreCase(pState);
+                    return new MediaClient.SessionState(true, paused, viewOffset, 0L, 0L);
+                }
+            }
+            return new MediaClient.SessionState(false, false, 0L, 0L, 0L);
+        } catch (Emby.Failure f) {
+            if (f.code == 401 || f.code == 403) {
+                return new MediaClient.SessionState(false, false, 0L, 0L, 0L);
+            }
+            throw f;
+        }
     }
 
     @Override public Emby.Playing recent(String shown, long duration) throws IOException, JSONException {
+        if (duration <= 0L || duration < CaptionService.MIN_VIDEO_DURATION_MS) return null;
         JSONObject mc = new JSONObject(get("/library/onDeck")).optJSONObject("MediaContainer");
         return matchList(mc == null ? null : mc.optJSONArray("Metadata"), shown, duration, false);
     }
 
+    private static boolean matchesPlexThisDevice(JSONObject m, String buildModel, String globalDeviceName) {
+        JSONObject player = m == null ? null : m.optJSONObject("Player");
+        if (player == null) return false;
+        return MediaClient.matchesThisDeviceName(player.optString("title"), buildModel, globalDeviceName)
+                || MediaClient.matchesThisDeviceName(player.optString("device"), buildModel, globalDeviceName);
+    }
+
+    /**
+     * Resolves tied strict matches when all entries represent the same movie/episode
+     * (identical non-empty ratingKey OR identical non-empty guid).
+     * Prefers the version whose duration is closest to the target duration, breaking ties by first item.
+     * Returns null when entries have different or missing guids (cannot disambiguate).
+     */
+    private static JSONObject pickSameItemOrNull(List<JSONObject> items, long duration) {
+        if (items == null || items.isEmpty()) return null;
+        if (items.size() == 1) return items.get(0);
+        String firstKey = items.get(0).optString("ratingKey", "").trim();
+        boolean allSameKey = !firstKey.isEmpty();
+        String firstGuid = items.get(0).optString("guid", "").trim();
+        boolean allSameGuid = !firstGuid.isEmpty();
+        for (int i = 1; i < items.size(); i++) {
+            JSONObject m = items.get(i);
+            if (allSameKey && !firstKey.equals(m.optString("ratingKey", "").trim())) {
+                allSameKey = false;
+            }
+            if (allSameGuid && !firstGuid.equals(m.optString("guid", "").trim())) {
+                allSameGuid = false;
+            }
+        }
+        if (!allSameKey && !allSameGuid) return null;
+        JSONObject best = items.get(0);
+        if (duration > 0L) {
+            long bestDiff = Long.MAX_VALUE;
+            for (JSONObject m : items) {
+                long len = m.optLong("duration", 0L);
+                if (len > 0L) {
+                    long diff = Math.abs(len - duration);
+                    if (diff < bestDiff) {
+                        bestDiff = diff;
+                        best = m;
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Matches Plex /status/sessions by title, preferring THIS device on same-title ties.
+     * When strict is true (user-added third-party apps), never falls back to duration-only sameLength
+     * and returns null if multiple distinct items (different ratingKey and different/missing guid)
+     * still tie after device disambiguation.
+     */
+    static Emby.Playing matchSessions(JSONArray list, String shown, long duration, boolean lastTry, boolean strict,
+                                      String buildModel, String globalDeviceName) {
+        if (list == null) return null;
+        boolean untrustedDuration = duration <= 0L || duration < CaptionService.MIN_VIDEO_DURATION_MS;
+        Emby.Playing sameLength = null;
+        int bestTitleFit = 0;
+        int bestDeviceRank = -1;
+        int bestFit = 0;
+        List<Emby.Playing> bestMatches = new ArrayList<>();
+        List<JSONObject> bestRaw = new ArrayList<>();
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject m = list.optJSONObject(i);
+            if (m == null) continue;
+            Emby.Playing p = new Emby.Playing();
+            p.itemId = m.optString("ratingKey");
+            if (p.itemId.isEmpty()) continue;
+            p.music = "track".equalsIgnoreCase(m.optString("type"))
+                    || "musicVideo".equalsIgnoreCase(m.optString("subtype"));
+            long length = m.optLong("duration", 0);
+            String title = m.optString("title");
+            String show = m.optString("grandparentTitle");
+            int titleFit = Timeline.fit(shown, title, show);
+            int f = Timeline.fit(shown, untrustedDuration ? 0L : duration, title, show, length);
+            if (f > 0) {
+                int devRank = matchesPlexThisDevice(m, buildModel, globalDeviceName) ? 1 : 0;
+                boolean better;
+                boolean tied;
+                if (untrustedDuration) {
+                    better = (titleFit > bestTitleFit)
+                            || (titleFit == bestTitleFit && devRank > bestDeviceRank)
+                            || (titleFit == bestTitleFit && devRank == bestDeviceRank && f > bestFit);
+                    tied = (titleFit == bestTitleFit && devRank == bestDeviceRank && f == bestFit);
+                } else {
+                    better = (f > bestFit) || (f == bestFit && devRank > bestDeviceRank);
+                    tied = (f == bestFit && devRank == bestDeviceRank);
+                }
+                if (better) {
+                    bestTitleFit = titleFit;
+                    bestDeviceRank = devRank;
+                    bestFit = f;
+                    bestMatches.clear();
+                    bestRaw.clear();
+                    bestMatches.add(p);
+                    bestRaw.add(m);
+                } else if (tied) {
+                    bestMatches.add(p);
+                    bestRaw.add(m);
+                }
+            }
+            if (!strict && !untrustedDuration && !p.music && duration > 0 && Math.abs(length - duration) < 2000) {
+                sameLength = p;
+            }
+        }
+        if (!bestMatches.isEmpty()) {
+            if (bestMatches.size() == 1) return bestMatches.get(0);
+            if (!strict) return bestMatches.get(0);
+            JSONObject chosen = pickSameItemOrNull(bestRaw, untrustedDuration ? 0L : duration);
+            if (chosen == null) return null;
+            int idx = bestRaw.indexOf(chosen);
+            return idx >= 0 ? bestMatches.get(idx) : bestMatches.get(0);
+        }
+        return (!strict && lastTry) ? sameLength : null;
+    }
+
+    /**
+     * Shared-account fallback when /status/sessions returns 401/403:
+     * 1) /library/onDeck (strict exact title + S/E match)
+     * 2) /search?query=... (strict exact title + S/E match)
+     * Never guesses when >1 distinct item matches and cannot be disambiguated.
+     */
+    private Emby.Playing matchFallbackOnDeckAndSearch(String shown, long duration) throws IOException, JSONException {
+        if (shown == null || shown.replace("|", "").trim().isEmpty()) return null;
+        JSONObject onDeckMc = new JSONObject(get("/library/onDeck")).optJSONObject("MediaContainer");
+        Emby.Playing hit = matchStrictCatalog(onDeckMc == null ? null : onDeckMc.optJSONArray("Metadata"), shown, duration);
+        if (hit != null) return hit;
+
+        GenericMediaClient.ParsedTitle sp = GenericMediaClient.parseTitle(shown);
+        String query = !sp.query.isEmpty() ? sp.query : Silo.primaryTitle(shown);
+        if (query.isEmpty()) return null;
+        String encoded = URLEncoder.encode(query, StandardCharsets.UTF_8.name());
+        JSONObject searchMc = new JSONObject(get("/search?query=" + encoded)).optJSONObject("MediaContainer");
+        return matchStrictCatalog(searchMc == null ? null : searchMc.optJSONArray("Metadata"), shown, duration);
+    }
+
+    private static String normPlex(String s) {
+        if (s == null) return "";
+        return s.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+    }
+
+    /**
+     * Strict catalog matcher for Plex /library/onDeck and /search:
+     * - Title must match EXACTLY (normalized).
+     * - Episodes MUST match season and episode.
+     * - If >1 entry matches, tries trustworthy duration (<5s) or year; if multiple versions share the
+     *   same non-empty guid (e.g. 1080p + 4K libraries), picks the closest duration (or first on tie);
+     *   if guids differ or are missing -> null.
+     */
+    static Emby.Playing matchStrictCatalog(JSONArray list, String shown, long duration) {
+        if (list == null || shown == null || shown.replace("|", "").trim().isEmpty()) return null;
+        GenericMediaClient.ParsedTitle sp = GenericMediaClient.parseTitle(shown);
+        String normQuery = normPlex(sp.query);
+        List<String> shownParts = new ArrayList<>();
+        for (String part : shown.split("\\|")) {
+            String np = normPlex(part);
+            if (!np.isEmpty()) shownParts.add(np);
+        }
+        if (normQuery.isEmpty() && shownParts.isEmpty()) return null;
+
+        List<JSONObject> exactItems = new ArrayList<>();
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject m = list.optJSONObject(i);
+            if (m == null) continue;
+            String ratingKey = m.optString("ratingKey", "");
+            if (ratingKey.isEmpty()) continue;
+            String type = m.optString("type", "");
+            if (!"movie".equalsIgnoreCase(type) && !"episode".equalsIgnoreCase(type)
+                    && !"track".equalsIgnoreCase(type) && !"musicVideo".equalsIgnoreCase(m.optString("subtype", ""))) {
+                continue;
+            }
+            String normTitle = normPlex(m.optString("title"));
+            String normOrig = normPlex(m.optString("originalTitle"));
+            String normShow = normPlex(m.optString("grandparentTitle"));
+            boolean isEpisode = "episode".equalsIgnoreCase(type);
+
+            if (isEpisode) {
+                int s = m.optInt("parentIndex", 0);
+                int e = m.optInt("index", 0);
+                if (sp.season > 0 && sp.episode > 0) {
+                    if (s != sp.season || e != sp.episode) continue;
+                    boolean showExact = !normShow.isEmpty() && (normShow.equals(normQuery) || shownParts.contains(normShow));
+                    boolean epExact = !normTitle.isEmpty() && (normTitle.equals(normQuery) || shownParts.contains(normTitle));
+                    if (!showExact && !epExact) continue;
+                } else {
+                    // Shown has no S/E: require exact episode title AND exact show title if show present
+                    boolean epExact = !normTitle.isEmpty() && (normTitle.equals(normQuery) || shownParts.contains(normTitle));
+                    boolean showExact = normShow.isEmpty() || shownParts.contains(normShow);
+                    if (!epExact || !showExact) continue;
+                }
+            } else {
+                if (sp.season > 0 && sp.episode > 0) continue;
+                boolean titleExact = (!normTitle.isEmpty() && (normTitle.equals(normQuery) || shownParts.contains(normTitle)))
+                        || (!normOrig.isEmpty() && (normOrig.equals(normQuery) || shownParts.contains(normOrig)));
+                if (!titleExact) continue;
+            }
+            exactItems.add(m);
+        }
+        if (exactItems.isEmpty()) return null;
+
+        JSONObject chosen = null;
+        if (exactItems.size() == 1) {
+            chosen = exactItems.get(0);
+        } else {
+            // Prefer items whose full title matches a shown part (e.g. "Wonder Woman 1984" over "Wonder Woman")
+            List<JSONObject> pool = exactItems;
+            List<JSONObject> fullExact = new ArrayList<>();
+            for (JSONObject m : exactItems) {
+                String nt = normPlex(m.optString("title"));
+                String no = normPlex(m.optString("originalTitle"));
+                if ((!nt.isEmpty() && shownParts.contains(nt))
+                        || (!no.isEmpty() && shownParts.contains(no))) {
+                    fullExact.add(m);
+                }
+            }
+            if (fullExact.size() == 1) {
+                chosen = fullExact.get(0);
+            } else if (fullExact.size() > 1) {
+                pool = fullExact;
+            }
+            // Try disambiguating by trustworthy duration (<5s) first, then year
+            boolean trustworthyDur = duration >= CaptionService.MIN_VIDEO_DURATION_MS;
+            long targetDur = trustworthyDur ? duration : 0L;
+            if (chosen == null && trustworthyDur) {
+                List<JSONObject> byDur = new ArrayList<>();
+                for (JSONObject m : pool) {
+                    long len = m.optLong("duration", 0L);
+                    if (len > 0L && Math.abs(len - duration) < 5_000L) byDur.add(m);
+                }
+                if (byDur.size() == 1) chosen = byDur.get(0);
+                else if (byDur.size() > 1) chosen = pickSameItemOrNull(byDur, targetDur);
+            }
+            if (chosen == null && sp.year > 0) {
+                List<JSONObject> byYear = new ArrayList<>();
+                for (JSONObject m : pool) {
+                    if (m.optInt("year", 0) == sp.year) byYear.add(m);
+                }
+                if (byYear.size() == 1) chosen = byYear.get(0);
+                else if (byYear.size() > 1) chosen = pickSameItemOrNull(byYear, targetDur);
+            }
+            if (chosen == null) {
+                chosen = pickSameItemOrNull(pool, targetDur);
+                if (chosen == null) return null;
+            }
+        }
+        Emby.Playing p = new Emby.Playing();
+        p.itemId = chosen.optString("ratingKey");
+        p.music = "track".equalsIgnoreCase(chosen.optString("type"))
+                || "musicVideo".equalsIgnoreCase(chosen.optString("subtype"));
+        return p;
+    }
+
     private Emby.Playing matchList(JSONArray list, String shown, long duration, boolean lastTry) {
         if (list == null) return null;
+        boolean untrustedDuration = duration <= 0L || duration < CaptionService.MIN_VIDEO_DURATION_MS;
         Emby.Playing best = null, sameLength = null;
         int fits = 0;
         for (int i = 0; i < list.length(); i++) {
@@ -222,11 +528,13 @@ final class Plex implements MediaClient {
             if (m == null) continue;
             Emby.Playing p = new Emby.Playing();
             p.itemId = m.optString("ratingKey");
-            p.music = "track".equals(m.optString("type"));
+            p.music = "track".equalsIgnoreCase(m.optString("type"))
+                    || "musicVideo".equalsIgnoreCase(m.optString("subtype"));
             long length = m.optLong("duration", 0);
-            int f = Timeline.fit(shown, duration, m.optString("title"), m.optString("grandparentTitle"), length);
+            int f = Timeline.fit(shown, untrustedDuration ? 0L : duration,
+                    m.optString("title"), m.optString("grandparentTitle"), length);
             if (f > fits) { best = p; fits = f; }
-            if (!p.music && duration > 0 && Math.abs(length - duration) < 2000) sameLength = p;
+            if (!untrustedDuration && !p.music && duration > 0 && Math.abs(length - duration) < 2000) sameLength = p;
         }
         return best != null ? best : lastTry ? sameLength : null;
     }
@@ -244,7 +552,8 @@ final class Plex implements MediaClient {
         out.seriesName = item.optString("grandparentTitle");
         out.season = item.optInt("parentIndex", 0);
         out.episode = item.optInt("index", 0);
-        out.duration = item.optLong("duration", 0);
+        out.itemDuration = Math.max(0L, item.optLong("duration", 0));
+        out.duration = out.itemDuration;
         out.imdb = extractImdb(item);
 
         // If episode has no IMDb GUID, check parent show metadata
@@ -258,7 +567,10 @@ final class Plex implements MediaClient {
 
         JSONArray media = item.optJSONArray("Media");
         if (media != null && media.length() > 0) {
-            JSONArray parts = media.getJSONObject(0).optJSONArray("Part");
+            JSONObject m0 = media.getJSONObject(0);
+            out.mediaSourceDuration = Math.max(0L, m0.optLong("duration", 0L));
+            out.duration = Info.resolveReliableDurationMs(out.mediaSourceDuration, out.itemDuration, 0L, 0L, 0L);
+            JSONArray parts = m0.optJSONArray("Part");
             if (parts != null && parts.length() > 0) {
                 JSONArray streams = parts.getJSONObject(0).optJSONArray("Stream");
                 for (int i = 0; streams != null && i < streams.length(); i++) {

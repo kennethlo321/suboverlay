@@ -15,7 +15,7 @@ Gratis, open-source, tanpa iklan, tanpa komputer.
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · **Bahasa Indonesia** · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`954 KB` · `Android 9+ (TV / Google TV / Ponsel / Tablet)` · `Fire OS 7+` · `Tanpa Root` · `Tanpa PC` · `46 Bahasa Subtitle`
+`947 KB` · `Android 9+ (TV / Google TV / Ponsel / Tablet)` · `Fire OS 7+` · `Tanpa Root` · `Tanpa PC` · `46 Bahasa Subtitle`
 
 </div>
 
@@ -39,7 +39,7 @@ Dalam mode bawaan **Otomatis**, SubOverlay mencari subtitle dengan urutan beriku
 Mengikuti jam pemutaran secara real-time di **Android TV, Fire TV, ponsel, dan tablet Android**:
 
 - **6 platform server resmi:** Emby, Jellyfin, Kodi, Plex, Silo, Stremio.
-- **19 klien pihak ketiga:** Streamyfin, Plezy, Findroid, Wholphin, Fladder, Moonfin, DUNE, Litefin, AFinity, Navigator, OpalPlayer, VoidTV, JellyCine, Swiftly, Jellybeam, JellyPlay, Zerk-Play, Serenity, Maven's Kodi.
+- **19 klien pihak ketiga:** Streamyfin, Plezy, Findroid, Wholphin, Fladder, Moonfin, DUNE, Litefin, AFinity, Navigator, OpalPlayer, VoidTV, JellyCine, Swiftly, Jellybeam, JellyPlay, Zerk-Play, Serenity, Maven's Kodi. Aplikasi Anda tidak ada di daftar? Masuk ke platformnya, lalu tambahkan di **Aplikasi lain**.
 - **16 pemutar lainnya (tanpa login) + pilih aplikasi bebas:** Nuvio, Next Player, VLC, mpv, Just Player, mpvKt, Kazumi, AnymeX, Dartotsu, mpvEx, mpvRx, REX-Player, Shiru, Only Player, LocalViewer, mpvium — plus **+ Pilih aplikasi terpasang lain** untuk pemutar apa pun di perangkat.
 - **Subtitle utama & sekunder** dalam 46 bahasa, digabung atau dipisah (atas & bawah), dengan **6 ketinggian**, **ukuran dari 50% hingga 200%**, **12 warna**, dan penyesuaian **offset waktu** instan.
 - **Subtitle dari file Anda sendiri:** membaca subtitle teks di dalam file **MKV, WebM, MP4, M4V, MOV** dan file **SRT, ASS, SSA, VTT** di samping video, di perangkat atau drive USB. Berfungsi dengan pemutar tanpa login dan nonaktif secara default: aktifkan di **Platform › Pemutar Lain** dan izinkan akses file.
@@ -89,7 +89,7 @@ Jika AI tidak merespons, SubOverlay dapat beralih ke AI lain yang sudah kamu atu
 - **Penyimpanan lokal terenkripsi:** semua kunci API dan token server dienkripsi lokal dengan **AndroidKeyStore AES-256-GCM** dan tidak pernah dikirim ke pihak ketiga.
 - **Pengungkapan pencarian subtitle online:** saat mencari subtitle online, judul video (atau IMDb ID) dikirim ke situs subtitle di atas; mode **Pemutar Lain (Tanpa Login)** juga mengirim judul ke **Cinemeta** (basis data film/serial Stremio) dan hanya mencari ke situs subtitle jika cocok. **Wikidata** mungkin menerima ID IMDb untuk memastikan judul, dan judul yang masih belum dikenali mungkin dikirim ke mesin AI yang kamu atur. **Akun, kata sandi, dan API KEY kamu tidak pernah dikirim ke situs-situs ini.**
 - **Halaman QR lokal saja:** halaman pendamping hanya aktif sementara di LAN rumah pada alamat acak sekali pakai dan langsung ditutup.
-- **Super ringan (954 KB) & tanpa pustaka pihak ketiga:** APK Java murni (954 KB), mendukung **Android 9+ (Android TV / Google TV / Ponsel / Tablet)** & **Fire OS 7+**, open-source, tanpa iklan dan tanpa pelacak.
+- **Super ringan (947 KB) & tanpa pustaka pihak ketiga:** APK Java murni (947 KB), mendukung **Android 9+ (Android TV / Google TV / Ponsel / Tablet)** & **Fire OS 7+**, open-source, tanpa iklan dan tanpa pelacak.
 
 ### 🌏 20 Bahasa Aplikasi, 46 Bahasa Subtitle
 
@@ -211,6 +211,7 @@ SubOverlay gratis, open-source, tanpa iklan dan tanpa pelacakan. Jika aplikasi i
 ## Kredit dan lisensi
 
 - **[Stickman](https://github.com/MohamedNofal/stickman)** oleh [MohamedNofal](https://github.com/MohamedNofal), MIT ([lisensi](../../app/src/main/java/com/suboverlay/adb/LICENSE-stickman.txt)): klien ADB di perangkat, tumpukan TCP ruang pengguna, dan teknik VPN loopback untuk pengaturan tanpa komputer.
+- **Logo**: [LobeHub Icons](https://github.com/lobehub/lobe-icons) ([MIT](../licenses/lobe-icons-MIT.txt)), [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons) ([Apache-2.0](../licenses/dashboard-icons-Apache-2.0.txt)), [Silo](https://siloserver.org).
 
 <div align="center">
 <br>

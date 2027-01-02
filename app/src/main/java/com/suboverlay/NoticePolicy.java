@@ -24,11 +24,34 @@ final class NoticePolicy {
     static final String KEY_AI_RETRYING = "notice_ai_retrying";
     static final String KEY_NO_NETWORK = "notice_no_network";
     static final String KEY_NO_VIDEO = "notice_no_video";
+    static final String KEY_NO_SERVER_PLAYBACK = "notice_no_server_playback";
     static final String KEY_AUTH_EXPIRED = "notice_auth_expired";
     static final String KEY_SUB_FAILED = "notice_sub_failed";
     static final String KEY_SUB_FAILED_CODE = "notice_sub_failed_code";
     static final String KEY_ONLINE_DOWNLOAD_FAILED = "notice_online_download_failed";
     static final String KEY_NO_TEXT_SUBS = "notice_no_text_subs";
+
+    static final int NO_SERVER_PLAYBACK_MISS_THRESHOLD = 4;
+
+    /**
+     * Pure rule for showing the "no playback data reported to server" notice for a user-added
+     * third-party server app. Shows at most once per video, only after consecutive misses when the
+     * server actually responded OK (never on network or auth errors) and playback is active.
+     */
+    static boolean shouldShowNoServerPlaybackNotice(
+            boolean isUserCustomServerApp,
+            boolean serverRespondedOk,
+            boolean hasNetworkOrAuthError,
+            boolean playbackActive,
+            int consecutiveMisses,
+            boolean alreadyShownForVideo) {
+        return isUserCustomServerApp
+                && serverRespondedOk
+                && !hasNetworkOrAuthError
+                && playbackActive
+                && consecutiveMisses >= NO_SERVER_PLAYBACK_MISS_THRESHOLD
+                && !alreadyShownForVideo;
+    }
     static final String KEY_AI_ERR_BAD_KEY = "ai_err_bad_key";
     static final String KEY_AI_ERR_QUOTA = "ai_err_quota";
     static final String KEY_AI_ERR_REGION = "ai_err_region";

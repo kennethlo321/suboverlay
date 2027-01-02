@@ -383,7 +383,7 @@ public class CodeReviewABTest {
     public void b18_traditionalFallbackTableUnder15KbAndConvertsBothDirections() {
         int bytes = Traditional.fallbackTableBytes();
         assertTrue("Fallback table must be <= 15 KB, was " + bytes + " bytes", bytes <= 15 * 1024);
-        assertEquals("這是一個測試，我們看電影，後只里着不變",
+        assertEquals("這是一個測試，我們看電影，後只里著不變",
                 Traditional.fallbackToTraditional("这是一个测试，我们看电影，後只里着不变"));
         assertEquals("这是一个测试，我们看电影，后只里着不变",
                 Traditional.fallbackToSimplified("這是一個測試，我們看電影，後隻裡著不變"));

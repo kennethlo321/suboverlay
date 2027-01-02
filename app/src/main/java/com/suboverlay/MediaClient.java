@@ -67,25 +67,298 @@ interface MediaClient {
     default SessionState sessionState(String itemId) throws IOException, JSONException { return null; }
 
     /**
+     * Device-aware /Sessions query: when title matches a server item but duration disagrees
+     * (e.g. bogus MediaSession duration), prefers the item currently playing on this device.
+     */
+    default Emby.Playing playing(String shown, long duration, boolean lastTry,
+                                 String buildModel, String globalDeviceName)
+            throws IOException, JSONException {
+        return playing(shown, duration, lastTry);
+    }
+
+    /**
+     * Strict title-matched /Sessions query for user-added third-party server apps.
+     * Never falls back to duration-only lastTry or recent(). When multiple sessions match the title,
+     * accepts ONLY a unique session whose DeviceName matches this device; otherwise returns null.
+     */
+    default Emby.Playing playingStrict(String shown, long duration, String buildModel, String globalDeviceName)
+            throws IOException, JSONException {
+        return playing(shown, duration, false);
+    }
+
+    /** True when a server NowPlayingItem is Audio or MusicVideo. */
+    static boolean isMusicOrMusicVideo(org.json.JSONObject item) {
+        if (item == null) return false;
+        if ("Audio".equalsIgnoreCase(item.optString("MediaType", ""))) return true;
+        String type = item.optString("Type", "");
+        return "Audio".equalsIgnoreCase(type) || "MusicVideo".equalsIgnoreCase(type);
+    }
+
+    /**
+     * Matches /Sessions for built-in Emby/Jellyfin clients.
+     * - When MediaSession duration is trustworthy (>= 3 min), keeps exact Timeline.fit duration rules
+     *   (never picking a different episode whose duration disagrees).
+     * - When MediaSession duration is untrusted (<= 0 or < 3 min), ignores duration mismatch and
+     *   prefers the item currently playing on THIS device (matching Build.MODEL / globalDeviceName).
+     */
+    static Emby.Playing parsePlayingSessions(org.json.JSONArray sessions, String userId,
+                                             String shown, long duration, boolean lastTry,
+                                             String buildModel, String globalDeviceName) {
+        if (sessions == null) return null;
+        boolean untrustedDuration = duration <= 0L || duration < CaptionService.MIN_VIDEO_DURATION_MS;
+        Emby.Playing best = null, sameLength = null;
+        int bestTitleFit = 0;
+        int bestDeviceRank = -1;
+        int bestFit = 0;
+        for (int i = 0; i < sessions.length(); i++) {
+            org.json.JSONObject s = sessions.optJSONObject(i);
+            if (s == null) continue;
+            org.json.JSONObject item = s.optJSONObject("NowPlayingItem");
+            org.json.JSONObject state = s.optJSONObject("PlayState");
+            if (item == null) continue;
+            if (userId != null && !userId.isEmpty() && !userId.equals(s.optString("UserId"))) continue;
+            if (isSubOverlayClient(s.optString("Client"))) continue;
+            String itemId = item.optString("Id", "");
+            if (itemId.isEmpty()) continue;
+            Emby.Playing p = new Emby.Playing();
+            p.itemId = itemId;
+            p.music = isMusicOrMusicVideo(item);
+            if (state != null) {
+                p.sourceId = state.optString("MediaSourceId", null);
+                p.subtitle = state.optInt("SubtitleStreamIndex", -1);
+                p.audio = state.optInt("AudioStreamIndex", -1);
+            }
+            long length = item.optLong("RunTimeTicks", 0L) / 10000L;
+            int titleFit = Timeline.fit(shown, item.optString("Name"), item.optString("SeriesName"));
+            int f = Timeline.fit(shown, untrustedDuration ? 0L : duration,
+                    item.optString("Name"), item.optString("SeriesName"), length);
+            if (f > 0) {
+                int devRank = matchesThisDeviceName(s.optString("DeviceName"), buildModel, globalDeviceName) ? 1 : 0;
+                boolean better;
+                if (untrustedDuration) {
+                    better = (titleFit > bestTitleFit)
+                            || (titleFit == bestTitleFit && devRank > bestDeviceRank)
+                            || (titleFit == bestTitleFit && devRank == bestDeviceRank && f > bestFit);
+                } else {
+                    better = (f > bestFit) || (f == bestFit && devRank > bestDeviceRank);
+                }
+                if (better) {
+                    best = p;
+                    bestTitleFit = titleFit;
+                    bestDeviceRank = devRank;
+                    bestFit = f;
+                }
+            }
+            if (!untrustedDuration && !p.music && duration > 0 && Math.abs(length - duration) < 2000) sameLength = p;
+        }
+        return best != null ? best : lastTry ? sameLength : null;
+    }
+
+    /**
      * Optional device-matched /Sessions poll for players whose MediaSession reports STATE_NONE AND metadata=null
-     * (e.g. Jellyfin for Android TV 0.20.3). Requires both Client and DeviceName to match this exact device.
+     * (e.g. Jellyfin for Android TV 0.20.3) or user-added third-party server apps without a MediaSession title.
      */
     default SessionState deviceSession(String pkg, String buildModel, String globalDeviceName) throws IOException, JSONException {
         return null;
     }
 
+    /** True when DeviceName matches either Build.MODEL or Settings.Global.DEVICE_NAME (case-insensitive). */
+    static boolean matchesThisDeviceName(String deviceName, String buildModel, String globalDeviceName) {
+        if (deviceName == null || deviceName.trim().isEmpty()) return false;
+        String dev = deviceName.trim();
+        return (buildModel != null && !buildModel.trim().isEmpty() && dev.equalsIgnoreCase(buildModel.trim()))
+                || (globalDeviceName != null && !globalDeviceName.trim().isEmpty() && dev.equalsIgnoreCase(globalDeviceName.trim()));
+    }
+
+    /** True when a /Sessions Client string belongs to SubOverlay itself. */
+    static boolean isSubOverlayClient(String clientName) {
+        if (clientName == null || clientName.trim().isEmpty()) return false;
+        return clientName.toLowerCase(java.util.Locale.ROOT).contains("suboverlay");
+    }
+
     /**
-     * Strict device + client matcher for metadata-less /Sessions lookup.
+     * True when a /Sessions Client string clearly belongs to SubOverlay or another known built-in app,
+     * used to prevent a user-added third-party app without a title from picking another app's session.
+     */
+    static boolean isKnownOtherClient(String clientName) {
+        if (clientName == null || clientName.trim().isEmpty()) return false;
+        String c = clientName.toLowerCase(java.util.Locale.ROOT).trim();
+        if (c.contains("suboverlay")) return true;
+        if (c.contains("jellyfin android") || c.contains("jellyfin androidtv")
+                || c.contains("jellyfin mobile") || c.contains("jellyfin web")) return true;
+        if (c.contains("emby for android") || c.contains("emby android")
+                || c.contains("emby web") || c.contains("emby theater")) return true;
+        return c.contains("streamyfin") || c.contains("wholphin") || c.contains("findroid")
+                || c.contains("fladder") || c.contains("moonfin") || c.contains("plezy")
+                || c.contains("opal") || c.contains("jellycine") || c.contains("zerk")
+                || c.contains("nuvio") || c.contains("afinity") || c.contains("voidtv")
+                || c.contains("swiftly") || c.contains("jellybeam") || c.contains("jellyplay")
+                || c.contains("litefin") || c.contains("navigator") || c.contains("serenity")
+                || c.contains("kodi") || c.contains("plex");
+    }
+
+    /**
+     * Strict title matcher on /Sessions for user-added third-party server apps:
+     * - Requires a real title match (Timeline.fit > 0); NEVER uses duration-only lastTry or recent().
+     * - Excludes SubOverlay sessions.
+     * - If >1 session matches the best title fit, accepts ONLY the unique match whose DeviceName
+     *   matches this exact device (Build.MODEL or globalDeviceName); otherwise returns null.
+     */
+    static Emby.Playing parseStrictTitlePlaying(org.json.JSONArray sessions, String userId,
+                                                String shown, long duration,
+                                                String buildModel, String globalDeviceName) {
+        if (sessions == null || shown == null || shown.trim().isEmpty()) return null;
+        boolean untrustedDuration = duration <= 0L || duration < CaptionService.MIN_VIDEO_DURATION_MS;
+        int bestTitleFit = 0;
+        int bestDeviceRank = -1;
+        int bestFit = 0;
+        java.util.List<Emby.Playing> bestMatches = new java.util.ArrayList<>();
+        java.util.List<String> bestDeviceNames = new java.util.ArrayList<>();
+        for (int i = 0; i < sessions.length(); i++) {
+            org.json.JSONObject s = sessions.optJSONObject(i);
+            if (s == null) continue;
+            org.json.JSONObject item = s.optJSONObject("NowPlayingItem");
+            if (item == null) continue;
+            if (userId != null && !userId.isEmpty() && !userId.equals(s.optString("UserId"))) continue;
+            if (isSubOverlayClient(s.optString("Client"))) continue;
+
+            long length = item.optLong("RunTimeTicks") / 10000L;
+            int titleFit = Timeline.fit(shown, item.optString("Name"), item.optString("SeriesName"));
+            int f = Timeline.fit(shown, untrustedDuration ? 0L : duration,
+                    item.optString("Name"), item.optString("SeriesName"), length);
+            if (f <= 0) continue;
+
+            Emby.Playing p = new Emby.Playing();
+            p.itemId = item.optString("Id", "");
+            if (p.itemId.isEmpty()) continue;
+            p.music = isMusicOrMusicVideo(item);
+            org.json.JSONObject state = s.optJSONObject("PlayState");
+            if (state != null) {
+                p.sourceId = state.optString("MediaSourceId", null);
+                p.subtitle = state.optInt("SubtitleStreamIndex", -1);
+                p.audio = state.optInt("AudioStreamIndex", -1);
+            }
+            String devName = s.optString("DeviceName", "");
+            int devRank = matchesThisDeviceName(devName, buildModel, globalDeviceName) ? 1 : 0;
+
+            boolean better;
+            boolean tied;
+            if (untrustedDuration) {
+                better = (titleFit > bestTitleFit)
+                        || (titleFit == bestTitleFit && devRank > bestDeviceRank)
+                        || (titleFit == bestTitleFit && devRank == bestDeviceRank && f > bestFit);
+                tied = (titleFit == bestTitleFit && devRank == bestDeviceRank && f == bestFit);
+            } else {
+                better = (f > bestFit) || (f == bestFit && devRank > bestDeviceRank);
+                tied = (f == bestFit && devRank == bestDeviceRank);
+            }
+            if (better) {
+                bestTitleFit = titleFit;
+                bestDeviceRank = devRank;
+                bestFit = f;
+                bestMatches.clear();
+                bestDeviceNames.clear();
+                bestMatches.add(p);
+                bestDeviceNames.add(devName);
+            } else if (tied) {
+                bestMatches.add(p);
+                bestDeviceNames.add(devName);
+            }
+        }
+        if (bestMatches.isEmpty()) return null;
+        if (bestMatches.size() == 1) return bestMatches.get(0);
+
+        java.util.List<Emby.Playing> deviceMatches = new java.util.ArrayList<>();
+        for (int i = 0; i < bestMatches.size(); i++) {
+            if (matchesThisDeviceName(bestDeviceNames.get(i), buildModel, globalDeviceName)) {
+                deviceMatches.add(bestMatches.get(i));
+            }
+        }
+        if (deviceMatches.size() == 1) return deviceMatches.get(0);
+        if (deviceMatches.size() > 1) {
+            return samePlayingItemAndSource(deviceMatches) ? deviceMatches.get(0) : null;
+        }
+        return samePlayingItemAndSource(bestMatches) ? bestMatches.get(0) : null;
+    }
+
+    /** True when all matched sessions refer to the exact same itemId and MediaSourceId. */
+    private static boolean samePlayingItemAndSource(java.util.List<Emby.Playing> list) {
+        if (list == null || list.isEmpty()) return false;
+        Emby.Playing first = list.get(0);
+        String item0 = first.itemId == null ? "" : first.itemId;
+        String src0 = first.sourceId == null ? "" : first.sourceId;
+        for (int i = 1; i < list.size(); i++) {
+            Emby.Playing cur = list.get(i);
+            String itemI = cur.itemId == null ? "" : cur.itemId;
+            String srcI = cur.sourceId == null ? "" : cur.sourceId;
+            if (!item0.equals(itemI) || !src0.equals(srcI)) return false;
+        }
+        return true;
+    }
+
+    /**
+     * Strict device-only video session matcher on /Sessions for user-added third-party server apps
+     * when MediaSession has no title. Accepts ONLY a unique video session whose DeviceName matches
+     * this exact device, excluding SubOverlay and other known built-in clients.
+     */
+    static SessionState parseUserAppDeviceSession(org.json.JSONArray sessions, String userId,
+                                                  String buildModel, String globalDeviceName, long httpDateMs) {
+        if (sessions == null) return new SessionState(false, false, 0L, httpDateMs, 0L);
+        SessionState matched = null;
+        int matchCount = 0;
+        for (int i = 0; i < sessions.length(); i++) {
+            org.json.JSONObject s = sessions.optJSONObject(i);
+            if (s == null) continue;
+            org.json.JSONObject item = s.optJSONObject("NowPlayingItem");
+            if (item == null) continue;
+            if (userId != null && !userId.isEmpty() && !userId.equals(s.optString("UserId"))) continue;
+            String mediaType = item.optString("MediaType", "");
+            if (isMusicOrMusicVideo(item) || "Photo".equals(mediaType) || "Book".equals(mediaType)) continue;
+            if (!matchesThisDeviceName(s.optString("DeviceName"), buildModel, globalDeviceName)) continue;
+            if (isKnownOtherClient(s.optString("Client"))) continue;
+
+            matchCount++;
+            if (matchCount > 1) {
+                return new SessionState(false, false, 0L, httpDateMs, 0L, null, "", 0L, true);
+            }
+            matched = buildSessionStateFromJson(s, item, httpDateMs);
+        }
+        return matched != null ? matched : new SessionState(false, false, 0L, httpDateMs, 0L);
+    }
+
+    static SessionState buildSessionStateFromJson(org.json.JSONObject s, org.json.JSONObject item, long httpDateMs) {
+        Emby.Playing p = new Emby.Playing();
+        p.itemId = item.optString("Id", "");
+        p.music = isMusicOrMusicVideo(item);
+        org.json.JSONObject ps = s.optJSONObject("PlayState");
+        long ticks = 0L;
+        boolean paused = false;
+        if (ps != null) {
+            p.sourceId = ps.optString("MediaSourceId", null);
+            p.subtitle = ps.optInt("SubtitleStreamIndex", -1);
+            p.audio = ps.optInt("AudioStreamIndex", -1);
+            ticks = ps.optLong("PositionTicks", 0L);
+            paused = ps.optBoolean("IsPaused", false);
+        }
+        String checkIn = s.optString("LastPlaybackCheckIn", "");
+        long posMs = computeServerPositionMs(ticks, paused, checkIn, httpDateMs);
+        long durMs = item.optLong("RunTimeTicks", 0L) / 10000L;
+        String series = item.optString("SeriesName", "");
+        String name = item.optString("Name", "");
+        String title = series.isEmpty() ? name
+                : (series + " S" + item.optInt("ParentIndexNumber", 0) + "E" + item.optInt("IndexNumber", 0)
+                + (name.isEmpty() ? "" : " " + name));
+        return new SessionState(true, paused, posMs, httpDateMs, parseIsoUtcMs(checkIn), p, title, durMs, false);
+    }
+
+    /**
+     * Strict device + client matcher for metadata-less /Sessions lookup of built-in apps.
      * Prevents ever picking another device's playback on the same account.
      */
     static boolean matchesDeviceSession(String pkg, String clientName, String deviceName,
                                         String buildModel, String globalDeviceName) {
         if (pkg == null || pkg.isEmpty() || clientName == null || clientName.isEmpty()) return false;
-        if (deviceName == null || deviceName.trim().isEmpty()) return false;
-        String dev = deviceName.trim();
-        boolean deviceMatch = (buildModel != null && !buildModel.trim().isEmpty() && dev.equalsIgnoreCase(buildModel.trim()))
-                || (globalDeviceName != null && !globalDeviceName.trim().isEmpty() && dev.equalsIgnoreCase(globalDeviceName.trim()));
-        if (!deviceMatch) return false;
+        if (!matchesThisDeviceName(deviceName, buildModel, globalDeviceName)) return false;
 
         String p = pkg.toLowerCase(java.util.Locale.ROOT);
         String c = clientName.toLowerCase(java.util.Locale.ROOT);
@@ -119,9 +392,14 @@ interface MediaClient {
     /**
      * Parses an Emby/Jellyfin /Sessions JSON array and returns the unique active video session
      * matching this exact user + client + device. Returns ambiguous=true if >1 session matches.
+     * Built-in apps use strict client+device matching; user-added apps use unique device matching
+     * excluding SubOverlay and other known built-in clients.
      */
     static SessionState parseDeviceSession(org.json.JSONArray sessions, String userId, String pkg,
                                            String buildModel, String globalDeviceName, long httpDateMs) {
+        if (platformsForPackage(pkg).length == 0) {
+            return parseUserAppDeviceSession(sessions, userId, buildModel, globalDeviceName, httpDateMs);
+        }
         if (sessions == null) return new SessionState(false, false, 0L, httpDateMs, 0L);
         SessionState matched = null;
         int matchCount = 0;
@@ -138,28 +416,7 @@ interface MediaClient {
             if (matchCount > 1) {
                 return new SessionState(false, false, 0L, httpDateMs, 0L, null, "", 0L, true);
             }
-            Emby.Playing p = new Emby.Playing();
-            p.itemId = item.optString("Id", "");
-            p.music = false;
-            org.json.JSONObject ps = s.optJSONObject("PlayState");
-            long ticks = 0L;
-            boolean paused = false;
-            if (ps != null) {
-                p.sourceId = ps.optString("MediaSourceId", null);
-                p.subtitle = ps.optInt("SubtitleStreamIndex", -1);
-                p.audio = ps.optInt("AudioStreamIndex", -1);
-                ticks = ps.optLong("PositionTicks", 0L);
-                paused = ps.optBoolean("IsPaused", false);
-            }
-            String checkIn = s.optString("LastPlaybackCheckIn", "");
-            long posMs = computeServerPositionMs(ticks, paused, checkIn, httpDateMs);
-            long durMs = item.optLong("RunTimeTicks", 0L) / 10000L;
-            String series = item.optString("SeriesName", "");
-            String name = item.optString("Name", "");
-            String title = series.isEmpty() ? name
-                    : (series + " S" + item.optInt("ParentIndexNumber", 0) + "E" + item.optInt("IndexNumber", 0)
-                    + (name.isEmpty() ? "" : " " + name));
-            matched = new SessionState(true, paused, posMs, httpDateMs, parseIsoUtcMs(checkIn), p, title, durMs, false);
+            matched = buildSessionStateFromJson(s, item, httpDateMs);
         }
         return matched != null ? matched : new SessionState(false, false, 0L, httpDateMs, 0L);
     }
@@ -293,6 +550,37 @@ interface MediaClient {
         return new String[0];
     }
 
+    /**
+     * Maps a package name to its candidate server platform IDs, combining the built-in list first
+     * with user-selected Emby/Jellyfin third-party apps from ServerAppsConfig (deduplicated).
+     */
+    static String[] platformsForPackage(SharedPreferences prefs, String pkg) {
+        String[] builtIn = platformsForPackage(pkg);
+        if (prefs == null || pkg == null || pkg.isEmpty()) return builtIn;
+        java.util.List<String> userAdded = ServerAppsConfig.platformsForUserPackage(prefs, pkg);
+        if (userAdded.isEmpty()) return builtIn;
+        java.util.LinkedHashSet<String> merged = new java.util.LinkedHashSet<>();
+        for (String id : builtIn) merged.add(id);
+        merged.addAll(userAdded);
+        return merged.toArray(new String[0]);
+    }
+
+    /** True when the package is NOT a built-in server client and was added by the user to Emby or Jellyfin. */
+    static boolean isUserCustomServerApp(SharedPreferences prefs, String pkg) {
+        return prefs != null && pkg != null && !pkg.isEmpty()
+                && platformsForPackage(pkg).length == 0
+                && ServerAppsConfig.isUserAddedForAnyPlatform(prefs, pkg);
+    }
+
+    /** True when the package's mapping to a specific platform comes from user selection rather than built-in list. */
+    static boolean isUserCustomServerPlatform(SharedPreferences prefs, String pkg, String platformId) {
+        if (prefs == null || pkg == null || pkg.isEmpty() || platformId == null) return false;
+        for (String id : platformsForPackage(pkg)) {
+            if (platformId.equals(id)) return false;
+        }
+        return ServerAppsConfig.contains(prefs, platformId, pkg);
+    }
+
     /** True for hybrid apps (e.g. Nuvio) that can play from both Emby/Jellyfin servers and third-party addons. */
     static boolean isHybridAddonPlayer(String pkg) {
         if (pkg == null) return false;
@@ -300,18 +588,28 @@ interface MediaClient {
         return "com.nuvio".equals(p) || p.startsWith("com.nuvio.");
     }
 
+    /**
+     * True when a package should try signed-in servers first and fall back to Other Players if not found:
+     * covers built-in hybrid apps (e.g. Nuvio) and any app enabled in both a signed-in server platform
+     * (including user-added server apps) and Other Players.
+     */
+    static boolean isHybridAddonPlayer(SharedPreferences prefs, String pkg) {
+        if (isHybridAddonPlayer(pkg)) return true;
+        return prefs != null && hasSignedInServer(prefs, pkg) && OtherPlayersConfig.isEnabled(prefs, pkg);
+    }
+
     /** True if the package maps to at least one currently signed-in server platform. */
     static boolean hasSignedInServer(SharedPreferences prefs, String pkg) {
-        for (String id : platformsForPackage(pkg)) {
+        for (String id : platformsForPackage(prefs, pkg)) {
             if (PlatformConfig.isSignedIn(prefs, id)) return true;
         }
         return false;
     }
 
-    /** True if the package has a signed-in server platform that supports /Sessions polling (excludes Silo). */
+    /** True if the package has a signed-in server platform that supports /Sessions polling (excludes Silo and Stremio). */
     static boolean supportsServerSessions(SharedPreferences prefs, String pkg) {
-        for (String id : platformsForPackage(pkg)) {
-            if (!"silo".equals(id) && PlatformConfig.isSignedIn(prefs, id)) return true;
+        for (String id : platformsForPackage(prefs, pkg)) {
+            if (!"silo".equals(id) && !"stremio".equals(id) && PlatformConfig.isSignedIn(prefs, id)) return true;
         }
         return false;
     }
@@ -356,7 +654,7 @@ interface MediaClient {
 
     /** Returns all signed-in candidate server clients for a package, ordered by most recently signed in first. */
     static java.util.List<MediaClient> signedInServersForPackage(SharedPreferences prefs, String pkg) {
-        String[] candidates = platformsForPackage(pkg);
+        String[] candidates = platformsForPackage(prefs, pkg);
         java.util.List<String> signed = new java.util.ArrayList<>();
         for (String id : candidates) {
             if (PlatformConfig.isSignedIn(prefs, id)) signed.add(id);
@@ -397,6 +695,8 @@ interface MediaClient {
         EmbyAdapter(Emby emby) { this.emby = emby; }
         @Override public String platformId() { return "emby"; }
         @Override public Emby.Playing playing(String s, long d, boolean l) throws IOException, JSONException { return emby.playing(s, d, l); }
+        @Override public Emby.Playing playing(String s, long d, boolean l, String m, String g) throws IOException, JSONException { return emby.playing(s, d, l, m, g); }
+        @Override public Emby.Playing playingStrict(String s, long d, String m, String g) throws IOException, JSONException { return emby.playingStrict(s, d, m, g); }
         @Override public Emby.Playing recent(String s, long d) throws IOException, JSONException { return emby.recent(s, d); }
         @Override public Info info(Emby.Playing p) throws IOException, JSONException { return emby.info(p); }
         @Override public String download(String itemId, Emby.Subtitle t) throws IOException { return emby.download(itemId, t); }

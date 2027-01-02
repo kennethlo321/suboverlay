@@ -332,22 +332,21 @@ public class LocalizationTest {
         if (!resDir.isDirectory()) resDir = new File("app/src/main/res");
         assertTrue("Expected res directory at " + resDir.getAbsolutePath(), resDir.isDirectory());
 
-        DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
+        File textDir = new File(resDir.getParentFile(), "assets/text");
+        assertTrue("Expected assets/text dir at " + textDir.getAbsolutePath(), textDir.isDirectory());
         for (String dirName : ALL_20_VALUES_DIRS) {
-            File xmlFile = new File(new File(resDir, dirName), "strings.xml");
-            assertTrue("Missing strings.xml in " + dirName, xmlFile.isFile());
-
-            Document doc = dbf.newDocumentBuilder().parse(xmlFile);
-            String welcomeIntro = null;
-            NodeList nodes = doc.getElementsByTagName("string");
-            for (int i = 0; i < nodes.getLength(); i++) {
-                Element el = (Element) nodes.item(i);
-                if ("welcome_intro".equals(el.getAttribute("name"))) {
-                    welcomeIntro = el.getTextContent();
-                    break;
-                }
-            }
-            assertNotNull("Missing welcome_intro in " + dirName, welcomeIntro);
+            String lang = "values".equals(dirName) ? "en"
+                    : "values-in".equals(dirName) ? "id"
+                    : "values-pt-rBR".equals(dirName) ? "pt-BR"
+                    : "values-zh-rCN".equals(dirName) ? "zh-CN"
+                    : "values-zh-rTW".equals(dirName) ? "zh-TW"
+                    : dirName.substring("values-".length());
+            File jsonFile = new File(textDir, lang + ".json");
+            assertTrue("Missing assets/text JSON for " + dirName, jsonFile.isFile());
+            String raw = new String(java.nio.file.Files.readAllBytes(jsonFile.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+            org.json.JSONObject obj = new org.json.JSONObject(raw);
+            String welcomeIntro = obj.optString("welcome_intro", null);
+            assertNotNull("Missing welcome_intro in " + jsonFile.getName(), welcomeIntro);
             assertTrue("welcome_intro missing '20' in " + dirName + ": " + welcomeIntro,
                     welcomeIntro.contains("20"));
             assertTrue("welcome_intro missing '46' in " + dirName + ": " + welcomeIntro,
@@ -363,6 +362,51 @@ public class LocalizationTest {
                 assertTrue("zh-CN welcome_intro missing 应用界面",
                         welcomeIntro.contains("应用界面"));
                 assertFalse("zh-CN welcome_intro must not contain App", welcomeIntro.contains("App"));
+            }
+        }
+    }
+
+    @Test
+    public void all20LanguagesServerAppsDescContainsPlatformPlaceholder() throws Exception {
+        File resDir = new File("src/main/res");
+        if (!resDir.isDirectory()) {
+            resDir = new File("app/src/main/res");
+        }
+        assertTrue("Expected res directory at " + resDir.getAbsolutePath(), resDir.isDirectory());
+
+        DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
+        for (String dirName : ALL_20_VALUES_DIRS) {
+            File xmlFile = new File(new File(resDir, dirName), "strings.xml");
+            assertTrue("Missing strings.xml in " + dirName, xmlFile.isFile());
+
+            Document doc = dbf.newDocumentBuilder().parse(xmlFile);
+            String desc = null;
+            NodeList nodes = doc.getElementsByTagName("string");
+            for (int i = 0; i < nodes.getLength(); i++) {
+                Element el = (Element) nodes.item(i);
+                if ("plat_server_apps_desc".equals(el.getAttribute("name"))) {
+                    desc = el.getTextContent();
+                    break;
+                }
+            }
+            assertNotNull("Missing plat_server_apps_desc in " + dirName, desc);
+            assertTrue("plat_server_apps_desc missing %1$s in " + dirName + ": " + desc,
+                    desc.contains("%1$s"));
+            if ("values-zh-rTW".equals(dirName)) {
+                assertEquals(
+                        "選擇支援 %1$s 的第三方應用程式。不支援 %1$s 的應用程式，即使開啟也不會生效。",
+                        desc);
+                assertFalse("zh-TW plat_server_apps_desc must not contain 您", desc.contains("您"));
+                assertFalse("zh-TW plat_server_apps_desc must not contain App", desc.contains("App"));
+            } else if ("values-zh-rCN".equals(dirName)) {
+                assertEquals(
+                        "选择支持 %1$s 的第三方应用。不支持 %1$s 的应用，即使开启也不会生效。",
+                        desc);
+            } else if ("values".equals(dirName)) {
+                assertTrue("English plat_server_apps_desc missing expected warning",
+                        desc.contains("Choose third-party apps that support %1$s.")
+                                && desc.contains("support %1$s")
+                                && desc.contains("work even if you turn them on."));
             }
         }
     }

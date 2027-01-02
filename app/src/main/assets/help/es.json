@@ -1,0 +1,109 @@
+{
+    "platforms":  {
+                      "title":  "Cómo usar las plataformas",
+                      "items":  [
+                                    {
+                                        "q":  "¿Por qué iniciar sesión en una plataforma?",
+                                        "a":  "Los subtítulos del video están en la plataforma. Al iniciar sesión, SubOverlay identifica qué estás viendo, obtiene sus subtítulos y los sincroniza. Debes iniciar sesión aquí aunque ya lo hayas hecho en el reproductor, porque las apps no comparten cuentas."
+                                    },
+                                    {
+                                        "q":  "¿Qué son \"{plat_supported_apps}\"?",
+                                        "a":  "Son apps compatibles de fábrica con SubOverlay. Tras iniciar sesión en la plataforma, basta con reproducir un video en cualquiera de ellas para ver los subtítulos."
+                                    },
+                                    {
+                                        "q":  "¿Por qué agregar otra app?",
+                                        "a":  "Hay muchas apps de terceros para estas plataformas y la lista integrada no incluye todas. Si la tuya no aparece, inicia sesión primero en la plataforma y luego actívala en \"{plat_server_apps_title}\". Sin activarla, SubOverlay no mostrará subtítulos."
+                                    },
+                                    {
+                                        "q":  "¿Agregaste la app y sigue sin subtítulos?",
+                                        "a":  "La app debe informar la reproducción al servidor o enviar un título coincidente (con temporada y episodio en series). Las cuentas compartidas de Plex y otras cuentas de Stremio también buscan por título. Si ves \"{notice_no_server_playback}\" o no hay coincidencia, agrégala en \"{plat_other_title}\"."
+                                    },
+                                    {
+                                        "q":  "¿Cuándo usar \"{plat_other_title}\"?",
+                                        "a":  "Úsalo con reproductores como VLC, mpv o Next Player para videos locales, USB o en red. No requiere iniciar sesión: solo activa tu reproductor. Si no está en la lista, agrégalo con \"{plat_other_choose}\"."
+                                    },
+                                    {
+                                        "q":  "¿Cómo leer los subtítulos del archivo?",
+                                        "a":  "En \"{plat_other_title}\", activa \"{local_sub_embedded_title}\" para leer subtítulos de texto dentro del video, o \"{local_sub_sidecar_title}\" para archivos SRT y ASS junto al video o en USB. Ambos requieren permiso de archivos. Todo ocurre en tu dispositivo; el video no se sube."
+                                    },
+                                    {
+                                        "q":  "¿Y si el archivo no tiene subtítulos?",
+                                        "a":  "SubOverlay usa el título del reproductor para identificar la película o serie y buscar en sitios de subtítulos. Si el título es muy corto o impreciso, ve a \"{menu_source}\" para buscar manualmente."
+                                    }
+                                ]
+                  },
+    "source":  {
+                   "title":  "Cómo elegir la fuente de subtítulos",
+                   "items":  [
+                                 {
+                                     "q":  "{src_auto}",
+                                     "a":  "Busca en orden: primero usa los subtítulos del video; si falta tu idioma, busca en línea; y si no encuentra nada, traduce con IA. Si el video ya tiene tu idioma, no busca en línea ni usa IA. Ideal para la mayoría."
+                                 },
+                                 {
+                                     "q":  "{src_online_first}",
+                                     "a":  "Busca primero en línea incluso si el video ya tiene subtítulos. Útil cuando los subtítulos del video tienen errores, mala traducción o desfase. Si no hay uno adecuado en línea, usa los del video."
+                                 },
+                                 {
+                                     "q":  "{src_ai_first}",
+                                     "a":  "Si el video solo tiene subtítulos en otro idioma, los traduce directo con IA sin buscar en línea. Ideal para títulos poco comunes o cuando los subtítulos en línea son malos. Requiere API de IA y usa cuota. Si el video no tiene ningún subtítulo, busca en línea."
+                                 },
+                                 {
+                                     "q":  "{src_autosync}",
+                                     "a":  "Los subtítulos en línea pueden ser de otra versión y adelantarse o retrasarse. Al activarlo, SubOverlay los compara con los subtítulos del video para ajustarlos. Si el video no tiene subtítulos de referencia, ajusta el tiempo manualmente en \"{menu_main_sub}\"."
+                                 },
+                                 {
+                                     "q":  "{src_current_video}",
+                                     "a":  "Úsalo si el subtítulo elegido automáticamente no te convence. Reproduce el video y abre esta opción para cambiar de subtítulo o buscar de nuevo."
+                                 },
+                                 {
+                                     "q":  "{src_online_keys}",
+                                     "a":  "Sin clave ya busca en varios sitios de subtítulos. Al ingresar API KEY gratuitas, también busca en SubDL y SubSource, aumentando las probabilidades de éxito."
+                                 },
+                                 {
+                                     "q":  "{src_cache_limit}",
+                                     "a":  "Los subtítulos descargados y traducidos con IA se guardan en el dispositivo para no repetir el proceso al volver a ver el video. Si superan el límite o llevan tiempo sin usarse, se borran solos."
+                                 },
+                                 {
+                                     "q":  "¿Por qué no se pueden usar los subtítulos del video?",
+                                     "a":  "Algunos videos usan subtítulos de imagen, como PGS. Como no contienen texto, no se pueden redimensionar ni traducir. En esos casos, SubOverlay busca en línea."
+                                 }
+                             ]
+               },
+    "ai":  {
+               "title":  "Cómo funciona la traducción con IA",
+               "items":  [
+                             {
+                                 "q":  "¿Cuándo se usa la IA?",
+                                 "a":  "Cuando ni el video ni internet tienen tu idioma, la IA traduce otro idioma disponible: por ejemplo, de inglés a español. Si el video ya tiene tu idioma, la IA no se usa."
+                             },
+                             {
+                                 "q":  "¿Por qué necesito una API KEY?",
+                                 "a":  "SubOverlay no tiene servidores propios; la traducción la hace el proveedor de IA que elijas. La API KEY es el pase que conecta SubOverlay con tu cuenta en ese proveedor."
+                             },
+                             {
+                                 "q":  "¿Cómo obtengo e ingreso una API KEY?",
+                                 "a":  "Regístrate en el sitio del proveedor, crea una API KEY y cópiala. En TV, elige \"{ai_input_qr}\" para pegarla desde tu teléfono sin escribir con el control remoto."
+                             },
+                             {
+                                 "q":  "¿Tiene algún costo?",
+                                 "a":  "SubOverlay es totalmente gratis. Algunos proveedores ofrecen cuota gratuita y luego pausan el servicio o cobran. Si usas un servicio de pago, fija un límite de gasto en su sitio."
+                             },
+                             {
+                                 "q":  "Si configuro varias IA, ¿cuál se usa?",
+                                 "a":  "Se usa la marcada como \"{ai_active_badge}\". Para cambiar, elige otra IA y pulsa \"{ai_use_provider}\". Puedes dejar el modelo en \"{ai_model_auto}\"."
+                             },
+                             {
+                                 "q":  "¿Volver a ver el video consume más cuota?",
+                                 "a":  "Los subtítulos traducidos se guardan en tu dispositivo y se reutilizan al volver a ver el video. Solo se traducen de nuevo si borras la caché de subtítulos."
+                             },
+                             {
+                                 "q":  "¿Qué hago si la IA deja de funcionar?",
+                                 "a":  "Puede que se agotara la cuota o el servicio esté saturado. Configura dos o más IA y activa \"{ai_auto_fallback_title}\" para cambiar automáticamente. El proveedor de respaldo podría cobrar."
+                             },
+                             {
+                                 "q":  "¿Se puede usar sin API KEY?",
+                                 "a":  "Sí. Ejecuta Ollama en tu computadora, selecciona \"Ollama / Custom\" e ingresa la dirección de tu equipo. La traducción se hará localmente en tu computadora."
+                             }
+                         ]
+           }
+}

@@ -14,18 +14,54 @@ import android.widget.TextView;
 final class Outline extends TextView {
     private int color;
     private boolean drawing;
+    private float baseTextSizePx;
+    private float currentTextSizePx;
+    private float currentScaleFactor = 1.0f;
 
     Outline(Context c, float px, int color) {
         super(c);
         this.color = color;
-        setTextSize(TypedValue.COMPLEX_UNIT_PX, px);
+        this.baseTextSizePx = Math.max(1f, px);
+        this.currentTextSizePx = this.baseTextSizePx;
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, this.baseTextSizePx);
         setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         setGravity(Gravity.CENTER);
         setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
         setIncludeFontPadding(false);
+        setSingleLine(false);
+        setMaxLines(Integer.MAX_VALUE);
+        setEllipsize(null);
+        setHorizontallyScrolling(false);
         setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED);          // two even lines, not a long one and a single word
-        int edge = Math.round(px / 8);
-        setPadding(edge, edge / 2, edge, edge / 2);                     // room for the edge, or it is cut off
+        applyStrokePadding(this.baseTextSizePx);
+    }
+
+    private void applyStrokePadding(float px) {
+        int edge = Math.max(1, Math.round(px / 8f));
+        setPadding(edge, edge / 2, edge, edge / 2);                // room for the edge, or it is cut off
+    }
+
+    /** Updates the unscaled base font size in place (e.g. notice size on rotation) without recreating views. */
+    void setBaseTextSizePx(float px) {
+        float clampedBase = Math.max(1f, px);
+        if (Math.abs(clampedBase - baseTextSizePx) < 0.25f) return;
+        baseTextSizePx = clampedBase;
+        float targetPx = Math.max(1f, baseTextSizePx * currentScaleFactor);
+        currentTextSizePx = targetPx;
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, targetPx);
+        applyStrokePadding(targetPx);
+    }
+
+    /** Temporarily scales font size and stroke padding for oversized cues without modifying saved prefs. */
+    void setScaleFactor(float factor) {
+        float clamped = Math.max(SubtitleLayout.MIN_SCALE, Math.min(1.0f, factor));
+        currentScaleFactor = clamped;
+        float targetPx = Math.max(1f, baseTextSizePx * clamped);
+        if (Math.abs(targetPx - currentTextSizePx) >= 0.25f) {
+            currentTextSizePx = targetPx;
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, targetPx);
+            applyStrokePadding(targetPx);
+        }
     }
 
     void setFillColor(int c) {

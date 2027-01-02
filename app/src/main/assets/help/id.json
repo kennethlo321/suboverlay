@@ -1,0 +1,109 @@
+{
+    "platforms":  {
+                      "title":  "Cara menggunakan Platform",
+                      "items":  [
+                                    {
+                                        "q":  "Mengapa harus masuk ke platform?",
+                                        "a":  "Data subtitle video ada di platform. Setelah masuk, SubOverlay tahu video yang sedang diputar, mengambil subtitlenya, dan menyelaraskan waktu. Meski pemutar sudah masuk, Anda tetap perlu masuk di sini karena aplikasi tidak berbagi akun."
+                                    },
+                                    {
+                                        "q":  "Apa itu \"{plat_supported_apps}\"?",
+                                        "a":  "Aplikasi yang sudah didukung langsung oleh SubOverlay. Setelah masuk ke platform, cukup putar video di salah satu aplikasi ini dan subtitle akan muncul tanpa pengaturan tambahan."
+                                    },
+                                    {
+                                        "q":  "Mengapa perlu menambah aplikasi sendiri?",
+                                        "a":  "Ada banyak aplikasi pihak ketiga untuk platform-platform ini, jadi daftar bawaan tidak mencakup semuanya. Jika aplikasi Anda belum ada, masuk dulu ke platformnya lalu aktifkan di \"{plat_server_apps_title}\". Tanpa diaktifkan, SubOverlay tidak akan menampilkan subtitle."
+                                    },
+                                    {
+                                        "q":  "Sudah tambah aplikasi, tapi masih tanpa subtitle?",
+                                        "a":  "Aplikasi harus melaporkan pemutaran ke server atau memberikan judul yang cocok (beserta musim dan episode untuk serial). Akun Plex bersama dan akun Stremio berbeda juga dicocokkan berdasarkan judul. Jika muncul \"{notice_no_server_playback}\" atau tidak ditemukan, tambahkan ke \"{plat_other_title}\"."
+                                    },
+                                    {
+                                        "q":  "Kapan sebaiknya memakai \"{plat_other_title}\"?",
+                                        "a":  "Cocok untuk pemutar seperti VLC, mpv, atau Next Player saat menonton video lokal, USB, atau jaringan. Tidak perlu masuk—cukup aktifkan pemutar yang dipakai. Jika belum ada di daftar, tambahkan lewat \"{plat_other_choose}\"."
+                                    },
+                                    {
+                                        "q":  "Bagaimana membaca subtitle dari file video?",
+                                        "a":  "Di \"{plat_other_title}\", aktifkan \"{local_sub_embedded_title}\" untuk trek teks di dalam video, atau \"{local_sub_sidecar_title}\" untuk file SRT dan ASS di sebelah video atau USB. Keduanya butuh izin akses file. Semua diproses di perangkat; video tidak diunggah."
+                                    },
+                                    {
+                                        "q":  "Bagaimana jika file video tidak punya subtitle?",
+                                        "a":  "SubOverlay memakai judul dari pemutar untuk mengenali film atau serial, lalu mencari di situs subtitle. Jika judul terlalu singkat atau kurang tepat, buka \"{menu_source}\" untuk mencari manual."
+                                    }
+                                ]
+                  },
+    "source":  {
+                   "title":  "Cara memilih sumber subtitle",
+                   "items":  [
+                                 {
+                                     "q":  "{src_auto}",
+                                     "a":  "Mencari berurutan: subtitle bawaan video dulu, lalu pencarian online jika bahasa Anda tidak ada, dan terakhir terjemahan AI. Jika bahasa Anda sudah ada di video, pencarian online dan AI tidak dipakai. Cocok untuk sebagian besar pengguna."
+                                 },
+                                 {
+                                     "q":  "{src_online_first}",
+                                     "a":  "Mencari online lebih dulu meski video sudah punya subtitle. Berguna saat subtitle video salah ketik, terjemahannya buruk, atau waktunya meleset. Jika tidak ada hasil online yang cocok, subtitle video tetap dipakai."
+                                 },
+                                 {
+                                     "q":  "{src_ai_first}",
+                                     "a":  "Saat video hanya punya bahasa lain, langsung diterjemahkan AI tanpa mencari online dulu. Cocok untuk film langka atau subtitle online yang kurang bagus. Perlu AI API dan memakai kuota AI. Jika video sama sekali tanpa subtitle, tetap mencari online."
+                                 },
+                                 {
+                                     "q":  "{src_autosync}",
+                                     "a":  "Subtitle online mungkin dibuat untuk versi lain sehingga terlalu cepat atau lambat. Saat aktif, SubOverlay membandingkannya dengan subtitle video untuk menyelaraskan waktu. Jika tidak ada subtitle pembanding, atur waktu manual di \"{menu_main_sub}\"."
+                                 },
+                                 {
+                                     "q":  "{src_current_video}",
+                                     "a":  "Gunakan jika subtitle pilihan otomatis kurang cocok. Putar video dulu, lalu buka opsi ini untuk memilih subtitle lain atau mencari ulang."
+                                 },
+                                 {
+                                     "q":  "{src_online_keys}",
+                                     "a":  "Tanpa kunci pun beberapa situs subtitle tetap dicari. Menambahkan API KEY gratis akan menyertakan SubDL dan SubSource sehingga peluang menemukan subtitle lebih besar."
+                                 },
+                                 {
+                                     "q":  "{src_cache_limit}",
+                                     "a":  "Subtitle yang diunduh dan diterjemahkan AI disimpan di perangkat agar saat menonton ulang tidak perlu mengunduh atau menerjemahkan lagi. File yang melebihi batas atau lama tidak dipakai akan dibersihkan otomatis."
+                                 },
+                                 {
+                                     "q":  "Mengapa subtitle di video tidak bisa dipakai?",
+                                     "a":  "Sebagian video memakai subtitle gambar seperti PGS. Karena bukan teks, ukurannya tidak bisa diubah atau diterjemahkan. SubOverlay akan mencari subtitle teks secara online."
+                                 }
+                             ]
+               },
+    "ai":  {
+               "title":  "Cara kerja terjemahan AI",
+               "items":  [
+                             {
+                                 "q":  "Kapan AI digunakan?",
+                                 "a":  "Saat video maupun internet tidak memiliki bahasa Anda, AI menerjemahkan subtitle bahasa lain—misalnya dari Inggris ke Indonesia. Jika bahasa Anda sudah ada di video, AI tidak digunakan."
+                             },
+                             {
+                                 "q":  "Mengapa perlu API KEY?",
+                                 "a":  "SubOverlay tidak memiliki server sendiri; terjemahan diproses oleh penyedia AI yang Anda pilih. API KEY berfungsi sebagai kunci akses ke akun Anda di penyedia tersebut."
+                             },
+                             {
+                                 "q":  "Bagaimana cara mendapat dan mengisi API KEY?",
+                                 "a":  "Daftar di situs penyedia, buat API KEY, lalu salin. Di TV, pilih \"{ai_input_qr}\" untuk menempelkannya dari ponsel tanpa mengetik lewat remote."
+                             },
+                             {
+                                 "q":  "Apakah berbayar?",
+                                 "a":  "SubOverlay sepenuhnya gratis. Sebagian penyedia memberi kuota gratis lalu menjeda atau menagih setelah habis. Untuk layanan berbayar, atur batas biaya di situs penyedia."
+                             },
+                             {
+                                 "q":  "Jika mengatur beberapa AI, mana yang dipakai?",
+                                 "a":  "Yang bertanda \"{ai_active_badge}\". Untuk mengganti, pilih AI lain lalu tekan \"{ai_use_provider}\". Model terjemahan bisa dibiarkan di \"{ai_model_auto}\"."
+                             },
+                             {
+                                 "q":  "Apakah menonton ulang memakai kuota lagi?",
+                                 "a":  "Subtitle hasil terjemahan disimpan di perangkat dan langsung dipakai lagi saat menonton ulang. Terjemahan ulang hanya terjadi jika Anda menghapus cache subtitle."
+                             },
+                             {
+                                 "q":  "Bagaimana jika AI tidak bisa digunakan?",
+                                 "a":  "Mungkin kuota habis atau layanan sibuk. Atur dua AI atau lebih lalu aktifkan \"{ai_auto_fallback_title}\" agar SubOverlay otomatis beralih ke AI lain. Penyedia cadangan mungkin berbayar."
+                             },
+                             {
+                                 "q":  "Bisakah tanpa API KEY?",
+                                 "a":  "Bisa. Jalankan Ollama di komputer Anda sendiri, pilih \"Ollama / Custom\", lalu masukkan alamat komputer Anda. Terjemahan akan berjalan secara lokal di komputer Anda."
+                             }
+                         ]
+           }
+}

@@ -1,0 +1,109 @@
+{
+    "platforms":  {
+                      "title":  "How to use Platforms",
+                      "items":  [
+                                    {
+                                        "q":  "Why sign in to a platform?",
+                                        "a":  "Your video\u0027s subtitle tracks live on the platform. Signing in lets SubOverlay see what you are playing, fetch its subtitles, and stay in sync. You still need to sign in here even if your player is already signed in, because apps cannot share accounts."
+                                    },
+                                    {
+                                        "q":  "What are \"{plat_supported_apps}\"?",
+                                        "a":  "SubOverlay supports these apps out of the box. Once you sign in to the platform, just play a video in any of them and subtitles appear automatically."
+                                    },
+                                    {
+                                        "q":  "Why would I add another app?",
+                                        "a":  "Many third-party apps connect to these platforms, so the built-in list cannot cover them all. If your app is missing, sign in to the platform first, then turn it on under \"{plat_server_apps_title}\". SubOverlay will not show subtitles for it until it is enabled."
+                                    },
+                                    {
+                                        "q":  "Still no subtitles after adding an app?",
+                                        "a":  "The app must report active playback to the server or provide a matching title (with season and episode for shows). Shared Plex accounts and Stremio forks on a different account also match by title. If you see \"{notice_no_server_playback}\" or no match, add it under \"{plat_other_title}\" to search by title."
+                                    },
+                                    {
+                                        "q":  "When should I use \"{plat_other_title}\"?",
+                                        "a":  "Use it with standalone players like VLC, mpv, or Next Player for local, USB, or network videos. No sign-in is needed—just enable your player. If it is not listed, add it with \"{plat_other_choose}\"."
+                                    },
+                                    {
+                                        "q":  "How do I read subtitles from video files?",
+                                        "a":  "In \"{plat_other_title}\", turn on \"{local_sub_embedded_title}\" to read text tracks inside the video, or \"{local_sub_sidecar_title}\" for SRT and ASS files next to the video or on USB. Both need file access permission. Everything stays on your device—videos are never uploaded."
+                                    },
+                                    {
+                                        "q":  "What if the video file has no subtitles?",
+                                        "a":  "SubOverlay uses the title reported by the player to identify the movie or show, then searches online subtitle sites. If the title is too short or inaccurate, open \"{menu_source}\" to search manually."
+                                    }
+                                ]
+                  },
+    "source":  {
+                   "title":  "How to choose a subtitle source",
+                   "items":  [
+                                 {
+                                     "q":  "{src_auto}",
+                                     "a":  "Checks sources in order: the video\u0027s own subtitles first, then online search if your language is missing, and AI translation last. If your language is already in the video, it skips online search and AI. Best for most people."
+                                 },
+                                 {
+                                     "q":  "{src_online_first}",
+                                     "a":  "Searches online first even when the video already has subtitles. Helpful when built-in subtitles have typos, poor translation, or bad timing. If no suitable online match is found, it falls back to the video\u0027s subtitles."
+                                 },
+                                 {
+                                     "q":  "{src_ai_first}",
+                                     "a":  "When the video only has another language, translates it directly with AI without searching online first. Great for niche titles or poor online subtitles. Requires an AI API and uses AI quota. If the video has no subtitles at all, it still searches online."
+                                 },
+                                 {
+                                     "q":  "{src_autosync}",
+                                     "a":  "Online subtitles may be timed for a different release and run early or late. When enabled, SubOverlay aligns them against the video\u0027s own subtitles. If the video has no reference track, adjust timing manually in \"{menu_main_sub}\"."
+                                 },
+                                 {
+                                     "q":  "{src_current_video}",
+                                     "a":  "Use this when the auto-selected subtitle is not a good fit. Start playing the video, then open this option to pick another track or search again."
+                                 },
+                                 {
+                                     "q":  "{src_online_keys}",
+                                     "a":  "SubOverlay searches several subtitle sites without any key. Adding free API KEYs unlocks SubDL and SubSource as well, improving your chance of finding a match."
+                                 },
+                                 {
+                                     "q":  "{src_cache_limit}",
+                                     "a":  "Downloaded and AI-translated subtitles are saved on your device so rewatching does not download or translate them again. Older or excess files are cleaned up automatically."
+                                 },
+                                 {
+                                     "q":  "Why can\u0027t my video\u0027s subtitles be used?",
+                                     "a":  "Some videos use image-based subtitles such as PGS. Because they contain pictures instead of text, they cannot be resized or translated. SubOverlay searches online for text subtitles instead."
+                                 }
+                             ]
+               },
+    "ai":  {
+               "title":  "How AI translation works",
+               "items":  [
+                             {
+                                 "q":  "When is AI used?",
+                                 "a":  "When neither the video nor online sites have your language, AI translates an available subtitle track—for example, from Japanese into English. If your language is already in the video, AI is not used."
+                             },
+                             {
+                                 "q":  "Why do I need an API KEY?",
+                                 "a":  "SubOverlay has no server of its own. Translation is handled by the AI provider you choose, and the API KEY acts like a pass connecting SubOverlay to your account there."
+                             },
+                             {
+                                 "q":  "How do I get and enter an API KEY?",
+                                 "a":  "Sign up on your chosen provider\u0027s website, create an API KEY, and copy it. On TV, choose \"{ai_input_qr}\" to paste it from your phone instead of typing with a remote."
+                             },
+                             {
+                                 "q":  "Does it cost money?",
+                                 "a":  "SubOverlay is completely free. Some providers offer a free allowance and may pause or start charging once it runs out. For paid services, set a spending limit on the provider\u0027s website."
+                             },
+                             {
+                                 "q":  "Which AI is used if I set up several?",
+                                 "a":  "The one marked \"{ai_active_badge}\". To switch, select another AI and choose \"{ai_use_provider}\". You can leave the model on \"{ai_model_auto}\"."
+                             },
+                             {
+                                 "q":  "Does rewatching a video use quota again?",
+                                 "a":  "Translated subtitles are cached on your device and reused when you rewatch—no extra translation is needed unless you clear the subtitle cache."
+                             },
+                             {
+                                 "q":  "What if my AI stops working?",
+                                 "a":  "Your quota may be used up or the service may be busy. Configure two or more AIs and turn on \"{ai_auto_fallback_title}\" so SubOverlay switches automatically. Note that the backup provider may charge."
+                             },
+                             {
+                                 "q":  "Can I use AI without an API KEY?",
+                                 "a":  "Yes. Run Ollama on your own computer, select \"Ollama / Custom\", and enter your computer\u0027s address. Translation will run locally on your computer."
+                             }
+                         ]
+           }
+}

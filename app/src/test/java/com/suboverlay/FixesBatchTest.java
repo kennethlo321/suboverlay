@@ -418,24 +418,28 @@ public class FixesBatchTest {
                 "src_subdl_hint",
                 "src_subsource_hint",
                 "src_clear_key",
-                "src_cache_cleared",
-                "local_sub_sidecar_privacy_adb"
+                "src_cache_cleared"
         };
+        java.io.File textDir = new java.io.File(resDir.getParentFile(), "assets/text");
+        assertTrue("Expected assets/text dir", textDir.isDirectory());
         for (java.io.File dir : dirs) {
             String xml = new String(java.nio.file.Files.readAllBytes(new java.io.File(dir, "strings.xml").toPath()), java.nio.charset.StandardCharsets.UTF_8);
             for (String k : requiredKeys) {
                 assertTrue(dir.getName() + " missing " + k, xml.contains("name=\"" + k + "\""));
             }
+            org.json.JSONObject longJson = new org.json.JSONObject(new String(
+                    java.nio.file.Files.readAllBytes(new java.io.File(textDir, valuesDirToLang(dir.getName()) + ".json").toPath()),
+                    java.nio.charset.StandardCharsets.UTF_8));
+            String adbPrivacy = longJson.optString("local_sub_sidecar_privacy_adb", "");
+            assertFalse(dir.getName() + " missing local_sub_sidecar_privacy_adb in JSON", adbPrivacy.trim().isEmpty());
             if ("values-zh-rTW".equals(dir.getName())) {
                 assertTrue(xml.contains("<string name=\"src_online_keys_desc\">不用填也可以搜尋字幕。填入免費的 API KEY，可多搜尋 SubDL 和 SubSource。</string>"));
                 assertFalse("zh-TW must not mix '金鑰' in src_online_keys_desc", xml.contains("免金鑰"));
-                assertFalse("zh-TW must not use '您'", xml.contains("您"));
-                assertFalse("zh-TW must not use 'App' in local_sub_sidecar_privacy_adb",
-                        xml.substring(xml.indexOf("local_sub_sidecar_privacy_adb")).contains("App"));
+                assertFalse("zh-TW must not use '您'", xml.contains("您") || adbPrivacy.contains("您"));
+                assertFalse("zh-TW must not use 'App' in local_sub_sidecar_privacy_adb", adbPrivacy.contains("App"));
             }
             if ("values-zh-rCN".equals(dir.getName())) {
-                assertFalse("zh-CN must not use 'App' in new strings",
-                        xml.substring(xml.indexOf("local_sub_sidecar_privacy_adb")).contains("App"));
+                assertFalse("zh-CN must not use 'App' in local_sub_sidecar_privacy_adb", adbPrivacy.contains("App"));
             }
             // ai_api_key: zh-TW and zh-CN must be exact "API KEY"; other languages accept case-insensitively (e.g. English "API Key")
             String aiKeyOpen = "<string name=\"ai_api_key\">";
@@ -589,46 +593,67 @@ public class FixesBatchTest {
         assertNotNull(dirs);
         assertEquals("Expected all 20 language resource directories", 20, dirs.length);
 
-        String[] keys = {
-                "local_sub_sidecar_privacy",
-                "local_sub_sidecar_privacy_storage",
+        String[] xmlKeys = {
                 "local_sub_find_app_msg",
                 "local_sub_open_settings_again",
                 "adb_status_port_closed_dialog",
                 "adb_go_pair"
         };
+        String[] jsonKeys = {
+                "local_sub_sidecar_privacy",
+                "local_sub_sidecar_privacy_storage"
+        };
+        java.io.File textDir = new java.io.File(resDir.getParentFile(), "assets/text");
+        assertTrue("Expected assets/text dir", textDir.isDirectory());
         for (java.io.File dir : dirs) {
             String xml = new String(java.nio.file.Files.readAllBytes(new java.io.File(dir, "strings.xml").toPath()),
                     java.nio.charset.StandardCharsets.UTF_8);
-            for (String k : keys) {
+            org.json.JSONObject longJson = new org.json.JSONObject(new String(
+                    java.nio.file.Files.readAllBytes(new java.io.File(textDir, valuesDirToLang(dir.getName()) + ".json").toPath()),
+                    java.nio.charset.StandardCharsets.UTF_8));
+            for (String k : xmlKeys) {
                 int idx = xml.indexOf("name=\"" + k + "\"");
                 assertTrue(dir.getName() + " missing " + k, idx >= 0);
                 String val = xml.substring(idx, xml.indexOf("</string>", idx));
-                if ("local_sub_sidecar_privacy".equals(k)
-                        || "local_sub_sidecar_privacy_storage".equals(k)
-                        || "local_sub_find_app_msg".equals(k)) {
+                if ("local_sub_find_app_msg".equals(k)) {
                     assertTrue(dir.getName() + " " + k + " must mention SubOverlay", val.contains("SubOverlay"));
                 }
+                if ("adb_status_port_closed_dialog".equals(k)) {
+                    assertFalse(dir.getName() + " dialog message must not say 'below'", val.toLowerCase().contains("below"));
+                    assertFalse(dir.getName() + " dialog message must not say '下方'", val.contains("下方"));
+                }
+                if ("values-zh-rTW".equals(dir.getName())) {
+                    assertFalse("zh-TW " + k + " must not use 'App'", val.contains("App"));
+                }
+            }
+            for (String k : jsonKeys) {
+                String val = longJson.optString(k, "");
+                assertFalse(dir.getName() + " missing " + k + " in JSON", val.trim().isEmpty());
+                assertTrue(dir.getName() + " " + k + " must mention SubOverlay", val.contains("SubOverlay"));
                 if ("local_sub_sidecar_privacy_storage".equals(k)) {
                     assertFalse(dir.getName() + " API<30 storage prompt must not mention All files access",
                             val.toLowerCase().contains("all files access"));
                     assertFalse(dir.getName() + " API<30 storage prompt must not mention 所有檔案存取權",
                             val.contains("所有檔案存取權"));
                 }
-                if ("adb_status_port_closed_dialog".equals(k)) {
-                    assertFalse(dir.getName() + " dialog message must not say 'below'", val.toLowerCase().contains("below"));
-                    assertFalse(dir.getName() + " dialog message must not say '下方'", val.contains("下方"));
+                if ("values-zh-rTW".equals(dir.getName())) {
+                    assertFalse("zh-TW " + k + " must not use '您'", val.contains("您"));
+                    assertFalse("zh-TW " + k + " must not use 'App'", val.contains("App"));
                 }
             }
             if ("values-zh-rTW".equals(dir.getName())) {
                 assertFalse("zh-TW must not use '您'", xml.contains("您"));
-                for (String k : keys) {
-                    int idx = xml.indexOf("name=\"" + k + "\"");
-                    String val = xml.substring(idx, xml.indexOf("</string>", idx));
-                    assertFalse("zh-TW " + k + " must not use 'App'", val.contains("App"));
-                }
             }
         }
+    }
+
+    private static String valuesDirToLang(String dirName) {
+        if ("values".equals(dirName)) return "en";
+        if ("values-in".equals(dirName)) return "id";
+        if ("values-pt-rBR".equals(dirName)) return "pt-BR";
+        if ("values-zh-rCN".equals(dirName)) return "zh-CN";
+        if ("values-zh-rTW".equals(dirName)) return "zh-TW";
+        return dirName.startsWith("values-") ? dirName.substring("values-".length()) : dirName;
     }
 
     // -------------------------------------------------------------------------

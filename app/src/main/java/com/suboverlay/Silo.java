@@ -159,6 +159,12 @@ final class Silo extends Jellyfin {
         return null;
     }
 
+    /** For user-added third-party Silo apps: strictly delegates to findVideo() without /Sessions. */
+    @Override public Emby.Playing playingStrict(String shown, long duration, String buildModel, String globalDeviceName)
+            throws IOException, JSONException {
+        return findVideo(shown, "", duration);
+    }
+
     /** Never call /Sessions for Silo. */
     @Override public MediaClient.SessionState sessionState(String itemId) {
         return null;
@@ -202,7 +208,9 @@ final class Silo extends Jellyfin {
                     skip.music = true;
                     return skip;
                 }
-                if (matchesDurationTolerance(item, duration, DIRECT_DURATION_TOLERANCE_RATIO)) {
+                boolean untrustedDur = duration <= 0L || duration < CaptionService.MIN_VIDEO_DURATION_MS;
+                if (matchesDurationTolerance(item, duration, DIRECT_DURATION_TOLERANCE_RATIO)
+                        || (untrustedDur && matchesDisplayedName(shown, item.optString("Name", "")))) {
                     Emby.Playing p = new Emby.Playing();
                     p.itemId = item.optString("Id", directId);
                     p.sourceId = pickBestMediaSourceId(item, duration);
@@ -416,10 +424,15 @@ final class Silo extends Jellyfin {
 
     /**
      * Matches items by exact Name + <2s duration difference + allowed Video Type.
+     * When duration is untrusted (<= 0 or < 3 min), requires an exact name match (plus S/E match if present)
+     * AND strictly requires a unique match (returns null if >1 item matches).
      * When requireUnique is true (Search fallback), returns null unless exactly one item matches.
      */
     static Emby.Playing matchByNameAndDuration(JSONArray items, String shown, long durationMs, boolean requireUnique) {
-        if (items == null || items.length() == 0 || durationMs <= 0) return null;
+        if (items == null || items.length() == 0) return null;
+        boolean untrustedDur = durationMs <= 0L || durationMs < CaptionService.MIN_VIDEO_DURATION_MS;
+        boolean mustBeUnique = requireUnique || untrustedDur;
+        GenericMediaClient.ParsedTitle sp = untrustedDur && shown != null ? GenericMediaClient.parseTitle(shown) : null;
         Emby.Playing matched = null;
         int matchCount = 0;
         for (int i = 0; i < items.length(); i++) {
@@ -428,14 +441,22 @@ final class Silo extends Jellyfin {
             String type = item.optString("Type", "");
             if (!type.isEmpty() && !isAllowedVideoType(type)) continue;
             if (!matchesDisplayedName(shown, item.optString("Name", ""))) continue;
-            if (!hasDurationWithin(item, durationMs, EXACT_DURATION_TOLERANCE_MS)) continue;
+            if (untrustedDur) {
+                if (sp != null && sp.season > 0 && sp.episode > 0) {
+                    int is = item.optInt("ParentIndexNumber", 0);
+                    int ie = item.optInt("IndexNumber", 0);
+                    if (is > 0 && ie > 0 && (is != sp.season || ie != sp.episode)) continue;
+                }
+            } else if (!hasDurationWithin(item, durationMs, EXACT_DURATION_TOLERANCE_MS)) {
+                continue;
+            }
 
             Emby.Playing p = new Emby.Playing();
             p.itemId = item.optString("Id", "");
             if (p.itemId.isEmpty()) continue;
-            p.sourceId = pickBestMediaSourceId(item, durationMs);
+            p.sourceId = pickBestMediaSourceId(item, untrustedDur ? 0L : durationMs);
             matchCount++;
-            if (requireUnique && matchCount > 1) return null;
+            if (mustBeUnique && matchCount > 1) return null;
             if (matched == null) matched = p;
         }
         return matched;

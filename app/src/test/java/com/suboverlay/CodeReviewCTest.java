@@ -498,23 +498,20 @@ public class CodeReviewCTest {
         }
         assertTrue(kimiIdx >= 0 && mmIdx == kimiIdx + 1 && mistralIdx == mmIdx + 1);
 
-        // Verify welcome_intro in all 20 language strings.xml files matches AiConfig.PROVIDERS.length (20)
-        java.io.File resDir = new java.io.File("app/src/main/res");
-        if (!resDir.isDirectory()) resDir = new java.io.File("src/main/res");
-        assertTrue("res dir not found", resDir.isDirectory());
-        java.io.File[] dirs = resDir.listFiles(f -> f.isDirectory() && (f.getName().equals("values") || f.getName().startsWith("values-")));
-        assertNotNull(dirs);
+        // Verify welcome_intro in all 20 language assets/text/*.json files matches AiConfig.PROVIDERS.length (20)
+        java.io.File textDir = new java.io.File("app/src/main/assets/text");
+        if (!textDir.isDirectory()) textDir = new java.io.File("src/main/assets/text");
+        assertTrue("assets/text dir not found", textDir.isDirectory());
+        java.io.File[] jsonFiles = textDir.listFiles(f -> f.isFile() && f.getName().endsWith(".json"));
+        assertNotNull(jsonFiles);
         int checked = 0;
         String expectedCount = String.valueOf(AiConfig.PROVIDERS.length);
-        java.util.regex.Pattern pIntro = java.util.regex.Pattern.compile("<string\\s+name=\"welcome_intro\"[^>]*>(.*?)</string>", java.util.regex.Pattern.DOTALL);
-        for (java.io.File d : dirs) {
-            java.io.File sf = new java.io.File(d, "strings.xml");
-            if (!sf.isFile()) continue;
-            String xml = new String(java.nio.file.Files.readAllBytes(sf.toPath()), java.nio.charset.StandardCharsets.UTF_8);
-            java.util.regex.Matcher m = pIntro.matcher(xml);
-            assertTrue("Missing welcome_intro in " + d.getName(), m.find());
-            String intro = m.group(1);
-            assertTrue("welcome_intro in " + d.getName() + " does not contain " + expectedCount + ": " + intro,
+        for (java.io.File jf : jsonFiles) {
+            String raw = new String(java.nio.file.Files.readAllBytes(jf.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+            org.json.JSONObject obj = new org.json.JSONObject(raw);
+            assertTrue("Missing welcome_intro in " + jf.getName(), obj.has("welcome_intro"));
+            String intro = obj.getString("welcome_intro");
+            assertTrue("welcome_intro in " + jf.getName() + " does not contain " + expectedCount + ": " + intro,
                     intro.contains(expectedCount));
             checked++;
         }

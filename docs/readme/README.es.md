@@ -15,7 +15,7 @@ Gratis, código abierto, sin anuncios y sin necesidad de PC.
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · **Español** · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`954 KB` · `Android 9+ (TV / Google TV / Teléfono / Tablet)` · `Fire OS 7+` · `Sin Root` · `Sin PC` · `46 idiomas de subtítulos`
+`947 KB` · `Android 9+ (TV / Google TV / Teléfono / Tablet)` · `Fire OS 7+` · `Sin Root` · `Sin PC` · `46 idiomas de subtítulos`
 
 </div>
 
@@ -39,7 +39,7 @@ En el modo predeterminado **Automático**, SubOverlay busca los subtítulos en e
 Sigue el reloj de reproducción en tiempo real en **Android TV, Fire TV, teléfonos y tablets Android**:
 
 - **6 plataformas oficiales de servidor:** Emby, Jellyfin, Kodi, Plex, Silo, Stremio.
-- **19 clientes de terceros:** Streamyfin, Plezy, Findroid, Wholphin, Fladder, Moonfin, DUNE, Litefin, AFinity, Navigator, OpalPlayer, VoidTV, JellyCine, Swiftly, Jellybeam, JellyPlay, Zerk-Play, Serenity, Maven's Kodi.
+- **19 clientes de terceros:** Streamyfin, Plezy, Findroid, Wholphin, Fladder, Moonfin, DUNE, Litefin, AFinity, Navigator, OpalPlayer, VoidTV, JellyCine, Swiftly, Jellybeam, JellyPlay, Zerk-Play, Serenity, Maven's Kodi. ¿Tu app no está en la lista? Inicia sesión en la plataforma y añádela en **Otras apps**.
 - **16 otros reproductores (sin inicio de sesión) + selector libre:** Nuvio, Next Player, VLC, mpv, Just Player, mpvKt, Kazumi, AnymeX, Dartotsu, mpvEx, mpvRx, REX-Player, Shiru, Only Player, LocalViewer, mpvium — además de **+ Elegir otra app instalada** para cualquier reproductor del dispositivo.
 - **Subtítulo principal y secundario** en 46 idiomas, juntos o separados (arriba y abajo), con **6 alturas**, **tamaños del 50 % al 200 %**, **12 colores** y ajuste instantáneo de **desfase temporal**.
 - **Subtítulos de tus propios archivos:** lee los subtítulos de texto dentro de archivos **MKV, WebM, MP4, M4V, MOV** y los archivos **SRT, ASS, SSA, VTT** que están junto al vídeo, en el dispositivo o en una unidad USB. Funciona con los reproductores sin inicio de sesión y está desactivado de forma predeterminada: actívalo en **Plataformas › Otros reproductores** y permite el acceso a los archivos.
@@ -89,7 +89,7 @@ Si tu IA deja de responder, SubOverlay puede pasar a otra IA que hayas configura
 - **Almacenamiento local cifrado:** todas las claves API y tokens de servidor se cifran localmente con **AndroidKeyStore AES-256-GCM** y nunca se envían a terceros.
 - **Envío de datos en búsquedas en línea:** al buscar subtítulos en línea, el título del vídeo (o su IMDb ID) se envía a los sitios de subtítulos indicados arriba; el modo **Otros reproductores (sin inicio de sesión)** también envía primero el título a **Cinemeta** (base de datos de cine y series de Stremio) y solo busca en sitios de subtítulos si hay coincidencia. **Wikidata** puede recibir el ID de IMDb para confirmar un título, y un título que siga sin identificarse puede enviarse al motor de IA que hayas configurado. **Tus cuentas, contraseñas y API KEY nunca se envían a estos sitios.**
 - **Páginas QR solo en red local:** la página auxiliar solo escucha en tu LAN doméstica mediante una ruta aleatoria de un solo uso y se cierra al instante.
-- **Ultraligera (954 KB) y sin librerías de terceros:** APK en Java puro (954 KB), compatible con **Android 9+ (Android TV / Google TV / Teléfono / Tablet)** y **Fire OS 7+**, código abierto, sin anuncios ni rastreadores.
+- **Ultraligera (947 KB) y sin librerías de terceros:** APK en Java puro (947 KB), compatible con **Android 9+ (Android TV / Google TV / Teléfono / Tablet)** y **Fire OS 7+**, código abierto, sin anuncios ni rastreadores.
 
 ### 🌏 20 idiomas en la app, 46 idiomas de subtítulos
 
@@ -211,6 +211,7 @@ SubOverlay es gratis, código abierto, sin anuncios ni rastreo. Si mejora tus no
 ## Créditos y licencias
 
 - **[Stickman](https://github.com/MohamedNofal/stickman)** de [MohamedNofal](https://github.com/MohamedNofal), MIT ([licencia](../../app/src/main/java/com/suboverlay/adb/LICENSE-stickman.txt)): cliente ADB en el dispositivo, pila TCP en espacio de usuario y técnica VPN loopback para la configuración sin PC.
+- **Logotipos**: [LobeHub Icons](https://github.com/lobehub/lobe-icons) ([MIT](../licenses/lobe-icons-MIT.txt)), [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons) ([Apache-2.0](../licenses/dashboard-icons-Apache-2.0.txt)), [Silo](https://siloserver.org).
 
 <div align="center">
 <br>

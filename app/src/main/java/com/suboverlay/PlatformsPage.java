@@ -3,6 +3,7 @@ package com.suboverlay;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
@@ -11,6 +12,8 @@ import android.content.pm.ResolveInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
@@ -20,9 +23,13 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -31,6 +38,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import static com.suboverlay.MainActivity.*;
 
@@ -42,23 +50,112 @@ final class PlatformsPage {
         this.a = activity;
     }
 
-    private static final class MaxHeightScrollView extends ScrollView {
-        private int maxHeightPx;
+    static TvHelpFocusWiring computeTvHelpFocusWiring(int helpBtnId, int firstCardId) {
+        return MainActivity.computeTvHelpFocusWiring(helpBtnId, firstCardId);
+    }
 
-        MaxHeightScrollView(Context c) { super(c); }
+    /**
+     * Computes the dual-column split geometry: [leftWidthPx, rightWidthPx, equalHeightPx].
+     * Right pane height always equals the measured left column height.
+     */
+    static int[] computeSplitColumns(int totalWidthPx, int gapPx, int leftMeasuredHeightPx) {
+        int availW = Math.max(0, totalWidthPx - Math.max(0, gapPx));
+        int leftW = availW / 2;
+        int rightW = availW - leftW;
+        int equalH = Math.max(0, leftMeasuredHeightPx);
+        return new int[] { leftW, rightW, equalH };
+    }
 
-        void setMaxHeight(int px) {
-            if (px > 0 && px != maxHeightPx) {
-                maxHeightPx = px;
-                requestLayout();
-            }
+    /**
+     * Computes target scrollY inside the right pane so a focused child is fully visible with margin,
+     * and snaps back to 0 whenever the focused child fits from the top (preventing a half-clipped header).
+     */
+    static int computePaneScrollTargetY(
+            int currentScrollY, int viewportH, int contentH, int childTop, int childBottom, int marginPx) {
+        if (viewportH <= 0 || contentH <= viewportH) return 0;
+        int maxScroll = contentH - viewportH;
+        int m = Math.max(0, marginPx);
+        if (childBottom + m <= viewportH) return 0;
+        int target = Math.max(0, Math.min(currentScrollY, maxScroll));
+        int desiredTop = Math.max(0, childTop - m);
+        int desiredBottom = Math.min(contentH, childBottom + m);
+        if (desiredTop < target) {
+            target = desiredTop;
+        } else if (desiredBottom > target + viewportH) {
+            target = desiredBottom - viewportH;
+        }
+        return Math.max(0, Math.min(target, maxScroll));
+    }
+
+    /**
+     * Custom two-column container: always measures the left column first, then measures the right
+     * scroll pane with MeasureSpec.EXACTLY using the left column's height so both frames match
+     * identically on initial show, platform switches, QR views, and list changes.
+     */
+    private static final class EqualHeightSplitLayout extends ViewGroup {
+        private final int gapPx;
+
+        EqualHeightSplitLayout(Context c, int gapPx) {
+            super(c);
+            this.gapPx = gapPx;
         }
 
         @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            if (maxHeightPx > 0) {
-                heightMeasureSpec = MeasureSpec.makeMeasureSpec(maxHeightPx, MeasureSpec.AT_MOST);
+            int totalW = MeasureSpec.getSize(widthMeasureSpec);
+            int padH = getPaddingLeft() + getPaddingRight();
+            int padV = getPaddingTop() + getPaddingBottom();
+            int innerW = Math.max(0, totalW - padH);
+            if (getChildCount() < 2) {
+                setMeasuredDimension(totalW, padV);
+                return;
             }
-            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+            View left = getChildAt(0);
+            View right = getChildAt(1);
+            int[] cols = computeSplitColumns(innerW, gapPx, 0);
+            left.measure(
+                    MeasureSpec.makeMeasureSpec(cols[0], MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            int[] measured = computeSplitColumns(innerW, gapPx, left.getMeasuredHeight());
+            right.measure(
+                    MeasureSpec.makeMeasureSpec(measured[1], MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(measured[2], MeasureSpec.EXACTLY));
+            setMeasuredDimension(totalW, measured[2] + padV);
+        }
+
+        @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            if (getChildCount() < 2) return;
+            View left = getChildAt(0);
+            View right = getChildAt(1);
+            int pl = getPaddingLeft();
+            int pt = getPaddingTop();
+            int lw = left.getMeasuredWidth();
+            left.layout(pl, pt, pl + lw, pt + left.getMeasuredHeight());
+            int rx = pl + lw + gapPx;
+            right.layout(rx, pt, rx + right.getMeasuredWidth(), pt + right.getMeasuredHeight());
+        }
+    }
+
+    /** ScrollView for the fixed-height right pane that keeps focused rows fully visible and top headers unclipped. */
+    private static final class PaneScrollView extends ScrollView {
+        private final int focusMarginPx;
+
+        PaneScrollView(Context c, int focusMarginPx) {
+            super(c);
+            this.focusMarginPx = focusMarginPx;
+        }
+
+        @Override public boolean requestChildRectangleOnScreen(View child, android.graphics.Rect rectangle, boolean immediate) {
+            if (getChildCount() == 0) return super.requestChildRectangleOnScreen(child, rectangle, immediate);
+            int viewportH = getHeight() - getPaddingTop() - getPaddingBottom();
+            int contentH = getChildAt(0).getHeight();
+            if (viewportH <= 0 || contentH <= viewportH) return false;
+            android.graphics.Rect r = new android.graphics.Rect(rectangle);
+            offsetDescendantRectToMyCoords(child, r);
+            int targetY = computePaneScrollTargetY(getScrollY(), viewportH, contentH, r.top, r.bottom, focusMarginPx);
+            if (targetY == getScrollY()) return false;
+            if (immediate) scrollTo(0, targetY);
+            else smoothScrollTo(0, targetY);
+            return true;
         }
     }
 
@@ -71,36 +168,36 @@ final class PlatformsPage {
         boolean isOther = "other".equals(selectedId);
         boolean isTv = CaptionService.isTelevision(a);
         Runnable goBack = inlineQr ? () -> showPlatforms(selectedId, false, "plat_qr") : a::showMain;
-        a.start(a.getString(R.string.menu_platforms), goBack);
+        a.start(a.getString(R.string.menu_platforms), null, goBack);
+        TextView helpBtn = a.addTitleWithHelp(a.getString(R.string.menu_platforms), HelpContent.PAGE_PLATFORMS, isTv);
         a.pageRebuilder = () -> showPlatforms(selectedId, inlineQr, focusTag);
         PlatformConfig.Platform selected = isOther ? null : PlatformConfig.byId(selectedId);
 
-        LinearLayout split = new LinearLayout(a);
-        split.setOrientation(LinearLayout.HORIZONTAL);
+        EqualHeightSplitLayout split = new EqualHeightSplitLayout(a, a.dp(16));
 
-        // Right pane inside a bounded ScrollView so its bottom aligns with the left column on TV
-        MaxHeightScrollView rightScroll = new MaxHeightScrollView(a);
+        // Right pane inside a bounded ScrollView whose height always equals the left column
+        PaneScrollView rightScroll = new PaneScrollView(a, a.dp(12));
         rightScroll.setVerticalScrollBarEnabled(false);
         rightScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         rightScroll.setSmoothScrollingEnabled(true);
-        if (isTv) rightScroll.setFillViewport(true);
+        rightScroll.setFillViewport(true);
         rightScroll.setBackground(GlassUi.rounded(a, GlassUi.CARD, GlassUi.CARD_BORDER, 16, 1));
 
         LinearLayout right = new LinearLayout(a);
         right.setOrientation(LinearLayout.VERTICAL);
-        right.setPadding(a.dp(20), a.dp(isTv ? 14 : 18), a.dp(20), a.dp(isTv ? 14 : 18));
+        right.setPadding(a.dp(20), a.dp(isTv ? 12 : 18), a.dp(20), a.dp(isTv ? 12 : 18));
         rightScroll.addView(right, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        // Full-width red disclaimer placed below both columns; switches content when Other Players is selected
-        TextView platWarn = new TextView(a);
-        String initialWarnText = isOther ? a.getString(R.string.plat_other_desc) : a.getString(R.string.plat_disclaimer, a.deviceLoc());
+        // Full-width red disclaimer placed below both columns; always WRAP_CONTENT height (never fixed)
+        TextView platWarn = isTv
+                ? a.createTvWarnTextView(tvPlatformWarnAvailableHeightDp(a.getResources().getConfiguration().screenHeightDp))
+                : new TextView(a);
+        String initialWarnText = isOther ? LongText.get(a, "plat_other_desc") : LongText.get(a, "plat_disclaimer", a.deviceLoc());
         platWarn.setText(initialWarnText);
         platWarn.setTextColor(GlassUi.RED_TEXT);
         platWarn.setLineSpacing(a.dp(isTv ? 2 : 3), 1f);
         platWarn.setPadding(a.dp(6), a.dp(isTv ? TV_WARN_TOP_PAD_DP : 12), a.dp(6), 0);
-        if (isTv) {
-            a.applyTvWarnAutoSize(platWarn);
-        } else {
+        if (!isTv) {
             platWarn.setTextSize(12.5f);
         }
 
@@ -123,14 +220,69 @@ final class PlatformsPage {
         }
 
         final String[] currentId = { isOther ? "other" : selected.id };
+        final String[] renderedRightId = { currentId[0] };
+        final boolean[] rightRebuilding = { false };
+        final boolean[] rightBarShown = { false };
+        final Runnable[] pendingRebuild = new Runnable[1];
         final Map<String, TextView> leftTitles = new HashMap<>();
         final Map<String, LinearLayout> leftCards = new HashMap<>();
         final List<String> leftOrder = new ArrayList<>();
+        final List<View> leftCardList = new ArrayList<>();
+        final Map<Integer, View> signOutByRow = new HashMap<>();
         Runnable syncBackUpFocus = () -> {
             if (!isTv) return;
             String tid = resolveTvBackUpTargetId(currentId[0], leftOrder);
             LinearLayout t = tid != null ? leftCards.get(tid) : null;
             if (t != null && t.getId() != View.NO_ID) backBtn.setNextFocusUpId(t.getId());
+        };
+        final java.util.function.Consumer<Boolean> updateLeftBarVisuals = inRight -> {
+            rightBarShown[0] = inRight;
+            for (Map.Entry<String, LinearLayout> e : leftCards.entrySet()) {
+                boolean activeRow = e.getKey().equals(currentId[0]);
+                e.getValue().setBackground(activeRow && inRight
+                        ? GlassUi.activeIndicatorCard(a)
+                        : GlassUi.defaultCard(a));
+            }
+        };
+        final Runnable rebuildRightNow = () -> {
+            if (pendingRebuild[0] != null) {
+                right.removeCallbacks(pendingRebuild[0]);
+                pendingRebuild[0] = null;
+            }
+            String targetId = currentId[0];
+            if (targetId == null || targetId.equals(renderedRightId[0])) return;
+            rightRebuilding[0] = true;
+            try {
+                renderedRightId[0] = targetId;
+                a.pinPolling = false;
+                a.closeKeyPage();
+                a.back = a::showMain;
+                rightScroll.scrollTo(0, 0);
+                populatePlatformRightPane(right, targetId, false);
+            } finally {
+                rightRebuilding[0] = false;
+            }
+        };
+        final java.util.function.BiConsumer<String, Boolean> selectPlatform = (targetId, immediate) -> {
+            if (!targetId.equals(currentId[0])) {
+                TextView prev = leftTitles.get(currentId[0]);
+                if (prev != null) prev.setTypeface(Typeface.DEFAULT);
+                currentId[0] = targetId;
+                TextView curTitle = leftTitles.get(targetId);
+                if (curTitle != null) curTitle.setTypeface(Typeface.DEFAULT_BOLD);
+                updateLeftBarVisuals.accept(rightBarShown[0]);
+                syncBackUpFocus.run();
+                platWarn.setText("other".equals(targetId)
+                        ? LongText.get(a, "plat_other_desc")
+                        : LongText.get(a, "plat_disclaimer", a.deviceLoc()));
+            }
+            if (immediate) {
+                rebuildRightNow.run();
+            } else if (!targetId.equals(renderedRightId[0])) {
+                if (pendingRebuild[0] != null) right.removeCallbacks(pendingRebuild[0]);
+                pendingRebuild[0] = rebuildRightNow;
+                right.postDelayed(pendingRebuild[0], TwoPaneFocusNav.RIGHT_PANE_DEBOUNCE_MS);
+            }
         };
 
         int cardPadV = isTv ? TV_PLAT_CARD_PAD_V_DP : 11;
@@ -143,6 +295,8 @@ final class PlatformsPage {
         LinearLayout left = new LinearLayout(a);
         left.setOrientation(LinearLayout.VERTICAL);
         View defaultFocus = null;
+        LinearLayout firstCard = null;
+        Button firstSignOutBtn = null;
         int leftIdx = 0;
 
         for (PlatformConfig.Platform p : PlatformConfig.orderedPlatforms(a.prefs)) {
@@ -159,16 +313,18 @@ final class PlatformsPage {
             card.setGravity(Gravity.CENTER_VERTICAL);
             card.setFocusable(true);
             card.setClickable(true);
-            card.setBackground(signedIn ? GlassUi.greenCard(a) : GlassUi.defaultCard(a));
+            card.setBackground(GlassUi.defaultCard(a));
             card.setPadding(a.dp(14), a.dp(cardPadV), a.dp(14), a.dp(cardPadV));
             card.setTag("plat_" + p.id);
             leftCards.put(p.id, card);
             leftOrder.add(p.id);
+            leftCardList.add(card);
 
             card.addView(GlassUi.badgeView(a, p.id, p.brandColor, p.name.substring(0, 1), badgeDp));
 
             LinearLayout txt = new LinearLayout(a);
             txt.setOrientation(LinearLayout.VERTICAL);
+            txt.setDuplicateParentStateEnabled(true);
             LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             tlp.leftMargin = a.dp(12);
 
@@ -188,41 +344,27 @@ final class PlatformsPage {
                     ? (a.getString(R.string.plat_signed_in) + (host.isEmpty() ? "" : " · " + host))
                     : a.getString(R.string.plat_not_signed_in));
             sub.setTextSize(subSp);
-            sub.setTextColor(signedIn ? GlassUi.GREEN : GlassUi.MUTED);
+            if (signedIn) sub.setTextColor(GlassUi.GREEN);
+            else GlassUi.applySecondaryText(sub);
             sub.setSingleLine(true);
             sub.setEllipsize(TextUtils.TruncateAt.END);
             txt.addView(sub);
 
-            Runnable selectPlat = () -> {
-                if (p.id.equals(currentId[0])) return;
-                TextView prev = leftTitles.get(currentId[0]);
-                if (prev != null) prev.setTypeface(Typeface.DEFAULT);
-                currentId[0] = p.id;
-                name.setTypeface(Typeface.DEFAULT_BOLD);
-                syncBackUpFocus.run();
-                a.pinPolling = false;
-                a.closeKeyPage();
-                a.back = a::showMain;
-                platWarn.setText(a.getString(R.string.plat_disclaimer, a.deviceLoc()));
-                rightScroll.scrollTo(0, 0);
-                populatePlatformRightPane(right, p.id, false);
-            };
             card.setOnFocusChangeListener((v, hasFocus) -> {
-                if (hasFocus) selectPlat.run();
+                if (hasFocus) selectPlatform.accept(p.id, false);
             });
             card.setOnClickListener(v -> {
-                if (!p.id.equals(currentId[0])) {
-                    selectPlat.run();
-                } else {
-                    focusFirstChild(right);
-                }
+                selectPlatform.accept(p.id, true);
+                focusFirstChild(right);
             });
 
             card.addView(txt, tlp);
             line.addView(card, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
+            if (leftIdx == 0) firstCard = card;
             if (signedIn) {
                 Button out = new Button(a);
+                out.setId(View.generateViewId());
                 out.setText(a.getString(R.string.plat_sign_out));
                 out.setAllCaps(false);
                 out.setTextSize(13);
@@ -239,9 +381,11 @@ final class PlatformsPage {
                 LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 olp.leftMargin = a.dp(8);
                 line.addView(out, olp);
+                signOutByRow.put(leftIdx, out);
+                if (leftIdx == 0) firstSignOutBtn = out;
             }
 
-            left.addView(line, a.row((isTv && leftIdx == 0) ? 0 : cardGap));
+            left.addView(line, a.row(leftIdx == 0 ? 0 : cardGap));
             leftIdx++;
             if (isSel) defaultFocus = card;
         }
@@ -254,16 +398,18 @@ final class PlatformsPage {
         otherCard.setGravity(Gravity.CENTER_VERTICAL);
         otherCard.setFocusable(true);
         otherCard.setClickable(true);
-        otherCard.setBackground(otherCount > 0 ? GlassUi.greenCard(a) : GlassUi.defaultCard(a));
+        otherCard.setBackground(GlassUi.defaultCard(a));
         otherCard.setPadding(a.dp(14), a.dp(cardPadV), a.dp(14), a.dp(cardPadV));
         otherCard.setTag("plat_other");
         if (isTv) otherCard.setNextFocusDownId(backId);
         leftCards.put("other", otherCard);
         leftOrder.add("other");
+        leftCardList.add(otherCard);
         otherCard.addView(GlassUi.badgeView(a, "other", 0xFF00B4D8, "▶", badgeDp));
 
         LinearLayout oTxt = new LinearLayout(a);
         oTxt.setOrientation(LinearLayout.VERTICAL);
+        oTxt.setDuplicateParentStateEnabled(true);
         LinearLayout.LayoutParams otlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         otlp.leftMargin = a.dp(12);
         TextView oName = new TextView(a);
@@ -283,7 +429,8 @@ final class PlatformsPage {
                         ? a.getResources().getQuantityString(R.plurals.plat_other_summary, otherCount, otherCount)
                         : a.getString(R.string.plat_other_none)));
         oSub.setTextSize(subSp);
-        oSub.setTextColor(otherCount > 0 ? GlassUi.GREEN : GlassUi.MUTED);
+        if (otherCount > 0) oSub.setTextColor(GlassUi.GREEN);
+        else GlassUi.applySecondaryText(oSub);
         oSub.setSingleLine(true);
         oSub.setEllipsize(TextUtils.TruncateAt.END);
         oTxt.addView(oSub);
@@ -291,29 +438,12 @@ final class PlatformsPage {
         a.otherPlayersCardRef = otherCard;
         a.otherPlayersCountView = oSub;
 
-        Runnable selectOther = () -> {
-            if ("other".equals(currentId[0])) return;
-            TextView prev = leftTitles.get(currentId[0]);
-            if (prev != null) prev.setTypeface(Typeface.DEFAULT);
-            currentId[0] = "other";
-            oName.setTypeface(Typeface.DEFAULT_BOLD);
-            syncBackUpFocus.run();
-            a.pinPolling = false;
-            a.closeKeyPage();
-            a.back = a::showMain;
-            platWarn.setText(a.getString(R.string.plat_other_desc));
-            rightScroll.scrollTo(0, 0);
-            populatePlatformRightPane(right, "other", false);
-        };
         otherCard.setOnFocusChangeListener((v, hasFocus) -> {
-            if (hasFocus) selectOther.run();
+            if (hasFocus) selectPlatform.accept("other", false);
         });
         otherCard.setOnClickListener(v -> {
-            if (!"other".equals(currentId[0])) {
-                selectOther.run();
-            } else {
-                focusFirstChild(right);
-            }
+            selectPlatform.accept("other", true);
+            focusFirstChild(right);
         });
 
         left.addView(otherCard, a.row(cardGap));
@@ -321,53 +451,24 @@ final class PlatformsPage {
 
         View inlineFocus = populatePlatformRightPane(right, currentId[0], inlineQr);
 
+        split.addView(left);
+        split.addView(rightScroll);
+        a.page.addView(split, a.row(8));
         if (isTv) {
-            LinearLayout.LayoutParams leftLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.50f);
-            leftLp.rightMargin = a.dp(16);
-            split.addView(left, leftLp);
-            split.addView(rightScroll, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.50f));
-            left.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-                int h = b - t;
-                if (h > 0) {
-                    rightScroll.setMaxHeight(h);
-                    ViewGroup.LayoutParams rlp = rightScroll.getLayoutParams();
-                    if (rlp != null && rlp.height != h) {
-                        rlp.height = h;
-                        rightScroll.setLayoutParams(rlp);
-                    }
-                }
-            });
-            a.page.addView(split, a.row(8));
-        } else {
-            rightScroll.removeAllViews();
-            right.setBackground(GlassUi.rounded(a, GlassUi.CARD, GlassUi.CARD_BORDER, 16, 1));
-            LinearLayout.LayoutParams leftLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.50f);
-            leftLp.rightMargin = a.dp(16);
-            split.addView(left, leftLp);
-            split.addView(right, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.50f));
-            a.page.addView(split, a.row(8));
-        }
-        if (isTv) {
+            if (firstCard != null) {
+                a.wireTvHelpFocus(helpBtn, firstCard, firstSignOutBtn);
+            }
             syncBackUpFocus.run();
-            backBtn.setOnKeyListener((v, keyCode, event) -> {
-                if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP
-                        && event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
-                    String tid = resolveTvBackUpTargetId(currentId[0], leftOrder);
-                    LinearLayout t = tid != null ? leftCards.get(tid) : null;
-                    if (t != null && t.isAttachedToWindow()) {
-                        if (a.scroll != null) a.scroll.scrollTo(0, 0);
-                        t.requestFocus();
-                        return true;
-                    }
-                }
-                return false;
-            });
         }
-        int platWarnH = isTv
-                ? a.dp(Math.round(tvPlatformWarnAvailableHeightDp(a.getResources().getConfiguration().screenHeightDp) + TV_WARN_TOP_PAD_DP))
-                : ViewGroup.LayoutParams.WRAP_CONTENT;
-        a.page.addView(platWarn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, platWarnH));
+        a.page.addView(platWarn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         a.page.addView(backBtn, a.row(12));
+        a.bindTwoPaneDpadNavigation(
+                helpBtn, leftCardList, signOutByRow, rightScroll, backBtn, null,
+                () -> Math.max(0, leftOrder.indexOf(currentId[0])),
+                idx -> selectPlatform.accept(leftOrder.get(idx), false),
+                rebuildRightNow,
+                () -> rightRebuilding[0],
+                updateLeftBarVisuals);
 
         if (inlineFocus != null) {
             inlineFocus.requestFocus();
@@ -382,7 +483,8 @@ final class PlatformsPage {
 
     /** Phone Level 1: full-width list of Server Platforms + Other Players. */
     void showPlatformsListPhone(String focusTag) {
-        a.start("platforms_list", a.getString(R.string.menu_platforms), a::showMain);
+        a.start("platforms_list", null, a::showMain);
+        a.addTitleWithHelp(a.getString(R.string.menu_platforms), HelpContent.PAGE_PLATFORMS, false);
         a.pageRebuilder = () -> showPlatforms(null, false, focusTag);
 
         for (PlatformConfig.Platform p : PlatformConfig.orderedPlatforms(a.prefs)) {
@@ -392,7 +494,7 @@ final class PlatformsPage {
             card.setGravity(Gravity.CENTER_VERTICAL);
             card.setFocusable(true);
             card.setClickable(true);
-            card.setBackground(signedIn ? GlassUi.greenCard(a) : GlassUi.defaultCard(a));
+            card.setBackground(GlassUi.defaultCard(a));
             card.setPadding(a.dp(14), a.dp(12), a.dp(14), a.dp(12));
             card.setTag("plat_" + p.id);
             card.setOnClickListener(v -> {
@@ -404,6 +506,7 @@ final class PlatformsPage {
 
             LinearLayout txt = new LinearLayout(a);
             txt.setOrientation(LinearLayout.VERTICAL);
+            txt.setDuplicateParentStateEnabled(true);
             LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             tlp.leftMargin = a.dp(12);
 
@@ -419,7 +522,8 @@ final class PlatformsPage {
                     ? (a.getString(R.string.plat_signed_in) + (host.isEmpty() ? "" : " · " + host))
                     : a.getString(R.string.plat_not_signed_in));
             sub.setTextSize(12.5f);
-            sub.setTextColor(signedIn ? GlassUi.GREEN : GlassUi.MUTED);
+            if (signedIn) sub.setTextColor(GlassUi.GREEN);
+            else GlassUi.applySecondaryText(sub);
             sub.setSingleLine(true);
             sub.setEllipsize(TextUtils.TruncateAt.END);
             txt.addView(sub);
@@ -428,7 +532,7 @@ final class PlatformsPage {
             TextView chev = new TextView(a);
             chev.setText("›");
             chev.setTextSize(20);
-            chev.setTextColor(GlassUi.MUTED);
+            GlassUi.applySecondaryText(chev);
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             clp.leftMargin = a.dp(8);
             card.addView(chev, clp);
@@ -442,7 +546,7 @@ final class PlatformsPage {
         otherCard.setGravity(Gravity.CENTER_VERTICAL);
         otherCard.setFocusable(true);
         otherCard.setClickable(true);
-        otherCard.setBackground(otherCount > 0 ? GlassUi.greenCard(a) : GlassUi.defaultCard(a));
+        otherCard.setBackground(GlassUi.defaultCard(a));
         otherCard.setPadding(a.dp(14), a.dp(12), a.dp(14), a.dp(12));
         otherCard.setTag("plat_other");
         otherCard.setOnClickListener(v -> {
@@ -532,7 +636,7 @@ final class PlatformsPage {
             buildOtherPlayersBody(a.page);
 
             TextView platWarn = new TextView(a);
-            platWarn.setText(a.getString(R.string.plat_other_desc));
+            platWarn.setText(LongText.get(a, "plat_other_desc"));
             platWarn.setTextSize(12.5f);
             platWarn.setTextColor(GlassUi.RED_TEXT);
             platWarn.setLineSpacing(a.dp(3), 1f);
@@ -591,6 +695,9 @@ final class PlatformsPage {
             out.setPadding(a.dp(16), a.dp(12), a.dp(16), a.dp(12));
             out.setOnClickListener(v -> confirmSignOut(selected));
             card.addView(out, a.row(12));
+            if (ServerAppsConfig.supportsCustomApps(selected.id)) {
+                card.addView(buildServerCustomAppsRow(selected.id, false), a.row(10));
+            }
         } else {
             boolean isStremio = "stremio".equals(selected.id);
             boolean isPlex = "plex".equals(selected.id);
@@ -725,7 +832,7 @@ final class PlatformsPage {
         }
 
         TextView platWarn = new TextView(a);
-        platWarn.setText(a.getString(R.string.plat_disclaimer, a.deviceLoc()));
+        platWarn.setText(LongText.get(a, "plat_disclaimer", a.deviceLoc()));
         platWarn.setTextSize(12.5f);
         platWarn.setTextColor(GlassUi.RED_TEXT);
         platWarn.setLineSpacing(a.dp(3), 1f);
@@ -768,6 +875,10 @@ final class PlatformsPage {
         right.addView(hdr);
 
         boolean selSigned = PlatformConfig.isSignedIn(a.prefs, selected.id);
+        boolean hasCustomApps = selSigned && !inlineQr && ServerAppsConfig.supportsCustomApps(selected.id);
+        boolean compactUnsigned = !selSigned && !inlineQr
+                && selected.supportedApps != null && selected.supportedApps.length >= 12;
+        boolean compactPane = hasCustomApps || compactUnsigned;
         String host = PlatformConfig.host(a.prefs, selected.id);
         TextView stateLine = new TextView(a);
         stateLine.setText(selSigned
@@ -775,10 +886,11 @@ final class PlatformsPage {
                 : a.getString(R.string.plat_not_signed_in));
         stateLine.setTextSize(14);
         stateLine.setTextColor(selSigned ? GlassUi.GREEN : GlassUi.MUTED);
-        right.addView(stateLine, a.row(8));
+        right.addView(stateLine, a.row(compactUnsigned ? 4 : (hasCustomApps ? 5 : 8)));
 
         if (!inlineQr && selected.supportedApps != null && selected.supportedApps.length > 0) {
-            right.addView(buildSupportedAppsBox(selected.supportedApps), a.row(10));
+            right.addView(buildSupportedAppsBox(selected.supportedApps, compactPane),
+                    a.row(compactUnsigned ? 6 : (hasCustomApps ? 7 : 10)));
         }
 
         // Already signed in: on narrow screens show Sign Out here so it doesn't squeeze left-pane names
@@ -794,9 +906,15 @@ final class PlatformsPage {
                 out.setPadding(a.dp(16), a.dp(11), a.dp(16), a.dp(11));
                 out.setOnClickListener(v -> confirmSignOut(selected));
                 right.addView(out, a.row(12));
+            }
+            if (hasCustomApps) {
+                right.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+                right.addView(buildServerCustomAppsRow(selected.id, true), a.row(7));
                 return null;
             }
-            right.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+            if (!a.isNarrowScreen()) {
+                right.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+            }
             return null;
         }
 
@@ -931,15 +1049,17 @@ final class PlatformsPage {
         } else {
             LinearLayout qrRow = GlassUi.settingRow(a, a.getString(R.string.plat_login_qr), null,
                     v -> showPlatforms(selected.id, true, null));
+            if (compactUnsigned) qrRow.setPadding(a.dp(18), a.dp(9), a.dp(18), a.dp(9));
             qrRow.setTag("plat_qr");
-            right.addView(qrRow, a.row(12));
+            right.addView(qrRow, a.row(compactUnsigned ? 7 : 12));
 
             LinearLayout tvRow = GlassUi.settingRow(a, a.getString(a.loginOnDeviceRes()), null, v -> {
                 if ("emby".equals(selected.id)) showEmbyTvSignIn(null);
                 else showGenericPlatformTvSignIn(selected);
             });
+            if (compactUnsigned) tvRow.setPadding(a.dp(18), a.dp(9), a.dp(18), a.dp(9));
             tvRow.setTag("plat_tv");
-            right.addView(tvRow, a.row(8));
+            right.addView(tvRow, a.row(compactUnsigned ? 6 : 8));
             return null;
         }
     }
@@ -989,10 +1109,15 @@ final class PlatformsPage {
 
     /** Subtle dark info box listing official + verified third-party clients for a server platform. */
     private LinearLayout buildSupportedAppsBox(String[] apps) {
+        return buildSupportedAppsBox(apps, false);
+    }
+
+    private LinearLayout buildSupportedAppsBox(String[] apps, boolean compact) {
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setBackground(GlassUi.rounded(a, 0xFF16181D, GlassUi.CARD_BORDER, 12, 1));
-        box.setPadding(a.dp(12), a.dp(10), a.dp(12), a.dp(10));
+        int padV = a.dp(compact ? 7 : 10);
+        box.setPadding(a.dp(12), padV, a.dp(12), padV);
 
         TextView lbl = new TextView(a);
         lbl.setText(a.getString(R.string.plat_supported_apps));
@@ -1007,14 +1132,14 @@ final class PlatformsPage {
         appsView.setText(MainActivity.formatSupportedAppsText(apps));
         appsView.setTextSize(12.5f);
         appsView.setTextColor(0xFFE5E7EB);
-        appsView.setLineSpacing(a.dp(4), 1f);
-        box.addView(appsView, a.row(7));
+        appsView.setLineSpacing(a.dp(compact ? 2 : 4), 1f);
+        box.addView(appsView, a.row(compact ? 4 : 7));
 
         TextView note = new TextView(a);
         note.setText(a.getString(R.string.plat_supported_note));
         note.setTextSize(11.5f);
         note.setTextColor(GlassUi.MUTED);
-        box.addView(note, a.row(8));
+        box.addView(note, a.row(compact ? 5 : 8));
         return box;
     }
 
@@ -1136,7 +1261,7 @@ final class PlatformsPage {
         addBtn.setBackground(GlassUi.glassPillButton(a));
         addBtn.setPadding(a.dp(16), a.dp(11), a.dp(16), a.dp(11));
         addBtn.setTag("other_add");
-        addBtn.setOnClickListener(v -> showInstalledAppPicker());
+        addBtn.setOnClickListener(v -> showInstalledAppPicker("other"));
         right.addView(addBtn, a.row(12));
     }
 
@@ -1169,13 +1294,13 @@ final class PlatformsPage {
     private void refreshOtherCardSummary() {
         if (a.otherPlayersCardRef == null || a.otherPlayersCountView == null) return;
         int otherCount = OtherPlayersConfig.enabledCount(a.prefs);
-        a.otherPlayersCardRef.setBackground(otherCount > 0 ? GlassUi.greenCard(a) : GlassUi.defaultCard(a));
         a.otherPlayersCountView.setText(formatOtherCardSubtitle(
                 a.getString(R.string.plat_other_subtitle),
                 otherCount > 0
                         ? a.getResources().getQuantityString(R.plurals.plat_other_summary, otherCount, otherCount)
                         : a.getString(R.string.plat_other_none)));
-        a.otherPlayersCountView.setTextColor(otherCount > 0 ? GlassUi.GREEN : GlassUi.MUTED);
+        if (otherCount > 0) a.otherPlayersCountView.setTextColor(GlassUi.GREEN);
+        else GlassUi.applySecondaryText(a.otherPlayersCountView);
     }
 
     private LinearLayout buildOtherToggleRow(String tag, String title, String subtitle, boolean checked, View.OnClickListener onClick) {
@@ -1191,6 +1316,7 @@ final class PlatformsPage {
 
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
+        col.setDuplicateParentStateEnabled(true);
         TextView tv = new TextView(a);
         tv.setText(title);
         tv.setTextSize(15);
@@ -1200,7 +1326,7 @@ final class PlatformsPage {
             TextView sub = new TextView(a);
             sub.setText(subtitle);
             sub.setTextSize(11.5f);
-            sub.setTextColor(GlassUi.MUTED);
+            GlassUi.applySecondaryText(sub);
             col.addView(sub);
         }
         rowView.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -1281,18 +1407,18 @@ final class PlatformsPage {
         if (kind == SidecarPrivacyKind.ADB) {
             Lang.showDialog(a, new AlertDialog.Builder(a)
                     .setTitle(R.string.local_sub_sidecar_title)
-                    .setMessage(R.string.local_sub_sidecar_privacy_adb)
+                    .setMessage(LongText.get(a, "local_sub_sidecar_privacy_adb"))
                     .setPositiveButton(R.string.btn_confirm, (d, w) -> runSidecarAdbGrant())
                     .setNegativeButton(R.string.btn_cancel, (d, w) -> a.sidecarAdbDeclinedThisAttempt = true)
                     .setOnCancelListener(d -> a.sidecarAdbDeclinedThisAttempt = true));
             return;
         }
-        int privacyMsgRes = kind == SidecarPrivacyKind.LEGACY_STORAGE
-                ? R.string.local_sub_sidecar_privacy_storage
-                : R.string.local_sub_sidecar_privacy;
+        String privacyMsgKey = kind == SidecarPrivacyKind.LEGACY_STORAGE
+                ? "local_sub_sidecar_privacy_storage"
+                : "local_sub_sidecar_privacy";
         Lang.showDialog(a, new AlertDialog.Builder(a)
                 .setTitle(R.string.local_sub_sidecar_title)
-                .setMessage(privacyMsgRes)
+                .setMessage(LongText.get(a, privacyMsgKey))
                 .setPositiveButton(R.string.btn_confirm, (d, w) -> requestSidecarAccess())
                 .setNegativeButton(R.string.btn_cancel, null));
     }
@@ -1415,9 +1541,416 @@ final class PlatformsPage {
     }
     // --- End Step 2 ---
 
-    /** Opens an Android TV-friendly picker of installed launchable apps to add to Other Players (No Sign-in). */
-    private void showInstalledAppPicker() {
-        PackageManager pm = a.getPackageManager();
+    /** Represents one row in the server custom-apps toggle picker (installed or uninstalled). */
+    static final class ServerAppPickerItem {
+        final String pkg;
+        final String label;
+        final boolean installed;
+        final boolean initiallySelected;
+
+        ServerAppPickerItem(String pkg, String label, boolean installed, boolean initiallySelected) {
+            this.pkg = pkg;
+            this.label = label;
+            this.installed = installed;
+            this.initiallySelected = initiallySelected;
+        }
+    }
+
+    /**
+     * Builds the fixed display order for the server custom-apps picker:
+     * 1. Already-selected apps first (including uninstalled ones, falling back to pkg as label), sorted A-Z.
+     * 2. Remaining selectable installed apps after, sorted A-Z.
+     */
+    static List<ServerAppPickerItem> buildServerAppPickerItems(
+            List<String> selectedPackages,
+            Map<String, String> installedCandidates) {
+        java.util.LinkedHashSet<String> selectedSet = new java.util.LinkedHashSet<>();
+        if (selectedPackages != null) {
+            for (String p : selectedPackages) {
+                if (p != null && !p.isEmpty()) selectedSet.add(p);
+            }
+        }
+        List<ServerAppPickerItem> items = new ArrayList<>();
+        java.util.HashSet<String> seen = new java.util.HashSet<>();
+
+        for (String pkg : selectedSet) {
+            boolean inst = installedCandidates != null && installedCandidates.containsKey(pkg);
+            String label = inst ? installedCandidates.get(pkg) : pkg;
+            if (label == null || label.isEmpty()) label = pkg;
+            items.add(new ServerAppPickerItem(pkg, label, inst, true));
+            seen.add(pkg);
+        }
+
+        if (installedCandidates != null) {
+            for (Map.Entry<String, String> e : installedCandidates.entrySet()) {
+                String pkg = e.getKey();
+                if (pkg == null || pkg.isEmpty() || seen.contains(pkg)) continue;
+                String label = (e.getValue() != null && !e.getValue().isEmpty()) ? e.getValue() : pkg;
+                items.add(new ServerAppPickerItem(pkg, label, true, false));
+                seen.add(pkg);
+            }
+        }
+
+        Collections.sort(items, (a, b) -> {
+            if (a.initiallySelected != b.initiallySelected) {
+                return a.initiallySelected ? -1 : 1;
+            }
+            int cmp = a.label.compareToIgnoreCase(b.label);
+            if (cmp != 0) return cmp;
+            return a.pkg.compareToIgnoreCase(b.pkg);
+        });
+        return items;
+    }
+
+    /** Toggles a package in ServerAppsConfig for platformId and returns the new selected state. */
+    static boolean toggleServerCustomApp(android.content.SharedPreferences prefs, String platformId, String pkg) {
+        if (ServerAppsConfig.contains(prefs, platformId, pkg)) {
+            ServerAppsConfig.removePackage(prefs, platformId, pkg);
+            return false;
+        }
+        ServerAppsConfig.addPackage(prefs, platformId, pkg);
+        return true;
+    }
+
+    /** Updates the "N enabled" / "0 enabled" subtitle on the server Other Apps entry row. */
+    private void updateServerCustomAppsCount(String platformId, TextView countTv) {
+        if (countTv == null) return;
+        int count = ServerAppsConfig.packages(a.prefs, platformId).size();
+        countTv.setText(count > 0
+                ? a.getResources().getQuantityString(R.plurals.plat_other_summary, count, count)
+                : a.getString(R.string.plat_other_none));
+        countTv.setTextColor(count > 0 ? GlassUi.GREEN : GlassUi.MUTED);
+    }
+
+    /**
+     * Single fixed-height clickable row ("Other apps" + "N enabled" + "›") for signed-in Emby/Jellyfin.
+     * Shared by dual-column right pane and phone single-column detail page.
+     */
+    private LinearLayout buildServerCustomAppsRow(String platformId, boolean compact) {
+        LinearLayout rowView = new LinearLayout(a);
+        rowView.setOrientation(LinearLayout.HORIZONTAL);
+        rowView.setGravity(Gravity.CENTER_VERTICAL);
+        rowView.setFocusable(true);
+        rowView.setClickable(true);
+        rowView.setBackground(GlassUi.defaultCard(a));
+        int padV = a.dp(compact ? 7 : 10);
+        rowView.setPadding(a.dp(14), padV, a.dp(14), padV);
+        rowView.setTag("server_apps_" + platformId);
+
+        LinearLayout col = new LinearLayout(a);
+        col.setOrientation(LinearLayout.VERTICAL);
+
+        TextView titleTv = new TextView(a);
+        titleTv.setText(a.getString(R.string.plat_server_apps_title));
+        titleTv.setTextSize(15);
+        titleTv.setTextColor(Color.WHITE);
+        titleTv.setSingleLine(true);
+        titleTv.setEllipsize(TextUtils.TruncateAt.END);
+        col.addView(titleTv);
+
+        TextView countTv = new TextView(a);
+        countTv.setTextSize(12);
+        countTv.setSingleLine(true);
+        countTv.setEllipsize(TextUtils.TruncateAt.END);
+        updateServerCustomAppsCount(platformId, countTv);
+        col.addView(countTv);
+
+        rowView.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView chevron = new TextView(a);
+        chevron.setText("›");
+        chevron.setTextSize(17);
+        chevron.setTextColor(GlassUi.MUTED);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        clp.leftMargin = a.dp(10);
+        rowView.addView(chevron, clp);
+
+        rowView.setOnClickListener(v -> showServerAppsPicker(platformId, rowView, countTv));
+        return rowView;
+    }
+
+    /** True for pre-installed system apps that are not user-updated apps. */
+    static boolean isPreinstalledSystemApp(int applicationInfoFlags) {
+        boolean isSystem = (applicationInfoFlags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0;
+        boolean isUpdatedSystem = (applicationInfoFlags & android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0;
+        return isSystem && !isUpdatedSystem;
+    }
+
+    /** Delegates to MainActivity's shared GlassUi modal wrapper (reused by pickers and help dialogs). */
+    private FrameLayout createPickerWrapper() {
+        return a.createGlassModalWrapper();
+    }
+
+    /** Delegates to MainActivity's shared scrollable modal body (reused by pickers and help dialogs). */
+    private ScrollView createPickerListScroll() {
+        return a.createGlassModalScroll();
+    }
+
+    /**
+     * Opens the GlassUi multi-select toggle modal for signed-in Emby / Jellyfin third-party apps.
+     * Selected apps (including uninstalled ones) stay at the top; order stays fixed while open.
+     */
+    private void showServerAppsPicker(String platformId, View anchorRow, TextView countView) {
+        final PackageManager pm = a.getPackageManager();
+        java.util.LinkedHashMap<String, String> installedCandidates = new java.util.LinkedHashMap<>();
+        String selfPkg = a.getPackageName();
+        List<String> selectedPkgs = ServerAppsConfig.packages(a.prefs, platformId);
+
+        for (String cat : new String[] {Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER}) {
+            Intent intent = new Intent(Intent.ACTION_MAIN);
+            intent.addCategory(cat);
+            List<ResolveInfo> resolved = pm.queryIntentActivities(intent, 0);
+            if (resolved == null) continue;
+            for (ResolveInfo ri : resolved) {
+                if (ri.activityInfo == null || ri.activityInfo.packageName == null) continue;
+                String pkg = ri.activityInfo.packageName;
+                if (pkg.equals(selfPkg) || installedCandidates.containsKey(pkg)) continue;
+                if (ri.activityInfo.applicationInfo != null
+                        && isPreinstalledSystemApp(ri.activityInfo.applicationInfo.flags)) {
+                    continue;
+                }
+                // Exclude built-in clients for this platform (keep user-selected apps so they can be toggled off)
+                boolean builtInOnPlatform = false;
+                for (String pid : MediaClient.platformsForPackage(pkg)) {
+                    if (platformId.equals(pid)) {
+                        builtInOnPlatform = true;
+                        break;
+                    }
+                }
+                if (builtInOnPlatform) continue;
+                CharSequence label = ri.loadLabel(pm);
+                String name = (label != null && label.length() > 0) ? label.toString() : pkg;
+                installedCandidates.put(pkg, name);
+            }
+        }
+
+        // Resolve label for any already-selected package that is installed without a launcher activity
+        for (String pkg : selectedPkgs) {
+            if (installedCandidates.containsKey(pkg)) continue;
+            try {
+                android.content.pm.ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
+                CharSequence cs = pm.getApplicationLabel(ai);
+                String name = (cs != null && cs.length() > 0) ? cs.toString() : pkg;
+                installedCandidates.put(pkg, name);
+            } catch (Exception ignored) {
+                // Uninstalled: intentionally absent from installedCandidates so item.installed == false
+            }
+        }
+
+        final List<ServerAppPickerItem> items = buildServerAppPickerItems(selectedPkgs, installedCandidates);
+
+        Map<String, Integer> nameCounts = new HashMap<>();
+        for (ServerAppPickerItem item : items) {
+            String key = item.label.trim().toLowerCase(Locale.ROOT);
+            Integer c = nameCounts.get(key);
+            nameCounts.put(key, c == null ? 1 : c + 1);
+        }
+
+        final Dialog dlg = new Dialog(a);
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dlg.setCancelable(true);
+        dlg.setCanceledOnTouchOutside(true);
+
+        final boolean[] closed = {false};
+
+        FrameLayout wrapper = createPickerWrapper();
+
+        LinearLayout card = new LinearLayout(a);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(GlassUi.rounded(a, GlassUi.CARD, GlassUi.CARD_BORDER, 20, 1));
+        card.setPadding(a.dp(20), a.dp(18), a.dp(20), a.dp(16));
+
+        TextView titleTv = new TextView(a);
+        titleTv.setText(a.getString(R.string.plat_server_apps_title));
+        titleTv.setTextSize(19);
+        titleTv.setTypeface(Typeface.DEFAULT_BOLD);
+        titleTv.setTextColor(Color.WHITE);
+        card.addView(titleTv);
+
+        PlatformConfig.Platform plat = PlatformConfig.byId(platformId);
+        String platformName = plat != null ? plat.name : platformId;
+        TextView descTv = new TextView(a);
+        descTv.setText(a.getString(R.string.plat_server_apps_desc, platformName));
+        descTv.setTextSize(13);
+        descTv.setTextColor(0xFFE5E7EB);
+        card.addView(descTv, a.row(4));
+
+        final List<ImageView> iconViews = new ArrayList<>();
+        final List<String> iconPkgs = new ArrayList<>();
+        View firstRow = null;
+        View lastRow = null;
+
+        if (items.isEmpty()) {
+            TextView emptyTv = new TextView(a);
+            emptyTv.setText(a.getString(R.string.plat_other_picker_empty));
+            emptyTv.setTextSize(14);
+            emptyTv.setTextColor(GlassUi.MUTED);
+            card.addView(emptyTv, a.row(12));
+        } else {
+            ScrollView listScroll = createPickerListScroll();
+
+            LinearLayout listBox = new LinearLayout(a);
+            listBox.setOrientation(LinearLayout.VERTICAL);
+            listBox.setPadding(0, a.dp(4), 0, a.dp(4));
+
+            for (int i = 0; i < items.size(); i++) {
+                final ServerAppPickerItem item = items.get(i);
+                Integer dupCount = nameCounts.get(item.label.trim().toLowerCase(Locale.ROOT));
+                boolean showPkg = dupCount != null && dupCount > 1;
+
+                LinearLayout rowView = new LinearLayout(a);
+                rowView.setId(View.generateViewId());
+                rowView.setOrientation(LinearLayout.HORIZONTAL);
+                rowView.setGravity(Gravity.CENTER_VERTICAL);
+                rowView.setFocusable(true);
+                rowView.setClickable(true);
+                rowView.setBackground(GlassUi.defaultCard(a));
+                rowView.setPadding(a.dp(12), a.dp(9), a.dp(12), a.dp(9));
+
+                if (item.installed) {
+                    ImageView iv = new ImageView(a);
+                    iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    iv.setBackground(GlassUi.rounded(a, 0xFF2B2F3A, GlassUi.CARD_BORDER, 8, 1));
+                    LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(a.dp(32), a.dp(32));
+                    ilp.rightMargin = a.dp(12);
+                    rowView.addView(iv, ilp);
+                    iconViews.add(iv);
+                    iconPkgs.add(item.pkg);
+                } else {
+                    View badge = GlassUi.badgeView(a, "uninstalled_" + item.pkg, 0xFF555E6E, "?", 32);
+                    LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(a.dp(32), a.dp(32));
+                    blp.rightMargin = a.dp(12);
+                    rowView.addView(badge, blp);
+                }
+
+                LinearLayout col = new LinearLayout(a);
+                col.setOrientation(LinearLayout.VERTICAL);
+                TextView nameTv = new TextView(a);
+                nameTv.setText(item.label);
+                nameTv.setTextSize(15);
+                nameTv.setTextColor(Color.WHITE);
+                nameTv.setSingleLine(true);
+                nameTv.setEllipsize(TextUtils.TruncateAt.END);
+                col.addView(nameTv);
+                if (showPkg && !item.label.equals(item.pkg)) {
+                    TextView pkgTv = new TextView(a);
+                    pkgTv.setText(item.pkg);
+                    pkgTv.setTextSize(11.5f);
+                    pkgTv.setTextColor(GlassUi.MUTED);
+                    pkgTv.setSingleLine(true);
+                    pkgTv.setEllipsize(TextUtils.TruncateAt.END);
+                    col.addView(pkgTv);
+                }
+                rowView.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                final GlassUi.IosSwitch sw = new GlassUi.IosSwitch(a);
+                sw.setState(item.initiallySelected, true);
+                LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                slp.leftMargin = a.dp(10);
+                rowView.addView(sw, slp);
+
+                rowView.setOnClickListener(v -> {
+                    boolean next = toggleServerCustomApp(a.prefs, platformId, item.pkg);
+                    sw.setState(next, true);
+                    updateServerCustomAppsCount(platformId, countView);
+                });
+
+                listBox.addView(rowView, a.row(i == 0 ? 0 : 6));
+                if (firstRow == null) firstRow = rowView;
+                lastRow = rowView;
+            }
+
+            listScroll.addView(listBox, new ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            LinearLayout.LayoutParams listLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+            listLp.topMargin = a.dp(10);
+            card.addView(listScroll, listLp);
+        }
+
+        TextView closeBtn = new TextView(a);
+        closeBtn.setId(View.generateViewId());
+        closeBtn.setText(a.getString(R.string.adb_help_close));
+        closeBtn.setTextSize(14);
+        closeBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        closeBtn.setTextColor(Color.WHITE);
+        closeBtn.setGravity(Gravity.CENTER);
+        closeBtn.setFocusable(true);
+        closeBtn.setClickable(true);
+        closeBtn.setBackground(GlassUi.glassPillButton(a));
+        closeBtn.setPadding(a.dp(16), a.dp(10), a.dp(16), a.dp(10));
+        closeBtn.setOnClickListener(v -> dlg.dismiss());
+        card.addView(closeBtn, a.row(12));
+
+        if (firstRow != null) {
+            firstRow.setNextFocusUpId(firstRow.getId());
+        }
+        if (lastRow != null) {
+            lastRow.setNextFocusDownId(closeBtn.getId());
+            closeBtn.setNextFocusUpId(lastRow.getId());
+        }
+        closeBtn.setNextFocusDownId(closeBtn.getId());
+
+        int initW = MainActivity.centerPanelWidth(
+                a.getResources().getDisplayMetrics().widthPixels, a.dp(540), a.dp(260), a.dp(32));
+        wrapper.addView(card, new FrameLayout.LayoutParams(initW, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        dlg.setContentView(wrapper);
+
+        Window w = dlg.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            WindowManager.LayoutParams wlp = w.getAttributes();
+            wlp.width = WindowManager.LayoutParams.MATCH_PARENT;
+            wlp.height = WindowManager.LayoutParams.WRAP_CONTENT;
+            wlp.dimAmount = 0.72f;
+            wlp.gravity = Gravity.CENTER;
+            w.setAttributes(wlp);
+        }
+
+        dlg.setOnDismissListener(d -> {
+            closed[0] = true;
+            updateServerCustomAppsCount(platformId, countView);
+            if (anchorRow != null) {
+                anchorRow.post(anchorRow::requestFocus);
+            }
+        });
+
+        dlg.show();
+        final View initialFocus = firstRow != null ? firstRow : closeBtn;
+        initialFocus.post(initialFocus::requestFocus);
+
+        if (!iconPkgs.isEmpty()) {
+            a.worker.execute(() -> {
+                for (int i = 0; i < iconPkgs.size(); i++) {
+                    if (closed[0]) return;
+                    final String pkg = iconPkgs.get(i);
+                    final ImageView iv = iconViews.get(i);
+                    Drawable loaded = null;
+                    try {
+                        loaded = pm.getApplicationIcon(pkg);
+                    } catch (Exception ignored) {}
+                    if (loaded == null || closed[0]) continue;
+                    final Drawable icon = loaded;
+                    a.ui(() -> {
+                        if (!closed[0] && dlg.isShowing()) {
+                            iv.setBackground(null);
+                            iv.setImageDrawable(icon);
+                        }
+                    });
+                }
+            });
+        }
+    }
+
+    /**
+     * Opens a GlassUi modal picker of installed launchable apps for Other Players (No Sign-in).
+     */
+    private void showInstalledAppPicker(String targetPlatformId) {
+        final String triggerTag = "other_add";
+        final PackageManager pm = a.getPackageManager();
         java.util.LinkedHashMap<String, String> found = new java.util.LinkedHashMap<>();
         String selfPkg = a.getPackageName();
         List<String> existingCustom = OtherPlayersConfig.customPackages(a.prefs);
@@ -1430,7 +1963,7 @@ final class PlatformsPage {
                 if (ri.activityInfo == null || ri.activityInfo.packageName == null) continue;
                 String pkg = ri.activityInfo.packageName;
                 if (pkg.equals(selfPkg) || found.containsKey(pkg)) continue;
-                // Skip server clients (handled by Server Platforms) and presets already listed above
+                // Skip built-in server clients (handled by Server Platforms) and presets/custom already listed
                 if (MediaClient.platformsForPackage(pkg).length > 0) continue;
                 if (OtherPlayersConfig.isPresetPackage(pkg) || existingCustom.contains(pkg)) continue;
                 CharSequence label = ri.loadLabel(pm);
@@ -1438,27 +1971,198 @@ final class PlatformsPage {
                 found.put(pkg, name);
             }
         }
-        if (found.isEmpty()) {
-            Lang.showDialog(a, new AlertDialog.Builder(a)
-                    .setTitle(R.string.plat_other_picker_title)
-                    .setMessage(R.string.plat_other_picker_empty)
-                    .setPositiveButton(R.string.adb_help_close, null));
-            return;
-        }
-        List<java.util.Map.Entry<String, String>> entries = new ArrayList<>(found.entrySet());
+
+        final String dialogTitle = a.getString(R.string.plat_other_picker_title);
+
+        final List<java.util.Map.Entry<String, String>> entries = new ArrayList<>(found.entrySet());
         Collections.sort(entries, (e1, e2) -> e1.getValue().compareToIgnoreCase(e2.getValue()));
-        String[] labels = new String[entries.size()];
-        for (int i = 0; i < entries.size(); i++) {
-            labels[i] = entries.get(i).getValue() + "  (" + entries.get(i).getKey() + ")";
+
+        // Only show package name under an app when 2+ apps share the same display name
+        Map<String, Integer> nameCounts = new HashMap<>();
+        for (java.util.Map.Entry<String, String> e : entries) {
+            String key = e.getValue().trim().toLowerCase(Locale.ROOT);
+            Integer c = nameCounts.get(key);
+            nameCounts.put(key, c == null ? 1 : c + 1);
         }
-        Lang.showDialog(a, new AlertDialog.Builder(a)
-                .setTitle(R.string.plat_other_picker_title)
-                .setItems(labels, (d, which) -> {
-                    String pkg = entries.get(which).getKey();
+
+        final Dialog dlg = new Dialog(a);
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dlg.setCancelable(true);
+        dlg.setCanceledOnTouchOutside(true);
+
+        final boolean[] picked = {false};
+        final boolean[] cancelled = {false};
+
+        FrameLayout wrapper = createPickerWrapper();
+
+        LinearLayout card = new LinearLayout(a);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(GlassUi.rounded(a, GlassUi.CARD, GlassUi.CARD_BORDER, 20, 1));
+        card.setPadding(a.dp(20), a.dp(18), a.dp(20), a.dp(16));
+
+        TextView titleTv = new TextView(a);
+        titleTv.setText(dialogTitle);
+        titleTv.setTextSize(19);
+        titleTv.setTypeface(Typeface.DEFAULT_BOLD);
+        titleTv.setTextColor(Color.WHITE);
+        card.addView(titleTv);
+
+        final List<ImageView> iconViews = new ArrayList<>();
+        final List<String> iconPkgs = new ArrayList<>();
+        View firstRow = null;
+        View lastRow = null;
+
+        if (entries.isEmpty()) {
+            TextView emptyTv = new TextView(a);
+            emptyTv.setText(a.getString(R.string.plat_other_picker_empty));
+            emptyTv.setTextSize(14);
+            emptyTv.setTextColor(GlassUi.MUTED);
+            card.addView(emptyTv, a.row(12));
+        } else {
+            ScrollView listScroll = createPickerListScroll();
+
+            LinearLayout listBox = new LinearLayout(a);
+            listBox.setOrientation(LinearLayout.VERTICAL);
+            listBox.setPadding(0, a.dp(4), 0, a.dp(4));
+
+            for (int i = 0; i < entries.size(); i++) {
+                final String pkg = entries.get(i).getKey();
+                final String name = entries.get(i).getValue();
+                Integer dupCount = nameCounts.get(name.trim().toLowerCase(Locale.ROOT));
+                boolean showPkg = dupCount != null && dupCount > 1;
+
+                LinearLayout rowView = new LinearLayout(a);
+                rowView.setId(View.generateViewId());
+                rowView.setOrientation(LinearLayout.HORIZONTAL);
+                rowView.setGravity(Gravity.CENTER_VERTICAL);
+                rowView.setFocusable(true);
+                rowView.setClickable(true);
+                rowView.setBackground(GlassUi.defaultCard(a));
+                rowView.setPadding(a.dp(12), a.dp(9), a.dp(12), a.dp(9));
+
+                ImageView iv = new ImageView(a);
+                iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                iv.setBackground(GlassUi.rounded(a, 0xFF2B2F3A, GlassUi.CARD_BORDER, 8, 1));
+                LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(a.dp(32), a.dp(32));
+                ilp.rightMargin = a.dp(12);
+                rowView.addView(iv, ilp);
+                iconViews.add(iv);
+                iconPkgs.add(pkg);
+
+                LinearLayout col = new LinearLayout(a);
+                col.setOrientation(LinearLayout.VERTICAL);
+                TextView nameTv = new TextView(a);
+                nameTv.setText(name);
+                nameTv.setTextSize(15);
+                nameTv.setTextColor(Color.WHITE);
+                nameTv.setSingleLine(true);
+                nameTv.setEllipsize(TextUtils.TruncateAt.END);
+                col.addView(nameTv);
+                if (showPkg) {
+                    TextView pkgTv = new TextView(a);
+                    pkgTv.setText(pkg);
+                    pkgTv.setTextSize(11.5f);
+                    pkgTv.setTextColor(GlassUi.MUTED);
+                    pkgTv.setSingleLine(true);
+                    pkgTv.setEllipsize(TextUtils.TruncateAt.END);
+                    col.addView(pkgTv);
+                }
+                rowView.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                rowView.setOnClickListener(v -> {
+                    picked[0] = true;
+                    cancelled[0] = true;
+                    dlg.dismiss();
                     OtherPlayersConfig.addCustomPackage(a.prefs, pkg);
                     showPlatforms("other", false, "other_custom_" + pkg);
-                })
-                .setNegativeButton(R.string.btn_cancel, null));
+                });
+
+                listBox.addView(rowView, a.row(i == 0 ? 0 : 6));
+                if (firstRow == null) firstRow = rowView;
+                lastRow = rowView;
+            }
+
+            listScroll.addView(listBox, new ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            LinearLayout.LayoutParams listLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+            listLp.topMargin = a.dp(10);
+            card.addView(listScroll, listLp);
+        }
+
+        TextView cancelBtn = new TextView(a);
+        cancelBtn.setId(View.generateViewId());
+        cancelBtn.setText(a.getString(entries.isEmpty() ? R.string.adb_help_close : R.string.btn_cancel));
+        cancelBtn.setTextSize(14);
+        cancelBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        cancelBtn.setTextColor(Color.WHITE);
+        cancelBtn.setGravity(Gravity.CENTER);
+        cancelBtn.setFocusable(true);
+        cancelBtn.setClickable(true);
+        cancelBtn.setBackground(GlassUi.glassPillButton(a));
+        cancelBtn.setPadding(a.dp(16), a.dp(10), a.dp(16), a.dp(10));
+        cancelBtn.setOnClickListener(v -> dlg.dismiss());
+        card.addView(cancelBtn, a.row(12));
+
+        if (firstRow != null) {
+            firstRow.setNextFocusUpId(firstRow.getId());
+        }
+        if (lastRow != null) {
+            lastRow.setNextFocusDownId(cancelBtn.getId());
+            cancelBtn.setNextFocusUpId(lastRow.getId());
+        }
+        cancelBtn.setNextFocusDownId(cancelBtn.getId());
+
+        int initW = MainActivity.centerPanelWidth(
+                a.getResources().getDisplayMetrics().widthPixels, a.dp(540), a.dp(260), a.dp(32));
+        wrapper.addView(card, new FrameLayout.LayoutParams(initW, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        dlg.setContentView(wrapper);
+
+        Window w = dlg.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            WindowManager.LayoutParams wlp = w.getAttributes();
+            wlp.width = WindowManager.LayoutParams.MATCH_PARENT;
+            wlp.height = WindowManager.LayoutParams.WRAP_CONTENT;
+            wlp.dimAmount = 0.72f;
+            wlp.gravity = Gravity.CENTER;
+            w.setAttributes(wlp);
+        }
+
+        dlg.setOnDismissListener(d -> {
+            cancelled[0] = true;
+            if (!picked[0] && a.page != null) {
+                View backTarget = a.page.findViewWithTag(triggerTag);
+                if (backTarget != null) backTarget.post(backTarget::requestFocus);
+            }
+        });
+
+        dlg.show();
+        final View initialFocus = firstRow != null ? firstRow : cancelBtn;
+        initialFocus.post(initialFocus::requestFocus);
+
+        if (!iconPkgs.isEmpty()) {
+            a.worker.execute(() -> {
+                for (int i = 0; i < iconPkgs.size(); i++) {
+                    if (cancelled[0]) return;
+                    final String pkg = iconPkgs.get(i);
+                    final ImageView iv = iconViews.get(i);
+                    Drawable loaded = null;
+                    try {
+                        loaded = pm.getApplicationIcon(pkg);
+                    } catch (Exception ignored) {}
+                    if (loaded == null || cancelled[0]) continue;
+                    final Drawable icon = loaded;
+                    a.ui(() -> {
+                        if (!cancelled[0] && dlg.isShowing()) {
+                            iv.setBackground(null);
+                            iv.setImageDrawable(icon);
+                        }
+                    });
+                }
+            });
+        }
     }
 
     void authenticatePlatform(PlatformConfig.Platform p, String host, String user, String secret) {

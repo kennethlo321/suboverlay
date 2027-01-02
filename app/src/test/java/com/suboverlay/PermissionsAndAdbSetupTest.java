@@ -344,9 +344,23 @@ public class PermissionsAndAdbSetupTest {
                 "perm_battery_title", "src_no_video_hint", "plat_other_short_desc",
                 "plat_other_choose", "src_pip_subs"
         };
+        File textDir = new File(resRoot.getParentFile(), "assets/text");
+        assertTrue("Expected assets/text dir", textDir.isDirectory());
         for (String dir : ALL_20_VALUES_DIRS) {
             File xml = new File(new File(resRoot, dir), "strings.xml");
             Map<String, String> map = parseStrings(xml);
+            String lang = "values".equals(dir) ? "en"
+                    : "values-in".equals(dir) ? "id"
+                    : "values-pt-rBR".equals(dir) ? "pt-BR"
+                    : "values-zh-rCN".equals(dir) ? "zh-CN"
+                    : "values-zh-rTW".equals(dir) ? "zh-TW"
+                    : dir.substring("values-".length());
+            File jsonFile = new File(textDir, lang + ".json");
+            assertTrue("Missing " + jsonFile.getPath(), jsonFile.isFile());
+            Map<String, String> longMap = LongText.parseJson(new String(
+                    java.nio.file.Files.readAllBytes(jsonFile.toPath()), java.nio.charset.StandardCharsets.UTF_8));
+            assertNotNull("Invalid JSON: " + jsonFile.getPath(), longMap);
+            map.putAll(longMap);
             for (String k : requiredKeys) {
                 String v = map.get(k);
                 assertNotNull("Missing " + k + " in " + dir, v);
@@ -540,8 +554,53 @@ public class PermissionsAndAdbSetupTest {
         Map<String, String> out = new HashMap<>();
         for (int i = 0; i < nodes.getLength(); i++) {
             Element el = (Element) nodes.item(i);
-            out.put(el.getAttribute("name"), el.getTextContent());
+            out.put(el.getAttribute("name"), unescapeAndroidString(el.getTextContent()));
         }
         return out;
+    }
+
+    /**
+     * Unescapes Android string resource backslash escapes (newline, tab, quotes,
+     * backslash, at-sign, question mark, and 4-hex-digit Unicode escapes).
+     * XML entities such as &amp; and &lt; are already decoded by the DOM parser.
+     */
+    private static String unescapeAndroidString(String raw) {
+        if (raw == null || raw.indexOf('\\') < 0) return raw;
+        StringBuilder sb = new StringBuilder(raw.length());
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (c == '\\' && i + 1 < raw.length()) {
+                char next = raw.charAt(i + 1);
+                if (next == 'n') { sb.append('\n'); i++; }
+                else if (next == 't') { sb.append('\t'); i++; }
+                else if (next == 'r') { sb.append('\r'); i++; }
+                else if (next == '\'') { sb.append('\''); i++; }
+                else if (next == '"') { sb.append('"'); i++; }
+                else if (next == '\\') { sb.append('\\'); i++; }
+                else if (next == '@') { sb.append('@'); i++; }
+                else if (next == '?') { sb.append('?'); i++; }
+                else if (next == 'u' && i + 5 < raw.length()) {
+                    String hex = raw.substring(i + 2, i + 6);
+                    boolean validHex = true;
+                    for (int h = 0; h < 4; h++) {
+                        if (Character.digit(hex.charAt(h), 16) < 0) {
+                            validHex = false;
+                            break;
+                        }
+                    }
+                    if (validHex) {
+                        sb.append((char) Integer.parseInt(hex, 16));
+                        i += 5;
+                    } else {
+                        sb.append(c);
+                    }
+                } else {
+                    sb.append(c);
+                }
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
     }
 }

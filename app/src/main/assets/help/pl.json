@@ -1,0 +1,109 @@
+{
+    "platforms":  {
+                      "title":  "Jak korzystać z platform?",
+                      "items":  [
+                                    {
+                                        "q":  "Po co logować się do platformy?",
+                                        "a":  "Napisy do filmu znajdują się na platformie. Po zalogowaniu SubOverlay rozpoznaje odtwarzany tytuł, pobiera napisy i synchronizuje czas. Trzeba zalogować się tu ponownie, nawet jeśli odtwarzacz jest już zalogowany, bo aplikacje nie dzielą kont."
+                                    },
+                                    {
+                                        "q":  "Czym są „{plat_supported_apps}”?",
+                                        "a":  "To aplikacje obsługiwane przez SubOverlay od razu. Po zalogowaniu się do platformy wystarczy uruchomić w nich film, a napisy pojawią się bez dodatkowej konfiguracji."
+                                    },
+                                    {
+                                        "q":  "Dlaczego trzeba samemu dodać aplikację?",
+                                        "a":  "Aplikacji łączących się z tymi platformami jest wiele i lista wbudowana nie obejmuje wszystkich. Jeśli Twojej brakuje, najpierw zaloguj się do platformy, a potem włącz ją w „{plat_server_apps_title}”. Bez tego SubOverlay nie pokaże dla niej napisów."
+                                    },
+                                    {
+                                        "q":  "Aplikacja dodana, a napisów nadal brak?",
+                                        "a":  "Aplikacja musi zgłaszać serwerowi odtwarzanie lub podawać zgodny tytuł (dla seriali z sezonem i odcinkiem). Udostępnione konta Plex i inne konta Stremio także dopasowują według tytułu. Jeśli widzisz „{notice_no_server_playback}” lub brak dopasowania, dodaj ją w „{plat_other_title}”."
+                                    },
+                                    {
+                                        "q":  "Kiedy używać „{plat_other_title}”?",
+                                        "a":  "Przy odtwarzaczach takich jak VLC, mpv czy Next Player dla filmów lokalnych, z USB lub sieci. Nie wymaga logowania — wystarczy włączyć swój odtwarzacz. Jeśli go nie ma, dodaj go przez „{plat_other_choose}”."
+                                    },
+                                    {
+                                        "q":  "Jak odczytać napisy z plików wideo?",
+                                        "a":  "W „{plat_other_title}” włącz „{local_sub_embedded_title}” dla ścieżek tekstowych w pliku wideo lub „{local_sub_sidecar_title}” dla plików SRT i ASS obok filmu czy na USB. Obie opcje wymagają dostępu do plików. Odczyt odbywa się lokalnie — filmy nie są wysyłane."
+                                    },
+                                    {
+                                        "q":  "Co jeśli plik wideo nie ma napisów?",
+                                        "a":  "SubOverlay używa tytułu z odtwarzacza, aby rozpoznać film lub serial, i szuka w serwisach z napisami. Gdy tytuł jest zbyt krótki lub niedokładny, przejdź do „{menu_source}” i wyszukaj ręcznie."
+                                    }
+                                ]
+                  },
+    "source":  {
+                   "title":  "Jak wybrać źródło napisów?",
+                   "items":  [
+                                 {
+                                     "q":  "{src_auto}",
+                                     "a":  "Szuka po kolei: najpierw napisy w filmie, gdy brak Twojego języka szuka online, a na końcu tłumaczy przez AI. Jeśli film ma już Twój język, nie szuka w sieci ani nie używa AI. Najlepszy wybór na co dzień."
+                                 },
+                                 {
+                                     "q":  "{src_online_first}",
+                                     "a":  "Najpierw szuka w sieci, nawet jeśli film ma już napisy. Przydatne, gdy wbudowane napisy mają błędy, słabe tłumaczenie lub zły czas. Jeśli nic dobrego nie znajdzie online, użyje napisów z filmu."
+                                 },
+                                 {
+                                     "q":  "{src_ai_first}",
+                                     "a":  "Gdy film ma tylko inny język, od razu tłumaczy go przez AI bez szukania w sieci. Dobre przy rzadkich tytułach lub słabych napisach online. Wymaga AI API i zużywa limit AI. Jeśli film nie ma żadnych napisów, nadal szuka w sieci."
+                                 },
+                                 {
+                                     "q":  "{src_autosync}",
+                                     "a":  "Napisy z sieci bywają z innej wersji i mogą się śpieszyć lub spóźniać. Po włączeniu SubOverlay porównuje je z napisami filmu i dopasowuje czas. Gdy film nie ma napisów do porównania, ustaw czas ręcznie w „{menu_main_sub}”."
+                                 },
+                                 {
+                                     "q":  "{src_current_video}",
+                                     "a":  "Użyj, gdy automatycznie wybrane napisy nie pasują. Odtwórz film, a potem otwórz tę opcję, aby wybrać inną ścieżkę lub wyszukać ponownie."
+                                 },
+                                 {
+                                     "q":  "{src_online_keys}",
+                                     "a":  "Bez klucza też przeszukuje kilka serwisów z napisami. Wpisanie darmowych API KEY dodaje SubDL i SubSource, zwiększając szansę na znalezienie napisów."
+                                 },
+                                 {
+                                     "q":  "{src_cache_limit}",
+                                     "a":  "Pobrane i przetłumaczone przez AI napisy zapisują się na urządzeniu, więc ponowne oglądanie nie wymaga ponownego pobierania ani tłumaczenia. Starsze lub nadmiarowe pliki są usuwane automatycznie."
+                                 },
+                                 {
+                                     "q":  "Dlaczego napisów z filmu nie da się użyć?",
+                                     "a":  "Część filmów ma napisy obrazkowe, np. PGS. Nie zawierają tekstu, więc nie można zmienić ich rozmiaru ani ich przetłumaczyć. Wtedy SubOverlay szuka napisów tekstowych w sieci."
+                                 }
+                             ]
+               },
+    "ai":  {
+               "title":  "Jak działa tłumaczenie AI?",
+               "items":  [
+                             {
+                                 "q":  "Kiedy używane jest AI?",
+                                 "a":  "Gdy ani w filmie, ani w sieci nie ma Twojego języka, AI tłumaczy inną dostępną ścieżkę — np. z angielskiego na polski. Jeśli film ma już Twój język, AI nie jest używane."
+                             },
+                             {
+                                 "q":  "Dlaczego potrzebny jest API KEY?",
+                                 "a":  "SubOverlay nie ma własnych serwerów — tłumaczenie wykonuje wybrany przez Ciebie dostawca AI. API KEY działa jak przepustka łącząca SubOverlay z Twoim kontem u dostawcy."
+                             },
+                             {
+                                 "q":  "Jak zdobyć i wpisać API KEY?",
+                                 "a":  "Zarejestruj się na stronie dostawcy, utwórz API KEY i skopiuj go. Na TV wybierz „{ai_input_qr}”, aby wkleić go z telefonu bez wpisywania pilotem."
+                             },
+                             {
+                                 "q":  "Czy to jest płatne?",
+                                 "a":  "SubOverlay jest całkowicie darmowy. Część dostawców daje darmowy limit, po którym może wstrzymać usługę lub naliczać opłaty. Przy płatnych usługach ustaw limit wydatków u dostawcy."
+                             },
+                             {
+                                 "q":  "Które AI zadziała przy kilku skonfigurowanych?",
+                                 "a":  "To oznaczone jako „{ai_active_badge}”. Aby zmienić, wybierz inne AI i kliknij „{ai_use_provider}”. Model tłumaczenia może zostać na „{ai_model_auto}”."
+                             },
+                             {
+                                 "q":  "Czy ponowne oglądanie zużywa limit?",
+                                 "a":  "Przetłumaczone napisy są zapisane na urządzeniu i przy kolejnym seansie używane od razu. Ponowne tłumaczenie nastąpi dopiero po wyczyszczeniu pamięci podręcznej napisów."
+                             },
+                             {
+                                 "q":  "Co zrobić, gdy AI przestanie działać?",
+                                 "a":  "Mógł skończyć się limit lub usługa jest przeciążona. Skonfiguruj co najmniej dwa AI i włącz „{ai_auto_fallback_title}”, a SubOverlay przełączy się automatycznie. Zapasowy dostawca może być płatny."
+                             },
+                             {
+                                 "q":  "Czy można korzystać bez API KEY?",
+                                 "a":  "Tak. Uruchom Ollama na swoim komputerze, wybierz „Ollama / Custom” i wpisz adres komputera. Tłumaczenie będzie wykonywane lokalnie na Twoim komputerze."
+                             }
+                         ]
+           }
+}

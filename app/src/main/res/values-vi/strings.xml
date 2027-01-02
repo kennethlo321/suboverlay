@@ -3,9 +3,6 @@
     <string name="app_name">SubOverlay</string>
     <string name="choose_language">Chọn ngôn ngữ</string>
     <string name="welcome_title">Chào mừng đến với SubOverlay</string>
-    <string name="welcome_intro">Cảm ơn bạn đã chọn SubOverlay! Miễn phí, mã nguồn mở và không quảng cáo.\n- Hiển thị phụ đề song ngữ đồng bộ trên Emby, Jellyfin, Kodi, Plex, Silo và Stremio, cùng các trình phát không cần đăng nhập như VLC, mpv và Next Player.\n- Đọc phụ đề nhúng trong tệp video và tệp phụ đề nằm cạnh video (bật tại Nền tảng › Trình phát khác).\n- Tùy chỉnh kích thước, vị trí, màu sắc và thời gian phụ đề.\n- Ứng dụng hỗ trợ 20 ngôn ngữ giao diện và 46 ngôn ngữ phụ đề.\n- Tìm phụ đề trực tuyến, căn chỉnh thời gian (FFsubsync) và dịch bằng 20 công cụ AI khi cần.\n- Hoạt động trên TV, điện thoại và máy tính bảng.\n- Tài khoản và API KEY được mã hóa trên thiết bị này và chỉ gửi tới máy chủ đa phương tiện hoặc nhà cung cấp AI bạn chọn. Khi tìm phụ đề trực tuyến, tiêu đề video sẽ được gửi tới trang phụ đề.</string>
-    <string name="welcome_body">## Bước 1: Bật Tùy chọn cho nhà phát triển\nNhấn nút Trang chủ trên điều khiển để mở Cài đặt TV:\n- **Fire TV**: Cài đặt › My Fire TV (hoặc Device &amp; Software) › Giới thiệu — nhấn OK 7 lần vào tên thiết bị.\n- **Google TV / Android TV**: Cài đặt › Hệ thống › Giới thiệu — nhấn OK 7 lần vào \"Bản dựng HĐH Android TV\".\n\n## Bước 2: Chọn cách thiết lập trong Tùy chọn cho nhà phát triển (không cần máy tính)\n**Kết nối trực tiếp (Fire TV / Android TV)**\n- Bật **Gỡ lỗi ADB** hoặc **Gỡ lỗi mạng**.\n- Mở \"Quyền &amp; Cài đặt ADB\" tại đây và chọn **Kết nối trực tiếp (Fire TV / Android TV)**.\n- Khi hiện yêu cầu kết nối (VPN), nhấn **OK** (chỉ dùng một lần cục bộ tới TV này rồi tự tắt).\n- Khi hỏi \"Cho phép gỡ lỗi USB?\", tích **Luôn cho phép** rồi nhấn **OK**.\n\n**Mã ghép nối (Google TV / Android 11+)**\n- Bật **Gỡ lỗi không dây**.\n- Mở \"Quyền &amp; Cài đặt ADB\" tại đây, chọn **Mã ghép nối (Google TV / Android 11+)** và quét mã QR bằng điện thoại (nhấn **Trợ giúp** trên trang điện thoại để xem hướng dẫn chi tiết).\n- Nhập mã 6 chữ số từ TV. Không cần VPN.\n\nKhông chắc chọn cách nào? Mở **Gỡ lỗi không dây**: nếu thấy \"Ghép nối thiết bị bằng mã ghép nối\", chọn **Mã ghép nối**; nếu không, chọn **Kết nối trực tiếp**.</string>
-    <string name="welcome_body_mobile">## Quyền truy cập\nMở \"Quyền &amp; Cài đặt ADB\", lần lượt bật \"Hiển thị trên ứng dụng khác\", \"Quyền truy cập thông báo\" và \"Quyền truy cập dữ liệu sử dụng\". Nếu công tắc bị mờ: Cài đặt Android › Ứng dụng › SubOverlay › ⋮ (góc trên bên phải) › Cho phép cài đặt bị hạn chế.</string>
     <string name="welcome_footer">## Không lãng phí tài nguyên\nTắt **Phụ đề nổi** bất kỳ lúc nào để dừng hoàn toàn mọi tiến trình nền.</string>
     <string name="welcome_scroll_hint">▼ Cuộn xuống để xem thêm</string>
     <string name="welcome_start">Bắt đầu</string>
@@ -98,7 +95,6 @@
     <string name="adb_direct_title">Kết nối trực tiếp (Fire TV / Android TV)</string>
     <string name="adb_direct_badge">Cổng 5555</string>
     <string name="adb_pair_title">Mã ghép nối (Google TV / Android 11+)</string>
-    <string name="adb_pair_steps">1. Quét mã QR bằng điện thoại cùng Wi-Fi (nhấn Trợ giúp trên điện thoại để xem hướng dẫn).\n2. Mở Tùy chọn cho nhà phát triển › Gỡ lỗi không dây › Ghép nối thiết bị bằng mã ghép nối.\n3. Nhập mã 6 chữ số trên điện thoại để tự động cấp quyền.</string>
     <string name="adb_pair_code_hint">Mã ghép nối 6 chữ số</string>
     <string name="adb_pair_port_hint">Cổng (tùy chọn, chỉ khi không tìm thấy)</string>
     <string name="adb_pair_submit">Ghép nối &amp; cấp quyền</string>
@@ -124,8 +120,6 @@
     <string name="pos_bottom_high">Dưới (cao hơn)</string>
     <string name="pos_top_low">Trên (thấp hơn)</string>
     <string name="pos_top_edge">Sát mép trên</string>
-    <string name="ai_disclaimer">⚠️ Ứng dụng này là mã nguồn mở. API KEY AI của bạn chỉ được lưu cục bộ %1$s và chỉ được gửi trực tiếp tới nhà cung cấp AI bạn chọn khi dịch phụ đề hoặc nhận diện tiêu đề, không tải lên máy chủ nào khác. Nếu dùng API trả phí, hãy theo dõi mức sử dụng và đặt giới hạn chi tiêu. Mọi chi phí API, hạn mức sử dụng, độ chính xác bản dịch và việc tuân thủ điều khoản bên thứ ba hoàn toàn do bạn chịu trách nhiệm; ứng dụng này không chịu bất kỳ trách nhiệm nào.</string>
-    <string name="plat_disclaimer">⚠️ Ứng dụng này là mã nguồn mở. Địa chỉ máy chủ, tài khoản, mật khẩu và token chỉ được lưu cục bộ %1$s và chỉ gửi trực tiếp đến máy chủ media bạn chọn — không bao giờ gửi tới máy chủ nào khác. Đăng nhập QR chỉ truyền qua Wi-Fi nội bộ — không dùng trên mạng công cộng. Chỉ sử dụng với thư viện bạn có quyền truy cập; ứng dụng không chịu trách nhiệm về dịch vụ bên thứ ba, bảo mật tài khoản hay bản quyền.</string>
     <string name="whats_new_title">Có gì mới trong SubOverlay v%s</string>
     <string name="whats_new_loading">Đang tải ghi chú phát hành…</string>
     <string name="whats_new_fallback">Đã cập nhật lên phiên bản mới nhất. Xem đầy đủ nhật ký thay đổi trên GitHub.</string>
@@ -141,7 +135,6 @@
     <string name="adb_help_btn">Trợ giúp</string>
     <string name="adb_help_title">Hướng dẫn: Mã ghép nối (Google TV / Android 11+)</string>
     <string name="adb_help_sub">Dành cho Google TV hoặc Android TV có mã ghép nối</string>
-    <string name="adb_help_steps">Bật Tùy chọn cho nhà phát triển\nCài đặt › Hệ thống › Giới thiệu, nhấn OK 7 lần vào \"Bản dựng HĐH Android TV\".\n\nBật Gỡ lỗi không dây\nCài đặt › Hệ thống › Tùy chọn cho nhà phát triển › Gỡ lỗi không dây. Chọn \"Cho phép\" nếu TV hỏi về mạng này.\n\nHiển thị mã ghép nối\nTrong Gỡ lỗi không dây, chọn \"Ghép nối thiết bị bằng mã ghép nối\". TV hiện 6 chữ số — hãy giữ nguyên màn hình đó.\n\nNhập mã trên điện thoại\nQuay lại đây, nhập 6 chữ số rồi nhấn \"Ghép nối &amp; cấp quyền\".\nNếu báo không tìm thấy cổng, nhập số sau dấu hai chấm trong địa chỉ IP của TV (ví dụ 37123 với 192.168.1.20:37123).</string>
     <string name="adb_help_note">Cách này không cần VPN. Sau khi cấp quyền xong, bạn có thể tắt Gỡ lỗi không dây.</string>
     <string name="adb_help_close">Đóng</string>
     <string name="phone_save_btn">Lưu vào TV</string>
@@ -162,7 +155,6 @@
     <string name="plat_other_subtitle">Không cần đăng nhập</string>
     <string name="plat_other_none">Đã bật 0 ứng dụng</string>
     <string name="plat_other_short_desc">Không cần đăng nhập. Đọc phụ đề cục bộ hoặc tìm theo tiêu đề.</string>
-    <string name="plat_other_desc">Không cần đăng nhập máy chủ. Khi đã có sẵn phụ đề cục bộ đúng ngôn ngữ cần dùng, tiêu đề sẽ không được gửi đi (trừ khi chọn \"Ưu tiên tìm trực tuyến\"). Khi cần tìm trực tuyến, tiêu đề được gửi tới Cinemeta để nhận diện phim lẻ hoặc phim bộ, và có thể đối chiếu tiêu đề trên Wikidata bằng ID IMDb (không gửi tiêu đề); chỉ khi khớp mới tìm trên OpenSubtitles, Subvault, Podnapisi, Xunlei (và SubDL/SubSource nếu đã thiết lập). Tệp video không bao giờ rời khỏi thiết bị. Khi dịch bằng AI, nội dung phụ đề sẽ được gửi tới dịch vụ AI đã chọn; nếu vẫn không nhận diện được video, tiêu đề cũng sẽ được gửi.</string>
     <string name="plat_other_choose">+ Chọn ứng dụng đã cài khác</string>
     <string name="plat_other_picker_title">Chọn trình phát đã cài</string>
     <string name="plat_other_picker_empty">Không tìm thấy ứng dụng nào khác.</string>
@@ -244,13 +236,10 @@
         <item quantity="other">%d ngày</item>
     </plurals>
     <string name="src_cache_cleared">Đã xóa</string>
-    <string name="local_sub_sidecar_privacy_adb">SubOverlay sẽ dùng thiết lập ADB tích hợp để cấp quyền truy cập tệp. SubOverlay chỉ đọc tệp video và phụ đề, không bao giờ chỉnh sửa hay xóa, và video không rời khỏi thiết bị. Khi dịch bằng AI, văn bản phụ đề sẽ được gửi tới AI bạn chọn.</string>
     <string name="src_clear_key">Xóa khóa</string>
     <string name="src_subsource_hint">Đăng ký miễn phí tại subsource.net để lấy API KEY.</string>
     <string name="src_subdl_hint">Đăng ký miễn phí tại subdl.com để lấy API KEY.</string>
     <string name="about_open_browser">Mở trong trình duyệt</string>
-    <string name="local_sub_sidecar_privacy">Android sẽ mở mục \&quot;Quyền truy cập tất cả tệp\&quot;. Hãy tìm SubOverlay trong danh sách và bật lên. SubOverlay chỉ đọc tệp video và phụ đề — không bao giờ sửa hay xóa tệp, và video không rời khỏi thiết bị. Khi dùng dịch AI, văn bản phụ đề được gửi đến AI đã chọn.</string>
-    <string name="local_sub_sidecar_privacy_storage">Android sẽ yêu cầu quyền truy cập bộ nhớ. Chọn \"Cho phép\" để tiếp tục. SubOverlay chỉ đọc tệp video và phụ đề — không bao giờ sửa hay xóa tệp, và video không rời khỏi thiết bị. Khi dùng dịch AI, văn bản phụ đề được gửi đến AI đã chọn.</string>
     <string name="local_sub_find_app_msg">Quyền truy cập tệp chưa được bật. Hãy tìm SubOverlay trong danh sách \&quot;Quyền truy cập tất cả tệp\&quot; và bật lên.</string>
     <string name="local_sub_open_settings">Mở Cài đặt</string>
     <string name="local_sub_open_settings_again">Mở lại Cài đặt</string>
@@ -285,7 +274,6 @@
     <string name="ai_auto_fallback_title">Tự động chuyển AI khác khi không khả dụng</string>
     <string name="ai_auto_fallback_desc">Nội dung phụ đề sẽ được gửi đến một AI đã thiết lập khác và có thể phát sinh chi phí.</string>
     <string name="notice_ai_switched">%1$s tạm thời không khả dụng; đã chuyển sang %2$s</string>
-    <string name="welcome_last_step">## Bước cuối: Bắt đầu xem\n- Dùng Emby, Jellyfin, Kodi, Plex, Silo hoặc Stremio: đăng nhập trong mục \"Nền tảng\".\n- Dùng VLC, mpv, Next Player hoặc trình phát khác: vào \"Nền tảng › Trình phát khác\" và bật các trình phát bạn dùng (mặc định tắt tất cả).\n- Chọn ngôn ngữ phụ đề chính và phụ. Thiết lập AI API nếu bạn cần dịch bằng AI.</string>
     <string name="perm_restricted_hint">Nếu công tắc bị mờ, hãy vào Cài đặt Android › Ứng dụng › SubOverlay › ⋮ (góc trên bên phải) › Cho phép cài đặt bị hạn chế.</string>
     <string name="perm_no_settings">Thiết bị này không có trang cài đặt cho quyền này. Hãy mở Cài đặt Android thủ công hoặc dùng \"Cấp quyền tự động không cần máy tính\" bên dưới.</string>
     <string name="adb_nocomp_desc_mobile">Cấp 3 quyền bắt buộc và bỏ qua tối ưu hóa pin ngay trên thiết bị này qua kết nối cục bộ ngắn, sau đó tự động ngắt ADB.</string>
@@ -293,4 +281,7 @@
     <string name="plat_silo_addr_hint">Hãy dùng địa chỉ tương thích Jellyfin (cổng mặc định 8096), không phải cổng 8090 của giao diện web.</string>
     <string name="plat_silo_profile_hint">Nếu tài khoản có nhiều hồ sơ, hãy nhập tên_người_dùng#hồ_sơ vào mục tên người dùng.</string>
     <string name="local_sub_partial_video_msg">Bạn chỉ cho phép truy cập một phần video. Để tự động đọc phụ đề nhúng, hãy mở Cài đặt và chọn \"Cho phép tất cả\" trong Ảnh và video.</string>
+    <string name="plat_server_apps_title">Ứng dụng khác</string>
+    <string name="plat_server_apps_desc">Chọn các ứng dụng bên thứ ba hỗ trợ %1$s. Ứng dụng không hỗ trợ %1$s sẽ không hoạt động ngay cả khi bật.</string>
+    <string name="notice_no_server_playback">Ứng dụng này không gửi dữ liệu phát tới máy chủ</string>
 </resources>

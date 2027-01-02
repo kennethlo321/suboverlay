@@ -68,16 +68,16 @@ final class AiApiPage {
             return;
         }
         String mode = rightMode == null ? "menu" : rightMode;
+        boolean isTv = CaptionService.isTelevision(a);
         Runnable goBack = "menu".equals(mode) ? a::showMain : () -> showAiApi(selectedId, "menu", "ai_" + mode);
-        a.start(a.getString(R.string.menu_ai_api), goBack);
+        a.start(a.getString(R.string.menu_ai_api), null, goBack);
+        TextView helpBtn = a.addTitleWithHelp(a.getString(R.string.menu_ai_api), HelpContent.PAGE_AI, isTv);
         a.pageRebuilder = () -> showAiApi(selectedId, mode, focusTag);
 
         AiConfig.Provider active = AiConfig.active(a.prefs);
         AiConfig.Provider[] ordered = AiConfig.orderedProviders(a.prefs);
         AiConfig.Provider selected = AiConfig.byId(selectedId);
         if (selected == null && ordered.length > 0) selected = ordered[0];
-
-        boolean isTv = CaptionService.isTelevision(a);
         LinearLayout split = new LinearLayout(a);
         split.setOrientation(LinearLayout.HORIZONTAL);
 
@@ -89,8 +89,15 @@ final class AiApiPage {
                 a.dp(isTv ? 18 : 20), a.dp(isTv ? TV_AI_RIGHT_PAD_V_DP : 18));
 
         final String[] currentId = { selected != null ? selected.id : null };
+        final String[] renderedRightId = { currentId[0] };
+        final boolean[] rightRebuilding = { false };
+        final boolean[] rightBarShown = { false };
+        final Runnable[] pendingRebuild = new Runnable[1];
         final Map<String, LinearLayout> leftCards = new HashMap<>();
+        final Map<String, TextView> leftTitles = new HashMap<>();
+        final Map<String, AiConfig.Provider> providersById = new HashMap<>();
         final List<String> leftOrder = new ArrayList<>();
+        final List<View> leftCardList = new ArrayList<>();
         final ScrollView[] leftScrollRef = new ScrollView[1];
         LinearLayout backBtn = GlassUi.settingRow(a, a.getString(R.string.btn_back), null, v -> a.showMain());
         Runnable syncBackUpFocus = () -> {
@@ -99,11 +106,59 @@ final class AiApiPage {
             LinearLayout t = tid != null ? leftCards.get(tid) : null;
             if (t != null && t.getId() != View.NO_ID) backBtn.setNextFocusUpId(t.getId());
         };
+        final java.util.function.Consumer<Boolean> updateLeftBarVisuals = inRight -> {
+            rightBarShown[0] = inRight;
+            for (Map.Entry<String, LinearLayout> e : leftCards.entrySet()) {
+                boolean activeRow = e.getKey().equals(currentId[0]);
+                e.getValue().setBackground(activeRow && inRight
+                        ? GlassUi.activeIndicatorCard(a)
+                        : GlassUi.defaultCard(a));
+            }
+        };
+        final Runnable rebuildRightNow = () -> {
+            if (pendingRebuild[0] != null) {
+                right.removeCallbacks(pendingRebuild[0]);
+                pendingRebuild[0] = null;
+            }
+            String targetId = currentId[0];
+            if (targetId == null || targetId.equals(renderedRightId[0])) return;
+            AiConfig.Provider targetProv = providersById.get(targetId);
+            if (targetProv == null) return;
+            rightRebuilding[0] = true;
+            try {
+                renderedRightId[0] = targetId;
+                a.closeKeyPage();
+                a.back = a::showMain;
+                populateAiRightPane(right, targetProv, AiConfig.active(a.prefs), "menu");
+            } finally {
+                rightRebuilding[0] = false;
+            }
+        };
+        final java.util.function.BiConsumer<AiConfig.Provider, Boolean> selectProvider = (prov, immediate) -> {
+            if (prov == null) return;
+            if (!prov.id.equals(currentId[0])) {
+                TextView prevTitle = currentId[0] != null ? leftTitles.get(currentId[0]) : null;
+                if (prevTitle != null) prevTitle.setTypeface(Typeface.DEFAULT);
+                currentId[0] = prov.id;
+                TextView curTitle = leftTitles.get(prov.id);
+                if (curTitle != null) curTitle.setTypeface(Typeface.DEFAULT_BOLD);
+                updateLeftBarVisuals.accept(rightBarShown[0]);
+                syncBackUpFocus.run();
+            }
+            if (immediate) {
+                rebuildRightNow.run();
+            } else if (!prov.id.equals(renderedRightId[0])) {
+                if (pendingRebuild[0] != null) right.removeCallbacks(pendingRebuild[0]);
+                pendingRebuild[0] = rebuildRightNow;
+                right.postDelayed(pendingRebuild[0], TwoPaneFocusNav.RIGHT_PANE_DEBOUNCE_MS);
+            }
+        };
 
         // Left pane: AI Providers (active pinned first if set, otherwise pure A-Z) in its own scrollable column
         LinearLayout left = new LinearLayout(a);
         left.setOrientation(LinearLayout.VERTICAL);
         View defaultFocus = null;
+        LinearLayout firstItem = null;
 
         for (AiConfig.Provider p : ordered) {
             boolean isSel = selected != null && p.id.equals(selected.id);
@@ -116,66 +171,50 @@ final class AiApiPage {
             item.setGravity(Gravity.CENTER_VERTICAL);
             item.setFocusable(true);
             item.setClickable(true);
-            item.setBackground(isSel ? GlassUi.greenCard(a) : GlassUi.defaultCard(a));
+            item.setBackground(GlassUi.defaultCard(a));
             item.setPadding(a.dp(14), a.dp(11), a.dp(14), a.dp(11));
             item.setTag("prov_" + p.id);
             leftCards.put(p.id, item);
+            providersById.put(p.id, p);
             leftOrder.add(p.id);
+            leftCardList.add(item);
 
-            Runnable selectProvider = () -> {
-                if (p.id.equals(currentId[0])) return;
-                LinearLayout prev = currentId[0] != null ? leftCards.get(currentId[0]) : null;
-                if (prev != null) prev.setBackground(GlassUi.defaultCard(a));
-                currentId[0] = p.id;
-                item.setBackground(GlassUi.greenCard(a));
-                syncBackUpFocus.run();
-                a.closeKeyPage();
-                a.back = a::showMain;
-                populateAiRightPane(right, p, AiConfig.active(a.prefs), "menu");
-            };
             item.setOnFocusChangeListener((v, hasFocus) -> {
-                if (hasFocus) selectProvider.run();
-            });
-            item.setOnKeyListener((v, keyCode, event) -> {
-                if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_RIGHT
-                        && event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
-                    if (!p.id.equals(currentId[0])) selectProvider.run();
-                    focusFirstChild(right);
-                    return true;
-                }
-                return false;
+                if (hasFocus) selectProvider.accept(p, false);
             });
             item.setOnClickListener(v -> {
-                if (!p.id.equals(currentId[0])) {
-                    selectProvider.run();
-                } else {
-                    focusFirstChild(right);
-                }
+                selectProvider.accept(p, true);
+                focusFirstChild(right);
             });
 
             item.addView(GlassUi.badgeView(a, p.id, p.accentColor, p.badgeText, 32));
 
             LinearLayout txt = new LinearLayout(a);
             txt.setOrientation(LinearLayout.VERTICAL);
+            txt.setDuplicateParentStateEnabled(true);
             LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             tlp.leftMargin = a.dp(12);
 
             TextView name = new TextView(a);
             name.setText(p.displayName + (isActive ? "  ★" : ""));
             name.setTextSize(16);
+            name.setTypeface(isSel ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
             name.setTextColor(Color.WHITE);
             name.setSingleLine(true);
             name.setEllipsize(TextUtils.TruncateAt.END);
             txt.addView(name);
+            leftTitles.put(p.id, name);
 
             TextView sub = new TextView(a);
             sub.setText(hasKey ? a.getString(R.string.ai_configured) : a.getString(R.string.ai_not_set));
             sub.setTextSize(12);
-            sub.setTextColor(hasKey ? GlassUi.GREEN : GlassUi.MUTED);
+            if (hasKey) sub.setTextColor(GlassUi.GREEN);
+            else GlassUi.applySecondaryText(sub);
             txt.addView(sub);
 
             item.addView(txt, tlp);
-            left.addView(item, a.row(6));
+            left.addView(item, a.row(firstItem == null ? 0 : 6));
+            if (firstItem == null) firstItem = item;
             if (isSel) defaultFocus = item;
         }
         View inlineFocus = populateAiRightPane(right, selected, active, mode);
@@ -184,23 +223,20 @@ final class AiApiPage {
         rightCol.setOrientation(LinearLayout.VERTICAL);
         rightCol.addView(right, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        TextView aiWarn = new TextView(a);
-        String aiWarnText = a.getString(R.string.ai_disclaimer, a.deviceLoc());
+        boolean hasFallbackToggle = active != null && selected != null && selected.id.equals(active.id)
+                && AiConfig.canShowAutoFallback(a.prefs);
+        TextView aiWarn = isTv
+                ? a.createTvWarnTextView(tvAiWarnAvailableHeightDp(a.getResources().getConfiguration().screenHeightDp, 6, hasFallbackToggle))
+                : new TextView(a);
+        String aiWarnText = LongText.get(a, "ai_disclaimer", a.deviceLoc());
         aiWarn.setText(aiWarnText);
         aiWarn.setTextColor(GlassUi.RED_TEXT);
         aiWarn.setLineSpacing(a.dp(isTv ? 2 : 3), 1f);
         aiWarn.setPadding(a.dp(6), a.dp(isTv ? TV_WARN_TOP_PAD_DP : 12), a.dp(6), 0);
-        if (isTv) {
-            boolean hasFallbackToggle = active != null && selected != null && selected.id.equals(active.id)
-                    && AiConfig.canShowAutoFallback(a.prefs);
-            int sh = a.getResources().getConfiguration().screenHeightDp;
-            int boxH = a.dp(Math.round(tvAiWarnAvailableHeightDp(sh, 6, hasFallbackToggle) + TV_WARN_TOP_PAD_DP));
-            a.applyTvWarnAutoSize(aiWarn);
-            rightCol.addView(aiWarn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, boxH));
-        } else {
+        if (!isTv) {
             aiWarn.setTextSize(12.5f);
-            rightCol.addView(aiWarn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
+        rightCol.addView(aiWarn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         if (isTv) {
             ScrollView leftScroll = new ScrollView(a);
@@ -243,29 +279,18 @@ final class AiApiPage {
             a.page.addView(split, a.row(8));
         }
         if (isTv) {
+            if (firstItem != null) {
+                a.wireTvHelpFocus(helpBtn, firstItem, null);
+            }
             syncBackUpFocus.run();
-            backBtn.setOnKeyListener((v, keyCode, event) -> {
-                if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP
-                        && event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
-                    String tid = resolveTvBackUpTargetId(currentId[0], leftOrder);
-                    LinearLayout t = tid != null ? leftCards.get(tid) : null;
-                    if (t != null && t.isAttachedToWindow()) {
-                        ScrollView ls = leftScrollRef[0];
-                        if (ls != null && ls.getHeight() > 0) {
-                            int sy = ls.getScrollY();
-                            int lh = ls.getHeight();
-                            if (t.getTop() < sy || t.getBottom() > sy + lh) {
-                                ls.scrollTo(0, Math.max(0, t.getTop() - lh / 3));
-                            }
-                        }
-                        if (a.scroll != null) a.scroll.scrollTo(0, 0);
-                        t.requestFocus();
-                        return true;
-                    }
-                }
-                return false;
-            });
         }
+        a.bindTwoPaneDpadNavigation(
+                helpBtn, leftCardList, null, right, backBtn, leftScrollRef[0],
+                () -> Math.max(0, leftOrder.indexOf(currentId[0])),
+                idx -> selectProvider.accept(providersById.get(leftOrder.get(idx)), false),
+                rebuildRightNow,
+                () -> rightRebuilding[0],
+                updateLeftBarVisuals);
         a.page.addView(backBtn, a.row(12));
 
         if (inlineFocus != null) {
@@ -290,7 +315,8 @@ final class AiApiPage {
 
     /** Phone Level 1: full-width list of AI providers (scrolls with outer PageScrollView). */
     void showAiApiListPhone(String focusTag) {
-        a.start("ai_api_list", a.getString(R.string.menu_ai_api), a::showMain);
+        a.start("ai_api_list", null, a::showMain);
+        a.addTitleWithHelp(a.getString(R.string.menu_ai_api), HelpContent.PAGE_AI, false);
         a.pageRebuilder = () -> showAiApi(null, "menu", focusTag);
         AiConfig.Provider active = AiConfig.active(a.prefs);
 
@@ -303,7 +329,7 @@ final class AiApiPage {
             item.setGravity(Gravity.CENTER_VERTICAL);
             item.setFocusable(true);
             item.setClickable(true);
-            item.setBackground(isActive ? GlassUi.greenCard(a) : GlassUi.defaultCard(a));
+            item.setBackground(GlassUi.defaultCard(a));
             item.setPadding(a.dp(14), a.dp(12), a.dp(14), a.dp(12));
             item.setTag("prov_" + p.id);
             item.setOnClickListener(v -> {
@@ -315,6 +341,7 @@ final class AiApiPage {
 
             LinearLayout txt = new LinearLayout(a);
             txt.setOrientation(LinearLayout.VERTICAL);
+            txt.setDuplicateParentStateEnabled(true);
             LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             tlp.leftMargin = a.dp(12);
 
@@ -327,14 +354,15 @@ final class AiApiPage {
             TextView sub = new TextView(a);
             sub.setText(hasKey ? a.getString(R.string.ai_configured) : a.getString(R.string.ai_not_set));
             sub.setTextSize(12.5f);
-            sub.setTextColor(hasKey ? GlassUi.GREEN : GlassUi.MUTED);
+            if (hasKey) sub.setTextColor(GlassUi.GREEN);
+            else GlassUi.applySecondaryText(sub);
             txt.addView(sub);
             item.addView(txt, tlp);
 
             TextView chev = new TextView(a);
             chev.setText("›");
             chev.setTextSize(20);
-            chev.setTextColor(GlassUi.MUTED);
+            GlassUi.applySecondaryText(chev);
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             clp.leftMargin = a.dp(8);
             item.addView(chev, clp);
@@ -469,7 +497,7 @@ final class AiApiPage {
         a.page.addView(card, a.row(10));
 
         TextView aiWarn = new TextView(a);
-        aiWarn.setText(a.getString(R.string.ai_disclaimer, a.deviceLoc()));
+        aiWarn.setText(LongText.get(a, "ai_disclaimer", a.deviceLoc()));
         aiWarn.setTextSize(12.5f);
         aiWarn.setTextColor(GlassUi.RED_TEXT);
         aiWarn.setLineSpacing(a.dp(3), 1f);
@@ -718,6 +746,7 @@ final class AiApiPage {
 
         LinearLayout textCol = new LinearLayout(a);
         textCol.setOrientation(LinearLayout.VERTICAL);
+        textCol.setDuplicateParentStateEnabled(true);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         tlp.rightMargin = a.dp(12);
 
@@ -730,7 +759,7 @@ final class AiApiPage {
         TextView desc = new TextView(a);
         desc.setText(a.getString(R.string.ai_auto_fallback_desc));
         desc.setTextSize(compactTv ? 10.5f : 12f);
-        desc.setTextColor(GlassUi.MUTED);
+        GlassUi.applySecondaryText(desc);
         desc.setMaxLines(2);
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         dlp.topMargin = a.dp(2);
@@ -742,7 +771,8 @@ final class AiApiPage {
         Runnable renderState = () -> {
             boolean on = AiConfig.autoFallback(a.prefs);
             state.setText(a.getString(on ? R.string.state_on : R.string.state_off));
-            state.setTextColor(on ? GlassUi.GREEN : GlassUi.MUTED);
+            if (on) state.setTextColor(GlassUi.GREEN);
+            else GlassUi.applySecondaryText(state);
             state.setTypeface(on ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
         };
         renderState.run();

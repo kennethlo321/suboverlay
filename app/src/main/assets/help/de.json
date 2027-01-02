@@ -1,0 +1,109 @@
+{
+    "platforms":  {
+                      "title":  "Wie funktionieren Plattformen?",
+                      "items":  [
+                                    {
+                                        "q":  "Warum auf einer Plattform anmelden?",
+                                        "a":  "Die Untertitel liegen auf der Plattform. Nach der Anmeldung erkennt SubOverlay das laufende Video, lädt die Untertitel und bleibt synchron. Auch wenn dein Player schon angemeldet ist, musst du dich hier erneut anmelden, da Apps keine Konten teilen."
+                                    },
+                                    {
+                                        "q":  "Was sind „{plat_supported_apps}“?",
+                                        "a":  "Diese Apps unterstützt SubOverlay direkt ab Werk. Nach der Anmeldung auf der Plattform einfach ein Video darin abspielen – die Untertitel erscheinen ohne weitere Einrichtung."
+                                    },
+                                    {
+                                        "q":  "Warum eine weitere App hinzufügen?",
+                                        "a":  "Es gibt viele Drittanbieter-Apps für diese Plattformen; nicht alle stehen in der Standardliste. Fehlt deine App, melde dich zuerst bei der Plattform an und aktiviere sie unter „{plat_server_apps_title}“. Sonst zeigt SubOverlay dort keine Untertitel an."
+                                    },
+                                    {
+                                        "q":  "App hinzugefügt, aber immer noch keine Untertitel?",
+                                        "a":  "Die App muss dem Server die Wiedergabe melden oder den passenden Titel liefern (bei Serien mit Staffel und Folge). Geteilte Plex-Konten und andere Stremio-Konten gleichen ebenfalls per Titel ab. Erscheint „{notice_no_server_playback}“ oder wird nichts gefunden, füge die App unter „{plat_other_title}“ hinzu."
+                                    },
+                                    {
+                                        "q":  "Wann eignet sich „{plat_other_title}“?",
+                                        "a":  "Ideal für Player wie VLC, mpv oder Next Player bei lokalen, USB- oder Netzwerk-Videos. Keine Anmeldung nötig – aktiviere einfach deinen Player. Fehlt er in der Liste, füge ihn über „{plat_other_choose}“ hinzu."
+                                    },
+                                    {
+                                        "q":  "Wie lese ich Untertitel aus Videodateien?",
+                                        "a":  "Aktiviere unter „{plat_other_title}“ die Option „{local_sub_embedded_title}“ für eingebettete Textspuren oder „{local_sub_sidecar_title}“ für SRT- und ASS-Dateien neben dem Video oder auf USB. Beide brauchen Dateizugriff. Alles bleibt lokal; Videos werden nicht hochgeladen."
+                                    },
+                                    {
+                                        "q":  "Was, wenn das Video keine Untertitel hat?",
+                                        "a":  "SubOverlay nutzt den Titel aus dem Player, erkennt Film oder Serie und sucht auf Untertitelseiten. Ist der Titel zu kurz oder ungenau, suche manuell unter „{menu_source}“."
+                                    }
+                                ]
+                  },
+    "source":  {
+                   "title":  "Welche Untertitelquelle wählen?",
+                   "items":  [
+                                 {
+                                     "q":  "{src_auto}",
+                                     "a":  "Sucht der Reihe nach: zuerst Untertitel im Video, fehlt deine Sprache, folgt die Online-Suche, erst danach KI-Übersetzung. Ist deine Sprache im Video vorhanden, werden weder Web noch KI genutzt. Für die meisten optimal."
+                                 },
+                                 {
+                                     "q":  "{src_online_first}",
+                                     "a":  "Sucht zuerst online, auch wenn das Video bereits Untertitel hat. Praktisch bei Tippfehlern, schlechter Übersetzung oder Versatz. Wird online nichts Passendes gefunden, bleiben die Video-Untertitel aktiv."
+                                 },
+                                 {
+                                     "q":  "{src_ai_first}",
+                                     "a":  "Hat das Video nur andere Sprachen, übersetzt die KI direkt ohne Online-Suche. Gut für seltene Filme oder schlechte Online-Untertitel. Erfordert eine KI-API und nutzt KI-Kontingent. Ohne Untertitel wird weiterhin online gesucht."
+                                 },
+                                 {
+                                     "q":  "{src_autosync}",
+                                     "a":  "Online-Untertitel stammen oft von einer anderen Fassung und laufen zu früh oder spät. Wenn aktiviert, gleicht SubOverlay sie mit den Video-Untertiteln ab. Fehlen Vergleichs-Untertitel, stelle das Timing manuell unter „{menu_main_sub}“ ein."
+                                 },
+                                 {
+                                     "q":  "{src_current_video}",
+                                     "a":  "Nutze das, wenn der automatisch gewählte Untertitel nicht passt. Video starten, diesen Punkt öffnen und eine andere Spur wählen oder neu suchen."
+                                 },
+                                 {
+                                     "q":  "{src_online_keys}",
+                                     "a":  "Auch ohne Schlüssel werden mehrere Untertitelseiten durchsucht. Mit kostenlosen API KEYs kommen SubDL und SubSource hinzu – das erhöht die Trefferchance."
+                                 },
+                                 {
+                                     "q":  "{src_cache_limit}",
+                                     "a":  "Geladene und KI-übersetzte Untertitel werden lokal gespeichert, damit beim erneuten Ansehen nichts neu geladen oder übersetzt wird. Über dem Limit oder nach längerer Pause werden sie automatisch gelöscht."
+                                 },
+                                 {
+                                     "q":  "Warum sind Video-Untertitel manchmal unbrauchbar?",
+                                     "a":  "Manche Videos nutzen Bild-Untertitel wie PGS. Da sie keinen Text enthalten, lassen sie sich weder skalieren noch übersetzen. SubOverlay sucht stattdessen online nach Text-Untertiteln."
+                                 }
+                             ]
+               },
+    "ai":  {
+               "title":  "Wie funktioniert KI-Übersetzung?",
+               "items":  [
+                             {
+                                 "q":  "Wann wird die KI genutzt?",
+                                 "a":  "Wenn weder Video noch Internet deine Sprache bieten, übersetzt die KI eine vorhandene Spur – etwa Englisch ins Deutsche. Ist deine Sprache bereits im Video, bleibt die KI inaktiv."
+                             },
+                             {
+                                 "q":  "Warum brauche ich einen API KEY?",
+                                 "a":  "SubOverlay betreibt keinen eigenen Server; dein gewählter KI-Anbieter übernimmt die Übersetzung. Der API KEY dient als Zugangsschlüssel zu deinem Konto dort."
+                             },
+                             {
+                                 "q":  "Wie bekomme und gebe ich einen API KEY ein?",
+                                 "a":  "Registriere dich beim Anbieter, erstelle einen API KEY und kopiere ihn. Am TV wähle „{ai_input_qr}“, um ihn bequem per Smartphone einzufügen statt mit der Fernbedienung zu tippen."
+                             },
+                             {
+                                 "q":  "Entstehen Kosten?",
+                                 "a":  "SubOverlay ist völlig kostenlos. Einige Anbieter bieten ein Gratis-Kontingent und pausieren oder berechnen danach. Lege bei kostenpflichtigen Diensten ein Ausgabenlimit beim Anbieter fest."
+                             },
+                             {
+                                 "q":  "Welche KI wird bei mehreren Einträgen genutzt?",
+                                 "a":  "Die mit „{ai_active_badge}“ markierte KI. Zum Wechseln wähle eine andere KI und tippe auf „{ai_use_provider}“. Das Modell kann auf „{ai_model_auto}“ bleiben."
+                             },
+                             {
+                                 "q":  "Verbraucht erneutes Ansehen wieder Kontingent?",
+                                 "a":  "Übersetzte Untertitel werden lokal zwischengespeichert und beim erneuten Ansehen direkt genutzt. Erst nach dem Leeren des Untertitel-Caches wird neu übersetzt."
+                             },
+                             {
+                                 "q":  "Was tun, wenn die KI nicht funktioniert?",
+                                 "a":  "Vielleicht ist das Kontingent leer oder der Dienst ausgelastet. Richte zwei oder mehr KIs ein und aktiviere „{ai_auto_fallback_title}“ für automatischen Wechsel. Der Ersatzanbieter kann kostenpflichtig sein."
+                             },
+                             {
+                                 "q":  "Geht es auch ohne API KEY?",
+                                 "a":  "Ja. Starte Ollama auf deinem Computer, wähle „Ollama / Custom“ und gib die Adresse deines Rechners ein. Die Übersetzung läuft dann direkt lokal auf deinem PC."
+                             }
+                         ]
+           }
+}

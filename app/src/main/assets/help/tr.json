@@ -1,0 +1,109 @@
+{
+    "platforms":  {
+                      "title":  "Platformlar nasıl kullanılır?",
+                      "items":  [
+                                    {
+                                        "q":  "Platforma neden giriş yapmalıyım?",
+                                        "a":  "Videonun altyazıları platformda bulunur. Giriş yaptığınızda SubOverlay ne izlediğinizi görür, altyazıyı alır ve oynatmayla eşzamanlar. Oynatıcıda giriş yapmış olsanız bile burada tekrar giriş yapmalısınız; uygulamalar hesap paylaşmaz."
+                                    },
+                                    {
+                                        "q":  "Buradaki \"{plat_supported_apps}\" nedir?",
+                                        "a":  "SubOverlay\u0027in yerleşik olarak desteklediği uygulamalardır. Platforma giriş yaptıktan sonra bunlarla video oynatmanız yeterlidir; ekstra ayar gerekmez."
+                                    },
+                                    {
+                                        "q":  "Neden kendim uygulama eklemeliyim?",
+                                        "a":  "Bu platformlara bağlanan çok sayıda üçüncü taraf uygulama vardır; hepsi yerleşik listede yer almaz. Uygulamanız listede yoksa önce platforma giriş yapın, ardından \"{plat_server_apps_title}\" bölümünden açın. Açılmazsa SubOverlay altyazı göstermez."
+                                    },
+                                    {
+                                        "q":  "Uygulama ekledim ama hâlâ altyazı yok?",
+                                        "a":  "Uygulama oynatmayı sunucuya bildirmeli veya eşleşen başlığı (dizilerde sezon ve bölümle) vermelidir. Paylaşılan Plex hesapları ve farklı Stremio hesapları da başlıkla eşleştirilir. \"{notice_no_server_playback}\" çıkarsa veya bulunamazsa \"{plat_other_title}\" bölümüne ekleyin."
+                                    },
+                                    {
+                                        "q":  "Hangi durumlarda \"{plat_other_title}\" kullanılır?",
+                                        "a":  "VLC, mpv veya Next Player ile cihaz, USB ya da ağ videoları izlerken uygundur. Giriş gerekmez; yalnızca oynatıcınızı açın. Listede yoksa \"{plat_other_choose}\" ile ekleyin."
+                                    },
+                                    {
+                                        "q":  "Video dosyasındaki altyazılar nasıl okunur?",
+                                        "a":  "\"{plat_other_title}\" içinde \"{local_sub_embedded_title}\" seçeneği video içindeki metin altyazıları, \"{local_sub_sidecar_title}\" ise videonun yanındaki veya USB\u0027deki SRT ve ASS dosyalarını okur. İkisi de dosya izni ister. İşlem cihazda yapılır; video yüklenmez."
+                                    },
+                                    {
+                                        "q":  "Video dosyasında altyazı yoksa ne olur?",
+                                        "a":  "SubOverlay oynatıcının verdiği başlıkla filmi veya diziyi tanır ve altyazı sitelerinde arar. Başlık çok kısa ya da hatalıysa \"{menu_source}\" üzerinden elle arayabilirsiniz."
+                                    }
+                                ]
+                  },
+    "source":  {
+                   "title":  "Altyazı kaynağı nasıl seçilir?",
+                   "items":  [
+                                 {
+                                     "q":  "{src_auto}",
+                                     "a":  "Sırayla bakar: önce videonun altyazıları, diliniz yoksa çevrimiçi arama, yine bulunmazsa Yapay Zeka çevirisi. Videoda diliniz zaten varsa internete bakmaz ve Yapay Zeka kullanmaz. Çoğu durum için idealdir."
+                                 },
+                                 {
+                                     "q":  "{src_online_first}",
+                                     "a":  "Videoda altyazı olsa bile önce çevrimiçi arar. Video altyazısında yazım hatası, kötü çeviri veya kayma varsa faydalıdır. Uygun çevrimiçi altyazı bulunamazsa videodaki altyazı kullanılır."
+                                 },
+                                 {
+                                     "q":  "{src_ai_first}",
+                                     "a":  "Videoda yalnızca başka dilde altyazı varsa çevrimiçi aramadan doğrudan Yapay Zeka ile çevirir. Az bilinen yapımlar veya kalitesiz çevrimiçi altyazılar için uygundur. Yapay Zeka API gerektirir ve kota harcar. Hiç altyazı yoksa yine çevrimiçi arar."
+                                 },
+                                 {
+                                     "q":  "{src_autosync}",
+                                     "a":  "Çevrimiçi altyazılar başka bir sürüm için hazırlanmış olabilir ve erken ya da geç gelebilir. Açıldığında SubOverlay videonun altyazısıyla karşılaştırıp zamanı düzeltir. Karşılaştıracak altyazı yoksa \"{menu_main_sub}\" ekranından elle ayarlayın."
+                                 },
+                                 {
+                                     "q":  "{src_current_video}",
+                                     "a":  "Otomatik seçilen altyazı uygun değilse kullanın. Önce videoyu oynatın, ardından bu seçeneği açarak başka altyazı seçin veya yeniden arayın."
+                                 },
+                                 {
+                                     "q":  "{src_online_keys}",
+                                     "a":  "Anahtar girmeden de birçok altyazı sitesi aranır. Ücretsiz API KEY eklerseniz SubDL ve SubSource da aranır, bulma şansı artar."
+                                 },
+                                 {
+                                     "q":  "{src_cache_limit}",
+                                     "a":  "İndirilen ve Yapay Zeka ile çevrilen altyazılar cihazda saklanır; tekrar izlerken yeniden indirme veya çeviri gerekmez. Sınır aşılırsa veya uzun süre kullanılmazsa otomatik temizlenir."
+                                 },
+                                 {
+                                     "q":  "Videoda altyazı var ama neden kullanılamıyor?",
+                                     "a":  "Bazı videolar PGS gibi görüntü tabanlı altyazı kullanır. Metin içermedikleri için boyutlandırılamaz veya çevrilemezler. SubOverlay bunun yerine çevrimiçi metin altyazısı arar."
+                                 }
+                             ]
+               },
+    "ai":  {
+               "title":  "Yapay Zeka çevirisi nasıl çalışır?",
+               "items":  [
+                             {
+                                 "q":  "Yapay Zeka ne zaman kullanılır?",
+                                 "a":  "Videoda ve internette diliniz yoksa Yapay Zeka mevcut başka bir altyazıyı çevirir; örneğin İngilizceden Türkçeye. Videoda diliniz zaten varsa Yapay Zeka kullanılmaz."
+                             },
+                             {
+                                 "q":  "Neden API KEY gerekiyor?",
+                                 "a":  "SubOverlay\u0027in kendi sunucusu yoktur; çeviriyi seçtiğiniz Yapay Zeka sağlayıcısı yapar. API KEY, SubOverlay\u0027in o sağlayıcıdaki hesabınıza bağlanmasını sağlayan anahtardır."
+                             },
+                             {
+                                 "q":  "API KEY nasıl alınır ve girilir?",
+                                 "a":  "Sağlayıcının sitesine kaydolun, bir API KEY oluşturup kopyalayın. TV\u0027de \"{ai_input_qr}\" seçeneğiyle kumandadan yazmadan telefonunuzdan yapıştırabilirsiniz."
+                             },
+                             {
+                                 "q":  "Ücretli mi?",
+                                 "a":  "SubOverlay tamamen ücretsizdir. Bazı sağlayıcılar ücretsiz kota sunar; bitince hizmeti durdurabilir veya ücretlendirebilir. Ücretli servislerde sağlayıcı sitesinden harcama limiti koymanız önerilir."
+                             },
+                             {
+                                 "q":  "Birden fazla Yapay Zeka eklersem hangisi kullanılır?",
+                                 "a":  "\"{ai_active_badge}\" etiketli olan kullanılır. Değiştirmek için başka bir Yapay Zeka seçip \"{ai_use_provider}\" düğmesine basın. Modeli \"{ai_model_auto}\" olarak bırakabilirsiniz."
+                             },
+                             {
+                                 "q":  "Videoyu tekrar izlemek yeniden kota harcar mı?",
+                                 "a":  "Çevrilen altyazılar cihazda saklanır ve tekrar izlerken doğrudan kullanılır. Yalnızca altyazı önbelleğini temizlediğinizde yeniden çevrilir."
+                             },
+                             {
+                                 "q":  "Yapay Zeka çalışmazsa ne yapmalıyım?",
+                                 "a":  "Kotanız dolmuş olabilir veya servis yoğun olabilir. İki ya da daha fazla Yapay Zeka ekleyip \"{ai_auto_fallback_title}\" ayarını açarsanız SubOverlay otomatik olarak diğerine geçer. Yedek sağlayıcı ücretli olabilir."
+                             },
+                             {
+                                 "q":  "API KEY olmadan kullanabilir miyim?",
+                                 "a":  "Evet. Kendi bilgisayarınızda Ollama çalıştırın, \"Ollama / Custom\" seçip bilgisayar adresinizi girin. Çeviri doğrudan bilgisayarınızda yapılır."
+                             }
+                         ]
+           }
+}

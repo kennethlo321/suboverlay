@@ -3,9 +3,6 @@
     <string name="app_name">SubOverlay</string>
     <string name="choose_language">Pilih Bahasa</string>
     <string name="welcome_title">Selamat datang di SubOverlay</string>
-    <string name="welcome_intro">Terima kasih telah memilih SubOverlay! Gratis, sumber terbuka, dan bebas iklan.\n- Menampilkan subtitle ganda tersinkronisasi di Emby, Jellyfin, Kodi, Plex, Silo, dan Stremio, serta pemutar tanpa login seperti VLC, mpv, dan Next Player.\n- Membaca subtitle di dalam file video dan file subtitle di sebelah video (aktifkan di Platform › Pemutar Lain).\n- Sesuaikan ukuran, posisi, warna, dan waktu subtitle.\n- Aplikasi tersedia dalam 20 bahasa dan subtitle dalam 46 bahasa.\n- Mencari subtitle online, menyelaraskan waktu (FFsubsync), dan menerjemahkan dengan 20 mesin AI bila diperlukan.\n- Berfungsi di TV, ponsel, dan tablet.\n- Akun dan API KEY Anda dienkripsi di perangkat ini dan hanya dikirim ke server media atau penyedia AI yang Anda pilih. Saat mencari subtitle online, judul video dikirim ke situs subtitle.</string>
-    <string name="welcome_body">## Langkah 1: Aktifkan Opsi developer\nTekan tombol Home di remote untuk membuka Setelan TV:\n- **Fire TV**: Setelan › My Fire TV (atau Device &amp; Software) › Tentang — tekan OK 7 kali pada nama perangkat.\n- **Google TV / Android TV**: Setelan › Sistem › Tentang — tekan OK 7 kali pada Build OS Android TV.\n\n## Langkah 2: Pilih cara di Opsi developer (tanpa komputer)\n**Koneksi langsung (Fire TV / Android TV)**\n- Aktifkan **Debugging ADB** atau **Debugging jaringan**.\n- Buka Izin &amp; Pengaturan ADB di sini, lalu pilih **Koneksi langsung (Fire TV / Android TV)**.\n- Saat permintaan koneksi (VPN) muncul, tekan **OK** (hanya dipakai sekali secara lokal ke TV ini, lalu mati otomatis).\n- Saat \"Izinkan debugging USB?\" muncul, centang **Selalu izinkan** lalu tekan **OK**.\n\n**Kode penyambungan (Google TV / Android 11+)**\n- Aktifkan **Debugging nirkabel**.\n- Buka Izin &amp; Pengaturan ADB, pilih **Kode penyambungan (Google TV / Android 11+)**, dan pindai kode QR dengan ponsel (ketuk **Bantuan** di halaman ponsel untuk panduan lengkap).\n- Masukkan kode 6 digit dari TV. Tidak perlu VPN.\n\nTidak yakin pilih yang mana? Buka **Debugging nirkabel**: jika ada \"Sambungkan perangkat dengan kode penyambungan\", pilih **Kode penyambungan**; jika tidak ada, pilih **Koneksi langsung**.</string>
-    <string name="welcome_body_mobile">## Izin\nBuka \"Izin &amp; Pengaturan ADB\", lalu aktifkan \"Tampilkan di atas aplikasi lain\", \"Akses notifikasi\", dan \"Akses penggunaan\". Jika tombol berwarna abu-abu: Setelan Android › Aplikasi › SubOverlay › ⋮ (kanan atas) › Izinkan setelan terbatas.</string>
     <string name="welcome_footer">## Tanpa pemborosan sumber daya\nMatikan **Subtitle Mengambang** kapan saja untuk menghentikan semua layanan latar belakang.</string>
     <string name="welcome_scroll_hint">▼ Gulir ke bawah untuk selengkapnya</string>
     <string name="welcome_start">Mulai</string>
@@ -98,7 +95,6 @@
     <string name="adb_direct_title">Koneksi langsung (Fire TV / Android TV)</string>
     <string name="adb_direct_badge">Port 5555</string>
     <string name="adb_pair_title">Kode penyambungan (Google TV / Android 11+)</string>
-    <string name="adb_pair_steps">1. Pindai kode QR dengan ponsel di Wi-Fi yang sama (ketuk Bantuan di halaman ponsel untuk panduan lengkap).\n2. Buka Opsi developer › Debugging nirkabel › Sambungkan perangkat dengan kode penyambungan.\n3. Masukkan kode 6 digit di ponsel untuk memberikan izin otomatis.</string>
     <string name="adb_pair_code_hint">Kode penyambungan 6 digit</string>
     <string name="adb_pair_port_hint">Port (opsional, jika tidak ditemukan)</string>
     <string name="adb_pair_submit">Sambungkan &amp; Beri Izin</string>
@@ -124,8 +120,6 @@
     <string name="pos_bottom_high">Bawah (lebih tinggi)</string>
     <string name="pos_top_low">Atas (lebih rendah)</string>
     <string name="pos_top_edge">Tepi atas</string>
-    <string name="ai_disclaimer">⚠️ Aplikasi ini bersumber terbuka. API KEY AI Anda hanya disimpan secara lokal %1$s dan dikirim langsung ke penyedia AI pilihan Anda khusus untuk menerjemahkan subtitle atau mengenali judul — tidak pernah diunggah ke server lain. Jika memakai API berbayar, pantau penggunaan dan tetapkan batas biaya. Seluruh biaya API, kuota, akurasi terjemahan, dan ketentuan pihak ketiga menjadi tanggung jawab Anda sepenuhnya; aplikasi ini tidak bertanggung jawab atas hal tersebut.</string>
-    <string name="plat_disclaimer">⚠️ Aplikasi ini bersumber terbuka. Alamat server, akun, kata sandi, dan token hanya disimpan secara lokal %1$s dan hanya dikirim langsung ke server media pilihan Anda — tidak pernah ke server lain. Masuk via QR hanya bekerja di Wi-Fi lokal — jangan gunakan di jaringan publik. Gunakan hanya pada pustaka media yang sah; aplikasi ini tidak bertanggung jawab atas perubahan layanan pihak ketiga, keamanan akun, atau hak cipta.</string>
     <string name="whats_new_title">Yang baru di SubOverlay v%s</string>
     <string name="whats_new_loading">Memuat catatan rilis…</string>
     <string name="whats_new_fallback">Diperbarui ke versi terbaru. Catatan rilis lengkap tersedia di GitHub.</string>
@@ -141,7 +135,6 @@
     <string name="adb_help_btn">Bantuan</string>
     <string name="adb_help_title">Panduan Kode penyambungan (Google TV / Android 11+)</string>
     <string name="adb_help_sub">Untuk Google TV, atau Android TV dengan \"Sambungkan perangkat dengan kode penyambungan\"</string>
-    <string name="adb_help_steps">Aktifkan Opsi developer\nSetelan › Sistem › Tentang, tekan OK 7 kali pada \"Build OS Android TV\".\n\nAktifkan Debugging nirkabel\nSetelan › Sistem › Opsi developer › Debugging nirkabel. Pilih \"Izinkan\" jika diminta izin jaringan.\n\nTampilkan kode penyambungan\nDi dalam Debugging nirkabel, pilih \"Sambungkan perangkat dengan kode penyambungan\". TV akan menampilkan 6 digit — biarkan layar ini tetap terbuka.\n\nMasukkan kode di ponsel\nKembali ke sini, masukkan 6 digit tersebut, lalu ketuk \"Sambungkan &amp; Beri Izin\".\nJika port tidak ditemukan, isi angka setelah tanda titik dua pada alamat IP TV (mis. 37123 untuk 192.168.1.20:37123).</string>
     <string name="adb_help_note">Cara ini tidak memerlukan permintaan VPN. Setelah izin diberikan, Debugging nirkabel boleh dimatikan lagi.</string>
     <string name="adb_help_close">Tutup</string>
     <string name="phone_save_btn">Simpan ke TV</string>
@@ -162,7 +155,6 @@
     <string name="plat_other_subtitle">Tanpa Login</string>
     <string name="plat_other_none">0 aktif</string>
     <string name="plat_other_short_desc">Tanpa login. Baca subtitle lokal atau cari berdasarkan judul.</string>
-    <string name="plat_other_desc">Tanpa login server. Jika subtitle lokal dalam bahasa yang dibutuhkan sudah tersedia, judul tidak dikirim (kecuali \"Cari Online Dulu\" dipilih). Saat perlu mencari online, judul dikirim ke Cinemeta untuk mengenali film atau serial, lalu dapat diverifikasi di Wikidata menggunakan ID IMDb (judul tidak dikirim); hanya yang cocok yang dicari di OpenSubtitles, Subvault, Podnapisi, Xunlei (dan SubDL/SubSource jika diatur). File video tidak pernah meninggalkan perangkat. Saat menggunakan terjemahan AI, teks subtitle dikirim ke penyedia AI yang dipilih; jika video masih belum dikenali, judulnya juga akan dikirim.</string>
     <string name="plat_other_choose">+ Pilih aplikasi terpasang lain</string>
     <string name="plat_other_picker_title">Pilih pemutar terpasang</string>
     <string name="plat_other_picker_empty">Tidak ada aplikasi lain yang ditemukan.</string>
@@ -244,13 +236,10 @@
         <item quantity="other">%d hari</item>
     </plurals>
     <string name="src_cache_cleared">Dihapus</string>
-    <string name="local_sub_sidecar_privacy_adb">SubOverlay akan menggunakan pengaturan ADB bawaan untuk memberikan akses file. SubOverlay hanya membaca file video dan subtitle, tidak pernah mengubah atau menghapus file, dan video tidak meninggalkan perangkat. Saat menerjemahkan dengan AI, teks subtitle dikirim ke AI pilihan Anda.</string>
     <string name="src_clear_key">Hapus Kunci</string>
     <string name="src_subsource_hint">Daftar gratis di subsource.net untuk mendapatkan API KEY.</string>
     <string name="src_subdl_hint">Daftar gratis di subdl.com untuk mendapatkan API KEY.</string>
     <string name="about_open_browser">Buka di browser</string>
-    <string name="local_sub_sidecar_privacy">Android akan membuka \&quot;Akses semua file\&quot;. Cari SubOverlay di daftar lalu aktifkan. SubOverlay hanya membaca file video dan subtitle — tidak pernah mengubah atau menghapus file, dan video tidak pernah meninggalkan perangkat. Saat memakai terjemahan AI, teks subtitle dikirim ke AI pilihan Anda.</string>
-    <string name="local_sub_sidecar_privacy_storage">Android akan meminta izin penyimpanan. Pilih \"Izinkan\" untuk melanjutkan. SubOverlay hanya membaca file video dan subtitle — tidak pernah mengubah atau menghapus file, dan video tidak pernah meninggalkan perangkat. Saat memakai terjemahan AI, teks subtitle dikirim ke AI pilihan Anda.</string>
     <string name="local_sub_find_app_msg">Akses file belum diaktifkan. Cari SubOverlay di daftar \&quot;Akses semua file\&quot; lalu aktifkan.</string>
     <string name="local_sub_open_settings">Buka Setelan</string>
     <string name="local_sub_open_settings_again">Buka Setelan Lagi</string>
@@ -285,7 +274,6 @@
     <string name="ai_auto_fallback_title">Otomatis beralih ke AI lain saat tidak tersedia</string>
     <string name="ai_auto_fallback_desc">Teks subtitle akan dikirim ke AI lain yang sudah diatur dan dapat dikenakan biaya.</string>
     <string name="notice_ai_switched">%1$s sementara tidak tersedia; beralih ke %2$s</string>
-    <string name="welcome_last_step">## Langkah terakhir: Mulai menonton\n- Menggunakan Emby, Jellyfin, Kodi, Plex, Silo, atau Stremio: masuk di menu \"Platform\".\n- Menggunakan VLC, mpv, Next Player, atau pemutar lain: buka \"Platform › Pemutar Lain\" dan aktifkan pemutar yang Anda gunakan (semuanya nonaktif secara default).\n- Pilih bahasa subtitle utama dan kedua. Atur AI API jika Anda memerlukan terjemahan AI.</string>
     <string name="perm_restricted_hint">Jika tombol berwarna abu-abu, buka Setelan Android › Aplikasi › SubOverlay › ⋮ (kanan atas) › Izinkan setelan terbatas.</string>
     <string name="perm_no_settings">Perangkat ini tidak memiliki halaman setelan untuk izin ini. Buka Setelan Android secara manual atau gunakan \"Pengaturan Otomatis Tanpa Komputer\" di bawah.</string>
     <string name="adb_nocomp_desc_mobile">Memberikan 3 izin wajib dan pengecualian pengoptimalan baterai langsung di perangkat ini melalui koneksi lokal singkat, lalu memutus ADB secara otomatis.</string>
@@ -293,4 +281,7 @@
     <string name="plat_silo_addr_hint">Gunakan alamat yang kompatibel dengan Jellyfin (port bawaan 8096), bukan port 8090 antarmuka web.</string>
     <string name="plat_silo_profile_hint">Jika akun memiliki beberapa profil, masukkan nama_pengguna#profil pada nama pengguna.</string>
     <string name="local_sub_partial_video_msg">Anda hanya mengizinkan akses sebagian video. Untuk membaca subtitle tertanam secara otomatis, buka Setelan lalu pilih \"Izinkan semua\" di Foto dan video.</string>
+    <string name="plat_server_apps_title">Aplikasi lain</string>
+    <string name="plat_server_apps_desc">Pilih aplikasi pihak ketiga yang mendukung %1$s. Aplikasi yang tidak mendukung %1$s tidak akan berfungsi meski diaktifkan.</string>
+    <string name="notice_no_server_playback">Aplikasi ini tidak melaporkan data pemutaran ke server</string>
 </resources>

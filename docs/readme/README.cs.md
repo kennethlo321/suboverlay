@@ -15,7 +15,7 @@ Zdarma, open-source, bez reklam, bez nutnosti PC.
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · **Čeština** · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`954 KB` · `Android 9+ (TV / Google TV / Telefon / Tablet)` · `Fire OS 7+` · `Bez Rootu` · `Bez PC` · `46 jazyků titulků`
+`947 KB` · `Android 9+ (TV / Google TV / Telefon / Tablet)` · `Fire OS 7+` · `Bez Rootu` · `Bez PC` · `46 jazyků titulků`
 
 </div>
 
@@ -39,7 +39,7 @@ Ve výchozím režimu **Automaticky** hledá SubOverlay titulky v tomto pořadí
 Sleduje živý čas přehrávání na **Android TV, Fire TV, telefonech a tabletech Android**:
 
 - **6 oficiálních serverových platforem:** Emby, Jellyfin, Kodi, Plex, Silo, Stremio.
-- **19 klientů třetích stran:** Streamyfin, Plezy, Findroid, Wholphin, Fladder, Moonfin, DUNE, Litefin, AFinity, Navigator, OpalPlayer, VoidTV, JellyCine, Swiftly, Jellybeam, JellyPlay, Zerk-Play, Serenity, Maven's Kodi.
+- **19 klientů třetích stran:** Streamyfin, Plezy, Findroid, Wholphin, Fladder, Moonfin, DUNE, Litefin, AFinity, Navigator, OpalPlayer, VoidTV, JellyCine, Swiftly, Jellybeam, JellyPlay, Zerk-Play, Serenity, Maven's Kodi. Vaše aplikace v seznamu není? Přihlaste se k platformě a přidejte ji v části **Další aplikace**.
 - **16 dalších přehrávačů (bez přihlášení) + vlastní výběr:** Nuvio, Next Player, VLC, mpv, Just Player, mpvKt, Kazumi, AnymeX, Dartotsu, mpvEx, mpvRx, REX-Player, Shiru, Only Player, LocalViewer, mpvium — plus **+ Vybrat jinou nainstalovanou aplikaci** pro libovolný přehrávač v zařízení.
 - **Hlavní a vedlejší titulky** ve 46 jazycích, společně nebo odděleně (nahoře a dole), se **6 výškami**, **velikostí od 50 % do 200 %**, **12 barvami** a okamžitou úpravou **časového posunu**.
 - **Titulky z vašich souborů:** načte textové titulky uvnitř souborů **MKV, WebM, MP4, M4V, MOV** a soubory **SRT, ASS, SSA, VTT** vedle videa, v zařízení nebo na USB disku. Funguje s přehrávači bez přihlášení a ve výchozím stavu je vypnuto: zapněte v **Platformy › Další přehrávače** a povolte přístup k souborům.
@@ -89,7 +89,7 @@ Pokud AI přestane odpovídat, SubOverlay může přejít na jinou AI, kterou m�
 - **Šifrované lokální úložiště:** všechny API klíče a serverové tokeny jsou lokálně šifrovány pomocí **AndroidKeyStore AES-256-GCM** a nikdy se neposílají třetím stranám.
 - **Přenos dat při online vyhledávání:** při hledání online titulků se název videa (nebo IMDb ID) odesílá na výše uvedené weby s titulky; režim **Další přehrávače (bez přihlášení)** navíc nejprve odešle název do **Cinemeta** (databáze filmů a seriálů Stremio) a na weby s titulky hledá až po nalezení shody. **Wikidata** mohou k ověření názvu obdržet IMDb ID a název, který se stále nepodaří rozpoznat, se může odeslat vámi nastavenému AI enginu. **Vaše účty, hesla ani API KEY se na tyto weby nikdy neodesílají.**
 - **Lokální QR stránky:** pomocná stránka běží pouze v domácí LAN na náhodné jednorázové adrese a ihned po použití se zavře.
-- **Ultralehká (954 KB) a bez externích knihoven:** čistá Java APK (954 KB), podpora **Android 9+ (Android TV / Google TV / Telefon / Tablet)** a **Fire OS 7+**, open-source, bez reklam a sledování.
+- **Ultralehká (947 KB) a bez externích knihoven:** čistá Java APK (947 KB), podpora **Android 9+ (Android TV / Google TV / Telefon / Tablet)** a **Fire OS 7+**, open-source, bez reklam a sledování.
 
 ### 🌏 20 jazyků aplikace, 46 jazyků titulků
 
@@ -211,6 +211,7 @@ SubOverlay je zdarma, open-source, bez reklam a sledování. Pokud vám zpříje
 ## Poděkování a licence
 
 - **[Stickman](https://github.com/MohamedNofal/stickman)** od [MohamedNofal](https://github.com/MohamedNofal), MIT ([licence](../../app/src/main/java/com/suboverlay/adb/LICENSE-stickman.txt)): lokální ADB klient, uživatelský TCP stack a technika loopback VPN pro nastavení bez počítače.
+- **Loga**: [LobeHub Icons](https://github.com/lobehub/lobe-icons) ([MIT](../licenses/lobe-icons-MIT.txt)), [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons) ([Apache-2.0](../licenses/dashboard-icons-Apache-2.0.txt)), [Silo](https://siloserver.org).
 
 <div align="center">
 <br>

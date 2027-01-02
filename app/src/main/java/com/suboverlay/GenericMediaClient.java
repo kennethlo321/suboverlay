@@ -537,7 +537,7 @@ final class GenericMediaClient implements MediaClient {
                 info.name = !hit.name.isEmpty() ? hit.name : parsed.query;
                 info.originalTitle = parsed.query;
                 info.year = resolveHitYear(hit, parsed);
-                if (isSeries) {
+                if (isSeries || "series".equalsIgnoreCase(hit.type)) {
                     info.seriesName = info.name;
                     info.season = parsed.season;
                     info.episode = parsed.episode;

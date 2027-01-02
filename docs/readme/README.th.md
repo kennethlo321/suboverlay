@@ -15,7 +15,7 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · **ไทย** · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`954 KB` · `Android 9+ (TV / Google TV / มือถือ / แท็บเล็ต)` · `Fire OS 7+` · `ไม่ต้องรูท` · `ไม่ต้องใช้คอม` · `ซับไตเติล 46 ภาษา`
+`947 KB` · `Android 9+ (TV / Google TV / มือถือ / แท็บเล็ต)` · `Fire OS 7+` · `ไม่ต้องรูท` · `ไม่ต้องใช้คอม` · `ซับไตเติล 46 ภาษา`
 
 </div>
 
@@ -39,7 +39,7 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 ติดตามเวลาการเล่นแบบเรียลไทม์ทั้งบน **Android TV, Fire TV, มือถือ และแท็บเล็ต Android**:
 
 - **6 แพลตฟอร์มเซิร์ฟเวอร์หลัก:** Emby, Jellyfin, Kodi, Plex, Silo, Stremio
-- **19 แอปไคลเอนต์เสริม:** Streamyfin, Plezy, Findroid, Wholphin, Fladder, Moonfin, DUNE, Litefin, AFinity, Navigator, OpalPlayer, VoidTV, JellyCine, Swiftly, Jellybeam, JellyPlay, Zerk-Play, Serenity, Maven's Kodi
+- **19 แอปไคลเอนต์เสริม:** Streamyfin, Plezy, Findroid, Wholphin, Fladder, Moonfin, DUNE, Litefin, AFinity, Navigator, OpalPlayer, VoidTV, JellyCine, Swiftly, Jellybeam, JellyPlay, Zerk-Play, Serenity, Maven's Kodi ไม่พบแอปของคุณในรายการ? ลงชื่อเข้าใช้แพลตฟอร์ม แล้วเพิ่มแอปได้ที่ **แอปอื่น ๆ**
 - **16 แอปเล่นวิดีโออื่น (ไม่ต้องล็อกอิน) + เลือกแอปเองได้:** Nuvio, Next Player, VLC, mpv, Just Player, mpvKt, Kazumi, AnymeX, Dartotsu, mpvEx, mpvRx, REX-Player, Shiru, Only Player, LocalViewer, mpvium พร้อม **+ เลือกแอปอื่นที่ติดตั้งไว้** สำหรับแอปเล่นวิดีโอใดก็ได้ในเครื่อง
 - **ซับหลักและซับรอง** 46 ภาษา แสดงรวมกันหรือแยกบน-ล่าง ปรับได้ **6 ระดับความสูง**, **ขนาดตั้งแต่ 50% ถึง 200%**, **12 สี** และปรับ**เลื่อนเวลาซับ**ได้ทันที
 - **ซับจากไฟล์ของคุณเอง:** อ่านซับข้อความในไฟล์ **MKV, WebM, MP4, M4V, MOV** และไฟล์ **SRT, ASS, SSA, VTT** ที่อยู่ข้างวิดีโอ ทั้งในอุปกรณ์และไดรฟ์ USB ใช้ได้กับโปรแกรมเล่นแบบไม่ต้องลงชื่อเข้าใช้ และปิดไว้ตามค่าเริ่มต้น: เปิดได้ที่ **แพลตฟอร์ม › เครื่องเล่นอื่น** แล้วอนุญาตให้เข้าถึงไฟล์
@@ -89,7 +89,7 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 - **เข้ารหัสในเครื่องระดับฮาร์ดแวร์:** API Key และโทเค็นเซิร์ฟเวอร์ทั้งหมดเข้ารหัสเก็บไว้ในเครื่องด้วย **AndroidKeyStore AES-256-GCM** ไม่ส่งออกไปยังเซิร์ฟเวอร์ภายนอก
 - **การส่งข้อมูลเมื่อค้นหาซับออนไลน์:** เมื่อค้นหาซับออนไลน์ ชื่อเรื่องวิดีโอ (หรือ IMDb ID) จะถูกส่งไปยังเว็บไซต์ซับไตเติลข้างต้น และโหมด **เครื่องเล่นอื่น (ไม่ต้องเข้าสู่ระบบ)** จะส่งชื่อเรื่องไปที่ **Cinemeta** (ฐานข้อมูลหนัง/ซีรีส์ของ Stremio) ก่อน โดยจะค้นหาต่อเฉพาะเมื่อพบเรื่องที่ตรงกัน **Wikidata** อาจได้รับ IMDb ID เพื่อยืนยันชื่อเรื่อง และชื่อเรื่องที่ยังระบุไม่ได้อาจถูกส่งไปยังเอ็นจิน AI ที่คุณตั้งค่าไว้ **บัญชี รหัสผ่าน และ API KEY ของคุณจะไม่ถูกส่งไปยังเว็บไซต์เหล่านี้เด็ดขาด**
 - **หน้า QR ภายในวง LAN เท่านั้น:** หน้าช่วยกรอกบนมือถือเปิดชั่วคราวเฉพาะในเครือข่ายบ้านด้วยลิงก์สุ่มใช้ครั้งเดียวแล้วปิดทันที
-- **เบาสุดๆ (954 KB) ไร้ไลบรารีภายนอก:** เขียนด้วย Java ล้วนขนาดราว 954 KB รองรับ **Android 9+ (Android TV / Google TV / มือถือ / แท็บเล็ต)** และ **Fire OS 7+** โอเพนซอร์ส ไม่มีโฆษณา ไม่มีตัวติดตาม
+- **เบาสุดๆ (947 KB) ไร้ไลบรารีภายนอก:** เขียนด้วย Java ล้วนขนาดราว 947 KB รองรับ **Android 9+ (Android TV / Google TV / มือถือ / แท็บเล็ต)** และ **Fire OS 7+** โอเพนซอร์ส ไม่มีโฆษณา ไม่มีตัวติดตาม
 
 ### 🌏 แอป 20 ภาษา ซับไตเติล 46 ภาษา
 
@@ -211,6 +211,7 @@ SubOverlay ฟรี โอเพนซอร์ส ไม่มีโฆษณ�
 ## กิตติกรรมประกาศและสัญญาอนุญาต
 
 - **[Stickman](https://github.com/MohamedNofal/stickman)** โดย [MohamedNofal](https://github.com/MohamedNofal), MIT ([สัญญาอนุญาต](../../app/src/main/java/com/suboverlay/adb/LICENSE-stickman.txt)): ไคลเอนต์ ADB ในเครื่อง, สแตก TCP ระดับผู้ใช้ และเทคนิค VPN loopback สำหรับการตั้งค่าสิทธิ์โดยไม่ใช้คอมพิวเตอร์
+- **โลโก้**: [LobeHub Icons](https://github.com/lobehub/lobe-icons) ([MIT](../licenses/lobe-icons-MIT.txt)), [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons) ([Apache-2.0](../licenses/dashboard-icons-Apache-2.0.txt)), [Silo](https://siloserver.org).
 
 <div align="center">
 <br>

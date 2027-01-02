@@ -3,9 +3,6 @@
     <string name="app_name">SubOverlay</string>
     <string name="choose_language">Scegli lingua</string>
     <string name="welcome_title">Benvenuto in SubOverlay</string>
-    <string name="welcome_intro">Grazie per aver scelto SubOverlay! Gratuito, open source e senza pubblicità.\n- Mostra doppi sottotitoli sincronizzati sui video in Emby, Jellyfin, Kodi, Plex, Silo e Stremio, oltre ai lettori senza accesso come VLC, mpv e Next Player.\n- Legge i sottotitoli nei file video e i file di sottotitoli accanto al video (attivalo in Piattaforme › Altri lettori).\n- Personalizza dimensione, posizione, colore e sincronizzazione dei sottotitoli.\n- L\'app è disponibile in 20 lingue e i sottotitoli in 46.\n- Trova sottotitoli online, li sincronizza (FFsubsync) e traduce quando serve con 20 motori IA.\n- Funziona su TV, telefoni e tablet.\n- Account e API KEY sono crittografati su questo dispositivo e inviati solo al server multimediale o provider IA scelto. Durante la ricerca online, il titolo del video viene inviato ai siti di sottotitoli.</string>
-    <string name="welcome_body">## Passo 1: Attiva le Opzioni sviluppatore\nPremi Home sul telecomando e apri le Impostazioni TV:\n- **Fire TV**: Impostazioni › La mia Fire TV (o Dispositivo e software) › Informazioni — premi 7 volte OK sul nome del dispositivo.\n- **Google TV / Android TV**: Impostazioni › Sistema › Informazioni — premi 7 volte OK su «Build del sistema operativo Android TV».\n\n## Passo 2: Scegli un metodo nelle Opzioni sviluppatore (senza computer)\n**Connessione diretta (Fire TV / Android TV)**\n- Attiva **Debug ADB** o **Debug di rete**.\n- Apri qui «Permessi e configurazione ADB» e scegli **Connessione diretta (Fire TV / Android TV)**.\n- Alla richiesta di connessione (VPN) premi **OK** (usata una volta localmente solo per questa TV, poi si chiude da sola).\n- Su «Consentire debug USB?» spunta **Consenti sempre** e premi **OK**.\n\n**Connessione con codice (Google TV / Android 11+)**\n- Attiva **Debug wireless**.\n- Apri qui «Permessi e configurazione ADB», scegli **Connessione con codice (Google TV / Android 11+)** e scansiona il codice QR col telefono (tocca **Guida** sulla pagina del telefono per le istruzioni passo passo).\n- Inserisci il codice a 6 cifre mostrato sulla TV. Nessuna VPN richiesta.\n\nIndeciso? Apri **Debug wireless**: se vedi «Accoppia dispositivo con codice di accoppiamento», scegli **Connessione con codice**; altrimenti **Connessione diretta**.</string>
-    <string name="welcome_body_mobile">## Permessi\nApri «Permessi e configurazione ADB» e attiva «Mostra sopra altre app», «Accesso alle notifiche» e «Accesso ai dati di utilizzo». Se un\'opzione è disabilitata in grigio: Impostazioni Android › App › SubOverlay › ⋮ (in alto a destra) › Consenti impostazioni con restrizioni.</string>
     <string name="welcome_footer">## Zero spreco di risorse\nDisattivando **Sottotitoli mobili**, tutti i servizi in background vengono arrestati completamente.</string>
     <string name="welcome_scroll_hint">▼ Scorri verso il basso per leggere altro</string>
     <string name="welcome_start">Inizia</string>
@@ -98,7 +95,6 @@
     <string name="adb_direct_title">Connessione diretta (Fire TV / Android TV)</string>
     <string name="adb_direct_badge">Porta 5555</string>
     <string name="adb_pair_title">Connessione con codice (Google TV / Android 11+)</string>
-    <string name="adb_pair_steps">1. Scansiona il codice QR col telefono sulla stessa Wi-Fi (tocca Guida sul telefono per tutti i passaggi).\n2. Apri Opzioni sviluppatore › Debug wireless › Accoppia dispositivo con codice di accoppiamento.\n3. Inserisci il codice a 6 cifre sul telefono per concedere i permessi automaticamente.</string>
     <string name="adb_pair_code_hint">Codice a 6 cifre</string>
     <string name="adb_pair_port_hint">Porta (facoltativa, solo se non trovata)</string>
     <string name="adb_pair_submit">Accoppia e concedi permessi</string>
@@ -124,8 +120,6 @@
     <string name="pos_bottom_high">In basso (più alto)</string>
     <string name="pos_top_low">In alto (più basso)</string>
     <string name="pos_top_edge">Bordo superiore</string>
-    <string name="ai_disclaimer">⚠️ Questa app è open source. Le tue chiavi API IA restano salvate solo %1$s e vengono inviate direttamente al provider IA scelto unicamente per tradurre i sottotitoli o identificare i titoli, mai caricate su altri server. Se usi un\'API a pagamento, monitora i consumi e imposta un limite di spesa. Costi API, quote, accuratezza delle traduzioni e termini di terze parti sono di tua esclusiva responsabilità; questa app declina ogni responsabilità.</string>
-    <string name="plat_disclaimer">⚠️ Questa app è open source. Indirizzo del server, account, password e token restano salvati solo %1$s e vengono inviati direttamente solo al tuo server multimediale scelto. L\'accesso QR trasmette solo sulla rete Wi-Fi locale: non usarlo su reti pubbliche. Usa solo librerie autorizzate; questa app declina ogni responsabilità per servizi di terze parti, sicurezza o copyright.</string>
     <string name="whats_new_title">Novità in SubOverlay v%s</string>
     <string name="whats_new_loading">Caricamento note di rilascio…</string>
     <string name="whats_new_fallback">Aggiornato all\'ultima versione. Le note complete sono disponibili su GitHub.</string>
@@ -141,7 +135,6 @@
     <string name="adb_help_btn">Guida</string>
     <string name="adb_help_title">Guida: Connessione con codice (Google TV / Android 11+)</string>
     <string name="adb_help_sub">Per Google TV o Android TV con codice di accoppiamento</string>
-    <string name="adb_help_steps">Attiva le Opzioni sviluppatore\nImpostazioni › Sistema › Informazioni, premi 7 volte OK su «Build del sistema operativo Android TV».\n\nAttiva il Debug wireless\nImpostazioni › Sistema › Opzioni sviluppatore › Debug wireless. Scegli «Consenti» se richiesto per questa rete.\n\nMostra il codice\nNel Debug wireless seleziona «Accoppia dispositivo con codice di accoppiamento». La TV mostrerà 6 cifre: lascia aperta questa schermata.\n\nInserisci il codice sul telefono\nTorna qui, inserisci le 6 cifre e tocca «Accoppia e concedi permessi».\nSe la porta non viene trovata, inserisci il numero dopo i due punti dell\'IP TV (es. 37123 per 192.168.1.20:37123).</string>
     <string name="adb_help_note">Con questo metodo non appare alcuna richiesta VPN. Al termine puoi disattivare il Debug wireless.</string>
     <string name="adb_help_close">Chiudi</string>
     <string name="phone_save_btn">Salva sulla TV</string>
@@ -162,7 +155,6 @@
     <string name="plat_other_subtitle">Senza accesso</string>
     <string name="plat_other_none">0 attivi</string>
     <string name="plat_other_short_desc">Senza accesso. Legge sottotitoli locali o cerca per titolo.</string>
-    <string name="plat_other_desc">Nessun accesso richiesto. Se i sottotitoli locali nella lingua desiderata sono già presenti, il titolo non viene inviato (salvo che sia selezionata «Prima ricerca online»). Quando serve una ricerca online, il titolo viene inviato a Cinemeta per identificare film o serie, e può essere verificato su Wikidata tramite l\'ID IMDb (senza inviare il titolo); solo quelli riconosciuti vengono cercati su OpenSubtitles, Subvault, Podnapisi, Xunlei (e SubDL/SubSource se configurati). I file video non lasciano mai il dispositivo. Con la traduzione IA, il testo dei sottotitoli viene inviato al servizio IA scelto; se non è comunque possibile identificare il video, viene inviato anche il titolo.</string>
     <string name="plat_other_choose">+ Scegli un\'altra app installata</string>
     <string name="plat_other_picker_title">Scegli lettore installato</string>
     <string name="plat_other_picker_empty">Nessun\'altra app avviabile trovata.</string>
@@ -248,13 +240,10 @@
         <item quantity="other">%d giorni</item>
     </plurals>
     <string name="src_cache_cleared">Svuotata</string>
-    <string name="local_sub_sidecar_privacy_adb">SubOverlay userà la configurazione ADB integrata per concedere l\'accesso ai file. SubOverlay legge solo file video e sottotitoli, non modifica né elimina mai nulla e i video non lasciano il dispositivo. Con la traduzione IA, il testo dei sottotitoli viene inviato all\'IA scelta.</string>
     <string name="src_clear_key">Rimuovi chiave</string>
     <string name="src_subsource_hint">Registrati gratuitamente su subsource.net per ottenere una API KEY.</string>
     <string name="src_subdl_hint">Registrati gratuitamente su subdl.com per ottenere una API KEY.</string>
     <string name="about_open_browser">Apri nel browser</string>
-    <string name="local_sub_sidecar_privacy">Android aprirà «Accesso a tutti i file». Trova SubOverlay nell\'elenco e attivalo. SubOverlay legge solo file video e sottotitoli — non modifica né elimina alcun file e i video non lasciano mai il dispositivo. Con la traduzione IA, il testo dei sottotitoli viene inviato all\'IA scelta.</string>
-    <string name="local_sub_sidecar_privacy_storage">Android richiederà l\'autorizzazione di accesso allo spazio di archiviazione. Scegli «Consenti» per continuare. SubOverlay legge solo file video e sottotitoli — non modifica né elimina alcun file e i video non lasciano mai il dispositivo. Con la traduzione IA, il testo dei sottotitoli viene inviato all\'IA scelta.</string>
     <string name="local_sub_find_app_msg">L\'accesso ai file non è ancora attivo. Trova SubOverlay nell\'elenco «Accesso a tutti i file» e attivalo.</string>
     <string name="local_sub_open_settings">Apri impostazioni</string>
     <string name="local_sub_open_settings_again">Riapri Impostazioni</string>
@@ -290,7 +279,6 @@
     <string name="ai_auto_fallback_title">Passa a un\'altra IA se non disponibile</string>
     <string name="ai_auto_fallback_desc">Il testo dei sottotitoli verrà inviato a un\'altra IA configurata e potrebbe comportare costi.</string>
     <string name="notice_ai_switched">%1$s non è temporaneamente disponibile; passaggio a %2$s</string>
-    <string name="welcome_last_step">## Ultimo passaggio: Inizia a guardare\n- Con Emby, Jellyfin, Kodi, Plex, Silo o Stremio: accedi in «Piattaforme».\n- Con VLC, mpv, Next Player o altri lettori: vai in «Piattaforme › Altri lettori» e attiva i lettori che usi (tutti disattivi per impostazione predefinita).\n- Scegli le lingue del sottotitolo principale e secondario. Configura un\'API IA se desideri la traduzione.</string>
     <string name="perm_restricted_hint">Se un interruttore è disabilitato, vai su Impostazioni Android › App › SubOverlay › ⋮ (in alto a destra) › Consenti impostazioni con restrizioni.</string>
     <string name="perm_no_settings">Questo dispositivo non dispone di una pagina di impostazioni per questo permesso. Apri manualmente le Impostazioni Android o usa «Configurazione automatica senza PC» qui sotto.</string>
     <string name="adb_nocomp_desc_mobile">Concede i 3 permessi necessari e l\'esclusione dall\'ottimizzazione batteria direttamente su questo dispositivo tramite una breve connessione locale, poi disconnette ADB automaticamente.</string>
@@ -298,4 +286,7 @@
     <string name="plat_silo_addr_hint">Usa l\'indirizzo compatibile con Jellyfin (porta predefinita 8096), non la porta 8090 dell\'interfaccia web.</string>
     <string name="plat_silo_profile_hint">Se il tuo account ha più profili, inserisci utente#profilo come nome utente.</string>
     <string name="local_sub_partial_video_msg">Hai consentito solo l\'accesso parziale ai video. Per leggere automaticamente i sottotitoli incorporati, apri Impostazioni e scegli «Consenti tutto» per Foto e video.</string>
+    <string name="plat_server_apps_title">Altre app</string>
+    <string name="plat_server_apps_desc">Scegli le app di terze parti che supportano %1$s. Le app che non supportano %1$s non funzioneranno anche se attivate.</string>
+    <string name="notice_no_server_playback">Questa app non invia i dati di riproduzione al server</string>
 </resources>

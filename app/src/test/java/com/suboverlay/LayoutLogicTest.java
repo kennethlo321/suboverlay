@@ -166,7 +166,7 @@ public class LayoutLogicTest {
         // 2. Welcome startBtn must NOT scaleX/scaleY or disable card clipping; language pill 1.05x stays intact
         int welcomeStart = code.indexOf("private void showOnboardingWelcome(boolean replayFromAbout)");
         int whatsNewStart = code.indexOf("private void showWhatsNewOverlay()");
-        int pillBgStart = code.indexOf("private android.graphics.drawable.GradientDrawable pillBg(");
+        int pillBgStart = code.indexOf("private android.graphics.drawable.Drawable pillBg(");
         assertTrue(welcomeStart > 0 && whatsNewStart > welcomeStart && pillBgStart > whatsNewStart);
 
         String welcomeBody = code.substring(welcomeStart, whatsNewStart);
@@ -180,7 +180,7 @@ public class LayoutLogicTest {
         assertTrue(whatsNewBody.contains("modalCardHorizontalPaddingDp(isNarrowScreen())"));
         assertTrue(whatsNewBody.contains("GlassUi.rounded(this, GlassUi.CARD, GlassUi.CARD_BORDER, 24, 1)"));
         assertTrue(whatsNewBody.contains("body.setTextColor(GlassUi.WELCOME_BODY_TEXT)"));
-        assertTrue(whatsNewBody.contains("GlassUi.rounded(this, GlassUi.CARD_FOCUS, GlassUi.FOCUS_BORDER, 22, 2)"));
+        assertTrue(whatsNewBody.contains("GlassUi.whiteGlassFocus(this, 22)"));
         assertTrue(whatsNewBody.contains("okBtn.setTextColor(Color.WHITE)"));
     }
 

@@ -3,9 +3,6 @@
     <string name="app_name">SubOverlay</string>
     <string name="choose_language">言語を選択</string>
     <string name="welcome_title">SubOverlay へようこそ</string>
-    <string name="welcome_intro">SubOverlay をお選びいただきありがとうございます。無料・オープンソース・広告なしです。\n- Emby、Jellyfin、Kodi、Plex、Silo、Stremio や、VLC、mpv、Next Player などログイン不要のプレーヤーで 2 言語字幕を同期表示します。\n- 動画ファイル内の字幕や動画の横にある字幕ファイルも読み込めます（「プラットフォーム › その他のプレーヤー」で有効化）。\n- 字幕のサイズ、位置、色、タイミングを調整できます。\n- アプリの表示は 20 言語、字幕は 46 言語に対応しています。\n- オンライン字幕の検索とタイミング調整（FFsubsync）、必要に応じた 20 種類の AI 翻訳に対応しています。\n- テレビ、スマートフォン、タブレットで使えます。\n- アカウントと API KEY はこの端末に暗号化保存され、選択したメディアサーバーまたは AI プロバイダーにのみ送信されます。オンライン字幕検索時は作品名が字幕サイトへ送信されます。</string>
-    <string name="welcome_body">## ステップ 1：開発者向けオプションを有効にする\nリモコンのホームボタンを押してテレビの設定を開きます：\n- **Fire TV**：設定 › マイ Fire TV（一部テレビでは Device &amp; Software）› バージョン情報で、デバイス名を決定ボタンで 7 回押します。\n- **Google TV / Android TV**：設定 › システム › デバイス情報で、「Android TV の OS ビルド」を決定ボタンで 7 回押します。\n\n## ステップ 2：開発者向けオプションで方式を選ぶ（PC 不要）\n**直接接続（Fire TV / Android TV）**\n- 「ADB デバッグ」または「ネットワーク デバッグ」をオンにします。\n- 本アプリの「権限と ADB 設定」から「直接接続（Fire TV / Android TV）」を選びます。\n- 接続リクエスト（VPN）が出たら「OK」を押します（このテレビ本体に一度だけ接続し、完了後に自動で閉じます）。\n- 「USB デバッグを許可しますか？」が出たら「常に許可」にチェックして「OK」を押します。\n\n**ペア設定コード接続（Google TV / Android 11+）**\n- 「ワイヤレス デバッグ」をオンにします。\n- 本アプリの「権限と ADB 設定」で「ペア設定コード接続（Google TV / Android 11+）」を選び、スマホで QR コードを読み取ります（スマホ画面の「ヘルプ」で手順を確認できます）。\n- テレビの 6 桁コードを入力すれば自動で権限が付与されます。VPN 確認は不要です。\n\n迷ったときは「ワイヤレス デバッグ」を開き、「ペア設定コードによるデバイスのペア設定」があればペア設定コード接続、なければ直接接続を選んでください。</string>
-    <string name="welcome_body_mobile">## 権限の設定\n「権限と ADB 設定」を開き、「他のアプリの上に重ねて表示」「通知へのアクセス」「使用状況へのアクセス」を順に有効にしてください。スイッチがグレーアウトしている場合：Android 設定 › アプリ › SubOverlay › 右上の ⋮ › 制限付き設定を許可。</string>
     <string name="welcome_footer">## 無駄なリソース消費なし\n「フローティング字幕」をオフにすると、バックグラウンド処理を完全に停止します。</string>
     <string name="welcome_scroll_hint">▼ 下にスクロールして続きを読む</string>
     <string name="welcome_start">はじめる</string>
@@ -98,7 +95,6 @@
     <string name="adb_direct_title">直接接続（Fire TV / Android TV）</string>
     <string name="adb_direct_badge">ポート 5555</string>
     <string name="adb_pair_title">ペア設定コード接続（Google TV / Android 11+）</string>
-    <string name="adb_pair_steps">1. 同じ Wi-Fi のスマホで下の QR コードを読み取ります（スマホ画面の「ヘルプ」で詳細を確認できます）。\n2. 開発者向けオプション › ワイヤレス デバッグ › ペア設定コードによるデバイスのペア設定を開きます。\n3. テレビに表示された 6 桁のコードをスマホで入力すると自動で権限が付与されます。</string>
     <string name="adb_pair_code_hint">6 桁のペア設定コード</string>
     <string name="adb_pair_port_hint">ポート番号（任意・見つからない時のみ）</string>
     <string name="adb_pair_submit">ペア設定して権限を許可</string>
@@ -124,8 +120,6 @@
     <string name="pos_bottom_high">画面下部（高め）</string>
     <string name="pos_top_low">画面上部（低め）</string>
     <string name="pos_top_edge">画面最上部</string>
-    <string name="ai_disclaimer">⚠️ このアプリはオープンソースです。AI の API KEY は%1$s内にのみ保存され、字幕翻訳や作品名の識別時にのみ、選択した AI プロバイダーへ直接送信されます。他のサーバーへアップロードされることはありません。有料・従量課金制の API をご利用の場合は使用量を確認し、上限を設定してください。料金・利用枠・翻訳精度・第三者規約に関する責任はすべて利用者に帰属し、本アプリは一切の責任を負いません。</string>
-    <string name="plat_disclaimer">⚠️ このアプリはオープンソースです。サーバー URL・アカウント・パスワード・トークンは%1$s内にのみ保存され、選択したメディアサーバーにのみ直接送信されます（他のサーバーへ送信されることはありません）。QR ログインはローカル Wi-Fi 内のみで通信します（公衆 Wi-Fi では使用しないでください）。正当な権限のあるライブラリのみで利用し、外部サービスの変更やアカウント管理・著作権等のリスクは利用者の責任となります。</string>
     <string name="whats_new_title">SubOverlay v%s の新機能</string>
     <string name="whats_new_loading">リリースノートを読み込み中…</string>
     <string name="whats_new_fallback">最新バージョンに更新されました。詳細な変更履歴は GitHub で確認できます。</string>
@@ -141,7 +135,6 @@
     <string name="adb_help_btn">ヘルプ</string>
     <string name="adb_help_title">ペア設定コード接続（Google TV / Android 11+）手順</string>
     <string name="adb_help_sub">Google TV、または「ペア設定コードによるデバイスのペア設定」があるテレビ向け</string>
-    <string name="adb_help_steps">開発者向けオプションを有効にする\n設定 › システム › デバイス情報で、「Android TV の OS ビルド」を選んで決定ボタンを 7 回押します。\n\n「ワイヤレス デバッグ」をオンにする\n設定 › システム › 開発者向けオプション › ワイヤレス デバッグ。このネットワークで許可するか聞かれたら「許可」を選びます。\n\nコードを表示する\n「ワイヤレス デバッグ」で「ペア設定コードによるデバイスのペア設定」を選びます。テレビに 6 桁の数字が出ますので、その画面は開いたままにします。\n\nスマホでコードを入力する\nこの画面に戻って 6 桁の数字を入力し、「ペア設定して権限を許可」を押します。\nポートが見つからないと出たら、テレビの IP アドレスのコロンの後ろの数字をポート欄に入力します（例：192.168.1.20:37123 なら 37123）。</string>
     <string name="adb_help_note">この方法では VPN の確認は出ません。完了後は「ワイヤレス デバッグ」をオフに戻しても大丈夫です。</string>
     <string name="adb_help_close">閉じる</string>
     <string name="phone_save_btn">テレビに保存</string>
@@ -162,7 +155,6 @@
     <string name="plat_other_subtitle">ログイン不要</string>
     <string name="plat_other_none">0 件有効</string>
     <string name="plat_other_short_desc">ログイン不要。ローカル字幕の読み込みや作品名での検索に対応。</string>
-    <string name="plat_other_desc">サーバーへのログイン不要。必要な言語のローカル字幕がある場合はタイトルを送信しません（「オンライン検索優先」選択時を除く）。オンライン検索が必要な場合は作品識別のためにタイトルを Cinemeta に送信し、IMDb ID を使って Wikidata でタイトルを照合します（タイトル自体は送信しません）。一致した場合のみ OpenSubtitles、Subvault、Podnapisi、Xunlei（設定時は SubDL/SubSource）で検索します。動画ファイルは端末外に送信されません。AI 翻訳を使うと、字幕テキストが選択した AI サービスに送信されます。また、照合しても動画を識別できない場合は、タイトルも選択した AI サービスに送信されます。</string>
     <string name="plat_other_choose">+ インストール済みの他のアプリを選択</string>
     <string name="plat_other_picker_title">インストール済みプレーヤーを選択</string>
     <string name="plat_other_picker_empty">起動可能な他のアプリが見つかりません。</string>
@@ -244,13 +236,10 @@
         <item quantity="other">%d 日</item>
     </plurals>
     <string name="src_cache_cleared">削除しました</string>
-    <string name="local_sub_sidecar_privacy_adb">SubOverlay は内蔵の ADB 設定を使ってファイルアクセス権を付与します。SubOverlay は動画と字幕ファイルの読み取りのみを行い、変更や削除はせず、動画が端末外に送信されることもありません。AI 翻訳を使う場合、字幕テキストが選択した AI に送信されます。</string>
     <string name="src_clear_key">キーを削除</string>
     <string name="src_subsource_hint">subsource.net で無料登録すると API KEY を取得できます。</string>
     <string name="src_subdl_hint">subdl.com で無料登録すると API KEY を取得できます。</string>
     <string name="about_open_browser">ブラウザで開く</string>
-    <string name="local_sub_sidecar_privacy">Android の「すべてのファイルへのアクセス」が開きます。一覧から SubOverlay を見つけてオンにしてください。SubOverlay は動画と字幕ファイルの読み取りのみを行い、変更や削除は一切せず、動画が端末外に出ることもありません。AI 翻訳使用時は字幕テキストのみ選択した AI に送信されます。</string>
-    <string name="local_sub_sidecar_privacy_storage">Android のストレージ権限の確認画面が表示されます。「許可」を選んでください。SubOverlay は動画と字幕ファイルの読み取りのみを行い、変更や削除は一切せず、動画が端末外に出ることもありません。AI 翻訳使用時は字幕テキストのみ選択した AI に送信されます。</string>
     <string name="local_sub_find_app_msg">ファイルへのアクセスがまだ有効になっていません。「すべてのファイルへのアクセス」一覧から SubOverlay を見つけてオンにしてください。</string>
     <string name="local_sub_open_settings">設定を開く</string>
     <string name="local_sub_open_settings_again">設定をもう一度開く</string>
@@ -285,7 +274,6 @@
     <string name="ai_auto_fallback_title">AIが使えないときは別のAIへ自動切替</string>
     <string name="ai_auto_fallback_desc">字幕テキストが別の設定済みAIに送信され、料金が発生する場合があります。</string>
     <string name="notice_ai_switched">%1$s は一時的に利用できないため、%2$s に切り替えました</string>
-    <string name="welcome_last_step">## 最後のステップ：再生を始める\n- Emby、Jellyfin、Kodi、Plex、Silo、Stremio を使う場合：「プラットフォーム」からログインします。\n- VLC、mpv、Next Player などのプレーヤーを使う場合：「プラットフォーム › その他のプレーヤー」で使うプレーヤーをオンにします（初期設定はすべてオフ）。\n- メイン字幕とサブ字幕の言語を選びます。AI 翻訳が必要な場合は AI API を設定してください。</string>
     <string name="perm_restricted_hint">スイッチがグレーで押せない場合は、Android 設定 › アプリ › SubOverlay › 右上の ⋮ › 制限付き設定を許可 に進んでください。</string>
     <string name="perm_no_settings">この端末にはこの権限の設定画面がありません。Android 設定から手動で有効にするか、下の PC 不要の自動設定をご利用ください。</string>
     <string name="adb_nocomp_desc_mobile">この端末上でローカル接続のみを使い、必要な 3 つの権限と「電池の最適化を無視」をまとめて付与し、完了後に ADB を自動切断します。</string>
@@ -293,4 +281,7 @@
     <string name="plat_silo_addr_hint">Web 画面の 8090 ではなく、Jellyfin 互換アドレス（既定ポート 8096）を入力してください。</string>
     <string name="plat_silo_profile_hint">アカウントに複数のプロフィールがある場合は、ユーザー名に「ユーザー名#プロフィール」と入力してください。</string>
     <string name="local_sub_partial_video_msg">一部の動画のみアクセスが許可されています。動画内の字幕を自動で読み込むには、設定を開いて「写真と動画」で「すべて許可」を選んでください。</string>
+    <string name="plat_server_apps_title">その他のアプリ</string>
+    <string name="plat_server_apps_desc">%1$s に対応するサードパーティ製アプリを選択します。%1$s 非対応のアプリは有効にしても機能しません。</string>
+    <string name="notice_no_server_playback">このアプリはサーバーに再生情報を送信していません</string>
 </resources>

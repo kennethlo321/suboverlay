@@ -10,6 +10,7 @@ import android.util.DisplayMetrics;
 import android.view.Display;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
 import java.util.Locale;
@@ -48,6 +49,7 @@ final class CaptionView extends LinearLayout {
     private final int mode;
     private final int mainColorArgb;
     private final Outline main, second;
+    private boolean secondAboveMain;
 
     CaptionView(Context c, SharedPreferences prefs, int mode) {
         super(c);
@@ -64,7 +66,7 @@ final class CaptionView extends LinearLayout {
         float subPx = textSizePx(width, height, subScale(prefs), true);
         mainColorArgb = mode == MODE_NOTICE ? DEFAULT_MAIN_COLOR_INT : mainColor(prefs);
         int subColorArgb = subColor(prefs);
-        int hPad = mode == MODE_NOTICE ? noticeHorizontalPaddingPx(width, height) : width / 10;
+        int hPad = horizontalPaddingFor(mode, width, height);
         setPadding(hPad, 0, hPad, 0);
         main = new Outline(c, mainPx, mainColorArgb);
         second = new Outline(c, subPx, subColorArgb);
@@ -72,14 +74,14 @@ final class CaptionView extends LinearLayout {
         Lang.applyTextLocale(main, uiLocale);
         Lang.applyTextLocale(second, uiLocale);
         if (mode == MODE_NOTICE) {
-            main.setSingleLine(false);
-            main.setMaxLines(Integer.MAX_VALUE);
-            main.setEllipsize(null);
-            main.setHorizontallyScrolling(false);
             addView(main, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         } else {
-            if (mode != MODE_SUB_ONLY) addView(main);
-            if (mode != MODE_MAIN_ONLY) addView(second);
+            if (mode != MODE_SUB_ONLY) {
+                addView(main, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+            }
+            if (mode != MODE_MAIN_ONLY) {
+                addView(second, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+            }
         }
     }
 
@@ -151,6 +153,13 @@ final class CaptionView extends LinearLayout {
         return screenWidthPx < screenHeightPx ? Math.max(0, screenWidthPx / 16) : Math.max(0, screenWidthPx / 10);
     }
 
+    /** Horizontal padding for overlay wrapping width based on window dimensions. */
+    static int horizontalPaddingFor(int mode, int windowWidthPx, int windowHeightPx) {
+        return mode == MODE_NOTICE
+                ? noticeHorizontalPaddingPx(windowWidthPx, windowHeightPx)
+                : Math.max(0, windowWidthPx / 10);
+    }
+
     /** Extra top inset in portrait so a top-edge notice clears phone status bars / cutouts. */
     static int portraitTopSafeMarginPx(int screenWidthPx, int screenHeightPx) {
         return screenWidthPx < screenHeightPx ? Math.round(screenHeightPx * 0.045f) : 0;
@@ -177,6 +186,22 @@ final class CaptionView extends LinearLayout {
         PackageManager pm = c.getPackageManager();
         boolean hasTouch = pm == null || pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN);
         return shouldUseFixedOverlayHeight(isTv, hasTouch);
+    }
+
+    /**
+     * On TV / non-touch devices, keep the overlay root View VISIBLE during playback and toggle
+     * only inner text visibility so WindowManager never replays window enter animations per cue.
+     * Touch devices (phones/tablets) keep toggling root View visibility so empty overlays never
+     * intercept touch on Android 12+.
+     */
+    static boolean keepRootVisibleBetweenCues(boolean useFixedOverlayHeight) {
+        return useFixedOverlayHeight;
+    }
+
+    static int rootVisibilityFor(boolean useFixedOverlayHeight, boolean contentVisible) {
+        return keepRootVisibleBetweenCues(useFixedOverlayHeight)
+                ? View.VISIBLE
+                : (contentVisible ? View.VISIBLE : View.INVISIBLE);
     }
 
     /** Inner LinearLayout gravity matching window edge alignment (top -> TOP, bottom -> BOTTOM). */
@@ -301,17 +326,31 @@ final class CaptionView extends LinearLayout {
         return pos != null && pos.startsWith("top");
     }
 
+    static String mainPos(SharedPreferences prefs) {
+        String p = prefs.getString("main_pos", "bottom");
+        return (p == null || p.isEmpty()) ? "bottom" : p;
+    }
+
+    static String subPos(SharedPreferences prefs) {
+        String p = prefs.getString("sub_pos", "follow");
+        return (p == null || p.isEmpty()) ? "follow" : p;
+    }
+
     static boolean isTop(SharedPreferences prefs) {
-        return isTopPos(prefs.getString("main_pos", "bottom"));
+        return isTopPos(mainPos(prefs));
     }
 
     static boolean isSubSplit(SharedPreferences prefs) {
-        String subPos = prefs.getString("sub_pos", "follow");
-        return !"follow".equals(subPos);
+        return !"follow".equals(subPos(prefs));
+    }
+
+    /** True only when main and secondary subtitles are placed on opposite vertical edges (top vs bottom). */
+    static boolean isOppositeSideSplit(SharedPreferences prefs) {
+        return isSubSplit(prefs) && isTop(prefs) != isSubTop(prefs);
     }
 
     static boolean isSubTop(SharedPreferences prefs) {
-        return isTopPos(prefs.getString("sub_pos", "follow"));
+        return isTopPos(subPos(prefs));
     }
 
     /** Vertical margin in px from top or bottom edge for a given position preset (uses full screen height). */
@@ -349,14 +388,131 @@ final class CaptionView extends LinearLayout {
         main.setFillColor(mainColorArgb);
         if (mode == MODE_SUB_ONLY) {
             put(second, flat(under), GONE);
+            invalidate();
             return;
         }
         if (mode == MODE_MAIN_ONLY) {
             put(main, text, GONE);
+            invalidate();
             return;
         }
         put(main, two ? flat(text) : text, GONE);
         put(second, flat(under), two ? INVISIBLE : GONE);
+        invalidate();
+    }
+
+    /**
+     * Same-side bilingual setter when main and secondary share one window.
+     * In follow mode, keeps the exact existing flattening and reserved secondary line behavior.
+     * In same-side non-follow mode, hides empty blocks with GONE so the visible block sits at its exact margin.
+     */
+    void setSameSide(String text, String under, boolean followMode) {
+        main.setFillColor(mainColorArgb);
+        if (followMode) {
+            put(main, flat(text), GONE);
+            put(second, flat(under), INVISIBLE);
+        } else {
+            put(main, text, GONE);
+            put(second, flat(under), GONE);
+        }
+        invalidate();
+    }
+
+    /** Reorders children in MODE_BOTH when user places secondary above main on the same edge. */
+    void setSecondAboveMain(boolean secondAbove) {
+        if (mode != MODE_BOTH || this.secondAboveMain == secondAbove) return;
+        this.secondAboveMain = secondAbove;
+        removeAllViews();
+        if (secondAbove) {
+            addView(second, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+            addView(main, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        } else {
+            addView(main, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+            addView(second, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        }
+    }
+
+    /** Temporarily applies a proportional text shrink factor (1.0f restores user size). */
+    void setTextScaleFactor(float scale) {
+        main.setScaleFactor(scale);
+        second.setScaleFactor(scale);
+    }
+
+    private int measureChildHeightPx(Outline child, int windowWidthPx) {
+        if (windowWidthPx <= 0 || child.getVisibility() == GONE || child.getText().length() == 0) {
+            return 0;
+        }
+        int contentW = Math.max(1, windowWidthPx - getPaddingLeft() - getPaddingRight());
+        int wSpec = MeasureSpec.makeMeasureSpec(contentW, MeasureSpec.EXACTLY);
+        int hSpec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+        child.measure(wSpec, hSpec);
+        return child.getMeasuredHeight();
+    }
+
+    int measureMainHeightPx(int windowWidthPx) {
+        return measureChildHeightPx(main, windowWidthPx);
+    }
+
+    int measureSubHeightPx(int windowWidthPx) {
+        return measureChildHeightPx(second, windowWidthPx);
+    }
+
+    private static void setVerticalMargins(View child, int topMargin, int bottomMargin) {
+        ViewGroup.LayoutParams raw = child.getLayoutParams();
+        if (raw instanceof LayoutParams) {
+            LayoutParams lp = (LayoutParams) raw;
+            if (lp.topMargin != topMargin || lp.bottomMargin != bottomMargin) {
+                lp.topMargin = topMargin;
+                lp.bottomMargin = bottomMargin;
+                child.setLayoutParams(lp);
+            }
+        }
+    }
+
+    void resetChildMargins() {
+        setVerticalMargins(main, 0, 0);
+        setVerticalMargins(second, 0, 0);
+    }
+
+    /** Positions main and secondary children inside one same-side window to match SubtitleLayout.Result. */
+    void applySameSideLayout(SubtitleLayout.Result layout, int outerMarginPx, int screenHeightPx,
+                             boolean mainTop, boolean secondAbove) {
+        if (mode != MODE_BOTH) return;
+        int mainTopM = 0, mainBotM = 0, subTopM = 0, subBotM = 0;
+        if (mainTop) {
+            int winTop = outerMarginPx;
+            if (layout.mainPresent && layout.subPresent) {
+                if (secondAbove) {
+                    subTopM = Math.max(0, layout.subTopPx - winTop);
+                    mainTopM = Math.max(0, layout.mainTopPx - layout.subBottomPx);
+                } else {
+                    mainTopM = Math.max(0, layout.mainTopPx - winTop);
+                    subTopM = Math.max(0, layout.subTopPx - layout.mainBottomPx);
+                }
+            } else if (layout.mainPresent) {
+                mainTopM = Math.max(0, layout.mainTopPx - winTop);
+            } else if (layout.subPresent) {
+                subTopM = Math.max(0, layout.subTopPx - winTop);
+            }
+        } else {
+            int winBot = screenHeightPx - outerMarginPx;
+            if (layout.mainPresent && layout.subPresent) {
+                if (secondAbove) {
+                    mainBotM = Math.max(0, winBot - layout.mainBottomPx);
+                    subBotM = Math.max(0, layout.mainTopPx - layout.subBottomPx);
+                } else {
+                    subBotM = Math.max(0, winBot - layout.subBottomPx);
+                    mainBotM = Math.max(0, layout.subTopPx - layout.mainBottomPx);
+                }
+            } else if (layout.mainPresent) {
+                mainBotM = Math.max(0, winBot - layout.mainBottomPx);
+            } else if (layout.subPresent) {
+                subBotM = Math.max(0, winBot - layout.subBottomPx);
+            }
+        }
+        setVerticalMargins(main, mainTopM, mainBotM);
+        setVerticalMargins(second, subTopM, subBotM);
+        invalidate();
     }
 
     /** Status or error notice: always white regardless of user subtitle color. */
@@ -364,6 +520,44 @@ final class CaptionView extends LinearLayout {
         main.setFillColor(DEFAULT_MAIN_COLOR_INT);
         put(main, text == null ? "" : text, GONE);
         put(second, "", GONE);
+        invalidate();
+    }
+
+    /** Clears and hides all inner text views so the root window is completely transparent with no stale pixels. */
+    void clearContent() {
+        put(main, "", GONE);
+        put(second, "", GONE);
+        invalidate();
+    }
+
+    /** Pure check: true when both the root view and at least one inner text line are visible. */
+    static boolean hasVisibleContent(int rootVisibility, int mainVisibility, int secondVisibility) {
+        return rootVisibility == View.VISIBLE
+                && (mainVisibility == View.VISIBLE || secondVisibility == View.VISIBLE);
+    }
+
+    /** Pure child visibility for an inner Outline text view. */
+    static int childVisibilityFor(boolean hasText, int emptyVisibility) {
+        return hasText ? View.VISIBLE : emptyVisibility;
+    }
+
+    /** True when both the root view and at least one inner text line are currently visible. */
+    boolean hasVisibleContent() {
+        return hasVisibleContent(getVisibility(), main.getVisibility(), second.getVisibility());
+    }
+
+    /**
+     * Applies per-cue overlay visibility: on TV / non-touch devices, keeps the root View VISIBLE
+     * and clears inner text when hidden; on touch devices, toggles root View visibility directly.
+     */
+    void setOverlayVisible(boolean visible, boolean keepRootVisible) {
+        if (!visible && keepRootVisible) {
+            clearContent();
+        }
+        int targetRootVis = rootVisibilityFor(keepRootVisible, visible);
+        if (getVisibility() != targetRootVis) {
+            setVisibility(targetRootVis);
+        }
     }
 
     static final char LRM = '\u200E';
@@ -462,10 +656,10 @@ final class CaptionView extends LinearLayout {
         return 0;
     }
 
-    private static void put(Outline v, String s, int empty) {
+    static void put(Outline v, String s, int empty) {
         String formatted = formatBidiText(s);
         if (!formatted.contentEquals(v.getText())) v.setText(formatted);
-        v.setVisibility(s.isEmpty() ? empty : View.VISIBLE);
+        v.setVisibility(childVisibilityFor(!s.isEmpty(), empty));
     }
 
     /** One line where it fits: with two languages every line counts. Two people talking stay on two lines. */

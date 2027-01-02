@@ -3,9 +3,6 @@
     <string name="app_name">SubOverlay</string>
     <string name="choose_language">選擇語言</string>
     <string name="welcome_title">歡迎使用 SubOverlay</string>
-    <string name="welcome_intro">感謝你支持 SubOverlay！免費、開源、無廣告。\n- 在影片上同步顯示雙語字幕，支援 Emby、Jellyfin、Kodi、Plex、Silo、Stremio，以及 VLC、mpv、Next Player 等免登入播放器。\n- 可讀取影片檔內的字幕，以及影片旁邊的字幕檔，需要到「播放平台 › 其他播放器」開啟。\n- 可調整字幕的大小、位置、顏色和時間。\n- 應用程式介面有 20 種語言，字幕語言有 46 種。\n- 自動搜尋線上字幕並對齊時間（FFsubsync），需要時可用 20 種 AI 引擎翻譯。\n- 適用於電視、手機和平板。\n- 帳號與 API KEY 加密儲存在本機，只會直接傳送到你選擇的媒體伺服器或 AI 供應商。搜尋線上字幕時，片名會傳送到字幕網站。</string>
-    <string name="welcome_body">## 第 1 步：開啟「開發人員選項」（Developer options）\n先按遙控器的主頁鍵離開，進入電視設定：\n- **Fire TV**：設定 › 我的 Fire TV（My Fire TV，部分電視為 Device &amp; Software）› 關於（About），在裝置名稱上連按「確定」7 次。\n- **Google TV / Android TV**：設定 › 系統 › 關於，在「Android TV 作業系統版本」上連按「確定」7 次。\n\n## 第 2 步：在「開發人員選項」選擇一種方式（全程免電腦）\n**直接連線（Fire TV / Android TV）**\n- 開啟「ADB 偵錯」（ADB debugging）或「網路偵錯」。\n- 進入本應用程式的「權限與 ADB 設定」，選「直接連線（Fire TV / Android TV）」。\n- 出現連線要求（VPN）：按「確定」。僅使用一次，只連接本機電視，完成後自動關閉。\n- 出現「允許 USB 偵錯嗎？」（Allow USB debugging?）：勾選「一律允許」（Always allow），再按「確定」。\n\n**配對碼連線（Google TV / Android 11+）**\n- 開啟「無線偵錯」。\n- 進入本應用程式的「權限與 ADB 設定」，選「配對碼連線（Google TV / Android 11+）」，用手機掃描 QR Code（手機頁內可按「說明」看完整教學）。\n- 在手機輸入電視上的 6 位數配對碼即可自動授權，不需要 VPN。\n\n不確定選哪一種？開啟「無線偵錯」，如果有「使用配對碼配對裝置」就選「配對碼連線」；沒有就選「直接連線」。</string>
-    <string name="welcome_body_mobile">## 權限設定\n開啟「權限與 ADB 設定」，逐項開啟「顯示在其他應用程式上層」、「通知存取權」和「使用情況存取權」。如果開關是灰色：Android 設定 › 應用程式 › SubOverlay › 右上角 ⋮ › 允許受限制的設定。</string>
     <string name="welcome_footer">## 零資源浪費\n關閉「浮動字幕」後會徹底停止所有背景服務，不佔用裝置記憶體與效能。</string>
     <string name="welcome_scroll_hint">▼ 向下捲動閱讀更多</string>
     <string name="welcome_start">開始使用</string>
@@ -102,7 +99,6 @@
     <string name="adb_direct_title">直接連線（Fire TV / Android TV）</string>
     <string name="adb_direct_badge">5555 連接埠</string>
     <string name="adb_pair_title">配對碼連線（Google TV / Android 11+）</string>
-    <string name="adb_pair_steps">1. 用同一 Wi-Fi 的手機掃描下方 QR Code（手機頁內有「說明」按鈕可看步驟）。\n2. 開啟「開發人員選項」›「無線偵錯」›「使用配對碼配對裝置」。\n3. 在手機輸入電視顯示的 6 位數配對碼，即會自動完成授權。</string>
     <string name="adb_pair_code_hint">6 位數配對碼</string>
     <string name="adb_pair_port_hint">連接埠（選填，找不到時才填）</string>
     <string name="adb_pair_submit">配對並開啟權限</string>
@@ -124,8 +120,6 @@
     <string name="adb_pair_no_connect">已配對，但找不到無線偵錯連接埠。請確認「無線偵錯」保持開啟。</string>
     <string name="adb_pair_auth_failed">連線後驗證失敗，請重新配對。</string>
     <string name="adb_pair_failed">配對失敗：%1$s</string>
-    <string name="ai_disclaimer">⚠️ 本應用程式為開源軟體，你的 AI API KEY 僅儲存在%1$s，只會於翻譯字幕或辨認片名時直接傳送至你所選的 AI 服務商，絕不會上傳至任何其他伺服器。如使用依用量計費的 AI API，請自行留意額度與費用，並建議在服務商後台設定費用上限。所有 API 費用、配額消耗、翻譯準確度及第三方服務條款與風險均由使用者自行承擔，本應用程式概不負責。</string>
-    <string name="plat_disclaimer">⚠️ 本應用程式為開源軟體，你的伺服器網址、帳號、密碼與存取權杖僅儲存在%1$s，只會直接傳送至你所選的媒體伺服器，絕不會上傳至任何其他伺服器。QR Code 登入僅透過區域網路傳輸，請勿於公共 Wi-Fi 使用。本應用程式僅供個人合法媒體庫存取，對第三方平台服務變更、帳號安全、內容版權或任何使用風險概不負責。</string>
     <string name="whats_new_title">SubOverlay v%s 更新內容</string>
     <string name="whats_new_loading">正在載入更新日誌…</string>
     <string name="whats_new_fallback">已更新至最新版本，完整更新日誌可於 GitHub 檢視。</string>
@@ -141,7 +135,6 @@
     <string name="adb_help_btn">說明</string>
     <string name="adb_help_title">配對碼連線（Google TV / Android 11+）設定教學</string>
     <string name="adb_help_sub">適用於 Google TV，或支援配對碼的 Android TV</string>
-    <string name="adb_help_steps">開啟「開發人員選項」\n設定 › 系統 › 關於，在「Android TV 作業系統版本」上連按「確定」7 次。\n\n開啟「無線偵錯」\n設定 › 系統 › 開發人員選項 › 無線偵錯。電視詢問是否允許此網路時，選「允許」。\n\n顯示配對碼\n在「無線偵錯」內，選「使用配對碼配對裝置」。電視會顯示 6 位數字，請讓這個畫面保持開啟。\n\n在手機輸入配對碼\n返回此手機頁，輸入這 6 位數字，再按「配對並開啟權限」。\n若顯示找不到連接埠，請在連接埠欄填上電視 IP 位址冒號後面的數字，例如 192.168.1.20:37123 就填 37123。</string>
     <string name="adb_help_note">這個方式不會出現 VPN 要求。授權完成後不需要保持開啟「無線偵錯」。</string>
     <string name="adb_help_close">關閉</string>
     <string name="phone_save_btn">儲存至電視</string>
@@ -162,7 +155,6 @@
     <string name="plat_other_subtitle">無需登入</string>
     <string name="plat_other_none">已開啟 0 個</string>
     <string name="plat_other_short_desc">不用登入，可讀取本機字幕，或用片名搜尋字幕。</string>
-    <string name="plat_other_desc">免登入伺服器。本機已有所需語言的字幕時，不會傳送片名（除非選擇「優先線上搜尋」）。需要上網搜尋時，會將片名傳送至 Cinemeta 比對電影或影集，並以 IMDb 編號向 Wikidata 核對片名（不傳送片名）；僅在比對成功時才會向 OpenSubtitles、Subvault、Podnapisi、迅雷（以及已設定的 SubDL／SubSource）搜尋字幕。影片檔案不會離開裝置。使用 AI 翻譯時，字幕文字會傳送至所選的 AI 服務；仍無法辨認影片時，也會傳送片名。</string>
     <string name="plat_other_choose">+ 選擇其他已安裝應用程式</string>
     <string name="plat_other_picker_title">選擇已安裝的播放器</string>
     <string name="plat_other_picker_empty">找不到其他可啟動的應用程式。</string>
@@ -248,11 +240,8 @@
     <string name="local_sub_embedded_desc">影片檔內的字幕</string>
     <string name="local_sub_sidecar_title">字幕檔</string>
     <string name="local_sub_sidecar_desc">影片旁邊或 USB 內的字幕檔</string>
-    <string name="local_sub_sidecar_privacy">系統會開啟「所有檔案存取權」，請在清單中找到 SubOverlay 並開啟。SubOverlay 只會讀取影片和字幕檔，不會修改或刪除，影片也不會離開裝置。使用 AI 翻譯時，字幕文字會傳給你所選的 AI。</string>
-    <string name="local_sub_sidecar_privacy_storage">系統會顯示儲存空間權限視窗，請選擇允許。SubOverlay 只會讀取影片和字幕檔，不會修改或刪除，影片也不會離開裝置。使用 AI 翻譯時，字幕文字會傳給你所選的 AI。</string>
     <string name="local_sub_adb_fallback">此裝置沒有「所有檔案存取權」設定頁，要透過內建 ADB 授權嗎？</string>
     <string name="src_cache_cleared">已清除</string>
-    <string name="local_sub_sidecar_privacy_adb">SubOverlay 會透過內建 ADB 授權取得檔案存取權。SubOverlay 只會讀取影片和字幕檔，不會修改或刪除，影片也不會離開裝置。使用 AI 翻譯時，字幕文字會傳給你所選的 AI。</string>
     <string name="src_clear_key">移除 API KEY</string>
     <string name="src_subsource_hint">在 subsource.net 免費註冊即可取得 API KEY。</string>
     <string name="src_subdl_hint">在 subdl.com 免費註冊即可取得 API KEY。</string>
@@ -286,7 +275,6 @@
     <string name="ai_auto_fallback_title">AI 無法使用時，自動改用其他 AI</string>
     <string name="ai_auto_fallback_desc">字幕文字會傳送到另一個已設定的 AI，可能產生費用。</string>
     <string name="notice_ai_switched">%1$s 暫時無法使用，已改用 %2$s</string>
-    <string name="welcome_last_step">## 最後一步：開始觀看\n- 使用 Emby、Jellyfin、Kodi、Plex、Silo 或 Stremio：到「播放平台」登入。\n- 使用 VLC、mpv、Next Player 等播放器：到「播放平台 › 其他播放器」開啟要使用的播放器，預設全部關閉。\n- 選擇主字幕和副字幕的語言。需要 AI 翻譯時，再設定 AI API。</string>
     <string name="perm_restricted_hint">如果開關是灰色，前往 Android 設定 › 應用程式 › SubOverlay › 右上角 ⋮ › 允許受限制的設定。</string>
     <string name="perm_no_settings">此裝置沒有此權限的系統設定頁。請前往 Android 設定手動開啟，或改用下方的免電腦自動授權。</string>
     <string name="adb_nocomp_desc_mobile">直接在此裝置完成 3 項必要權限授權，並一併設定「略過電池最佳化」（本機連線，不經過任何伺服器），完成後自動斷開 ADB 連線。</string>
@@ -294,4 +282,7 @@
     <string name="plat_silo_addr_hint">請輸入 Jellyfin 相容位址（預設連接埠 8096），不是網頁介面的 8090。</string>
     <string name="plat_silo_profile_hint">帳號有多個個人檔案時，使用者名稱請輸入「帳號#個人檔案」。</string>
     <string name="local_sub_partial_video_msg">你只允許了部分影片的存取權限。若要自動讀取影片內的內嵌字幕，請開啟設定，在「相片和影片」選擇「全部允許」。</string>
+    <string name="plat_server_apps_title">其他應用程式</string>
+    <string name="plat_server_apps_desc">選擇支援 %1$s 的第三方應用程式。不支援 %1$s 的應用程式，即使開啟也不會生效。</string>
+    <string name="notice_no_server_playback">此應用程式未向伺服器回報播放資料</string>
 </resources>

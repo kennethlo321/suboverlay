@@ -1,6 +1,7 @@
 package com.suboverlay;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
@@ -14,6 +15,7 @@ import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.view.Gravity;
 import android.view.View;
@@ -28,16 +30,22 @@ final class GlassUi {
     static final int BG = 0xFF0B0D12;
     static final int CARD = 0xFF1C1C1E;
     static final int CARD_BORDER = 0xFF2C2C2E;
-    static final int CARD_FOCUS = 0xFF243530;
-    static final int FOCUS_BORDER = 0xFF7FE0B8;
+    static final int WHITE_GLASS_TOP = 0x5CFFFFFF;
+    static final int WHITE_GLASS_BOTTOM = 0x42FFFFFF;
+    static final int WHITE_GLASS_BORDER = 0x80FFFFFF;
+    static final int HELP_FOCUS_FILL = 0xFFF2F2F7;
+    static final int HELP_FOCUS_TEXT = 0xFF111111;
+    static final int ACTIVE_BAR_COLOR = 0xFFFFFFFF;
+    static final int ACTIVE_BAR_WIDTH_DP = 3;
+    static final int ACTIVE_BAR_INSET_V_DP = 12;
     static final int GREEN = 0xFF34C759;
     static final int WELCOME_BODY_TEXT = 0xFFE8EDF5;
     static final int WELCOME_SCROLL_HINT = 0xFF9AD8FF;
-    static final int GREEN_CARD = 0xFF14281E;
     static final int RED = 0xFFFF3B30;
     static final int RED_FOCUS = 0xFFFF6961;
     static final int RED_TEXT = 0xFFFF6B6B;
     static final int MUTED = 0xFF9BA5B4;
+    static final int MUTED_FOCUSED = 0xFFD5DAE2;
     static final int DIVIDER = 0xFF2C2C2E;
 
     private GlassUi() {}
@@ -54,6 +62,133 @@ final class GlassUi {
         return g;
     }
 
+    /**
+     * Single centralized "White Glass" focused/pressed surface:
+     * translucent top-to-bottom white gradient (30% -> 20% white) overlaid on CARD (0xFF1C1C1E)
+     * with a 1dp 34% white border (0x57FFFFFF), preserving exact corner radius and size.
+     */
+    static Drawable whiteGlassFocus(Context c, int radiusDp) {
+        float r = dp(c, radiusDp);
+        GradientDrawable base = new GradientDrawable();
+        base.setColor(CARD);
+        base.setCornerRadius(r);
+
+        GradientDrawable glass = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[] {WHITE_GLASS_TOP, WHITE_GLASS_BOTTOM});
+        glass.setCornerRadius(r);
+        glass.setStroke(dp(c, 1), WHITE_GLASS_BORDER);
+
+        return new LayerDrawable(new Drawable[] {base, glass});
+    }
+
+    /** Solid white circular focused/pressed surface for the "?" help button. */
+    static Drawable helpFocusOval(Context c) {
+        GradientDrawable solid = new GradientDrawable();
+        solid.setShape(GradientDrawable.OVAL);
+        solid.setColor(HELP_FOCUS_FILL);
+        return solid;
+    }
+
+    /** Text color state list for the "?" help button: dark on solid white when focused/pressed, white otherwise. */
+    static ColorStateList helpButtonTextColors() {
+        return new ColorStateList(
+                new int[][] {
+                        new int[] {android.R.attr.state_focused},
+                        new int[] {android.R.attr.state_pressed},
+                        new int[] {}
+                },
+                new int[] {HELP_FOCUS_TEXT, HELP_FOCUS_TEXT, Color.WHITE}
+        );
+    }
+
+    /**
+     * Idle card surface with a 3dp-wide rounded white vertical bar inside the left edge
+     * (12dp top/bottom inset) without adding padding or shifting text. Shown ONLY when focus
+     * is in the paired right pane (or on the Close button in the help dialog).
+     */
+    static Drawable activeBarSurface(Context c, int normalFill, int normalBorder, int radiusDp) {
+        final Drawable base = normalFill == 0 && normalBorder == 0
+                ? new android.graphics.drawable.ColorDrawable(0)
+                : rounded(c, normalFill, normalBorder, radiusDp, 1);
+        final float barW = dp(c, ACTIVE_BAR_WIDTH_DP);
+        final float insetV = dp(c, ACTIVE_BAR_INSET_V_DP);
+        final float insetLeft = dp(c, 3);
+        final float minBarH = dp(c, 12);
+        final float barRadius = barW / 2f;
+        final Paint barPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        barPaint.setColor(ACTIVE_BAR_COLOR);
+        final RectF barRect = new RectF();
+        return new Drawable() {
+            @Override public void draw(Canvas canvas) {
+                android.graphics.Rect b = getBounds();
+                base.setBounds(b);
+                base.draw(canvas);
+                int h = b.height();
+                if (h <= 0) return;
+                float vPad = insetV;
+                if (h - 2f * vPad < minBarH) {
+                    vPad = Math.max(0f, (h - Math.min(minBarH, h * 0.6f)) / 2f);
+                }
+                barRect.set(b.left + insetLeft, b.top + vPad, b.left + insetLeft + barW, b.bottom - vPad);
+                canvas.drawRoundRect(barRect, barRadius, barRadius, barPaint);
+            }
+            @Override public void setAlpha(int alpha) { base.setAlpha(alpha); barPaint.setAlpha(alpha); }
+            @Override public void setColorFilter(android.graphics.ColorFilter cf) { base.setColorFilter(cf); barPaint.setColorFilter(cf); }
+            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+        };
+    }
+
+    /** Stateful card using the centralized White Glass focus/press style over a custom idle surface. */
+    static StateListDrawable whiteGlassCard(Context c, int normalFill, int normalBorder, int radiusDp) {
+        StateListDrawable s = new StateListDrawable();
+        s.addState(new int[] {android.R.attr.state_focused}, whiteGlassFocus(c, radiusDp));
+        s.addState(new int[] {android.R.attr.state_pressed}, whiteGlassFocus(c, radiusDp));
+        s.addState(new int[] {}, rounded(c, normalFill, normalBorder, radiusDp, 1));
+        return s;
+    }
+
+    /** Stateful left-column card with the 3dp white inner-left indicator bar when unfocused (right pane focused). */
+    static StateListDrawable activeIndicatorCard(Context c) {
+        return activeIndicatorCard(c, CARD, CARD_BORDER, 14);
+    }
+
+    static StateListDrawable activeIndicatorCard(Context c, int normalFill, int normalBorder, int radiusDp) {
+        StateListDrawable s = new StateListDrawable();
+        s.addState(new int[] {android.R.attr.state_focused}, whiteGlassFocus(c, radiusDp));
+        s.addState(new int[] {android.R.attr.state_pressed}, whiteGlassFocus(c, radiusDp));
+        s.addState(new int[] {}, activeBarSurface(c, normalFill, normalBorder, radiusDp));
+        return s;
+    }
+
+    /** Normal idle card (no pale white fill or bright border when unfocused). */
+    static StateListDrawable selectedCard(Context c) {
+        return defaultCard(c);
+    }
+
+    static StateListDrawable selectedCard(Context c, int radiusDp) {
+        return whiteGlassCard(c, CARD, CARD_BORDER, radiusDp);
+    }
+
+    /** Secondary text color state list: brighter 0xFFD5DAE2 when parent card is focused/pressed, MUTED otherwise. */
+    static ColorStateList secondaryTextColors() {
+        return new ColorStateList(
+                new int[][] {
+                        new int[] {android.R.attr.state_focused},
+                        new int[] {android.R.attr.state_pressed},
+                        new int[] {}
+                },
+                new int[] {MUTED_FOCUSED, MUTED_FOCUSED, MUTED}
+        );
+    }
+
+    /** Applies focus-responsive secondary text color without disturbing layout or focus listeners. */
+    static void applySecondaryText(TextView tv) {
+        if (tv == null) return;
+        tv.setDuplicateParentStateEnabled(true);
+        tv.setTextColor(secondaryTextColors());
+    }
+
     static StateListDrawable cardState(Context c, int normalFill, int normalBorder, int focusFill, int focusBorder) {
         StateListDrawable s = new StateListDrawable();
         s.addState(new int[] {android.R.attr.state_focused}, rounded(c, focusFill, focusBorder, 14, 2));
@@ -63,11 +198,11 @@ final class GlassUi {
     }
 
     static StateListDrawable defaultCard(Context c) {
-        return cardState(c, CARD, CARD_BORDER, CARD_FOCUS, FOCUS_BORDER);
+        return whiteGlassCard(c, CARD, CARD_BORDER, 14);
     }
 
     static StateListDrawable greenCard(Context c) {
-        return cardState(c, GREEN_CARD, GREEN, 0xFF1D3B2C, FOCUS_BORDER);
+        return defaultCard(c);
     }
 
     static StateListDrawable dangerButton(Context c) {
@@ -80,10 +215,20 @@ final class GlassUi {
 
     /** Glass Pro style rounded pill action button (e.g. "Open on GitHub ↗"). */
     static StateListDrawable glassPillButton(Context c) {
+        return whiteGlassCard(c, 0xFF2C2C30, 0xFF48484D, 16);
+    }
+
+    /** Circular translucent help ("?") button matching Glass Pro style, solid white when focused. */
+    static StateListDrawable helpCircleButton(Context c) {
+        GradientDrawable normal = new GradientDrawable();
+        normal.setShape(GradientDrawable.OVAL);
+        normal.setColor(0x17FFFFFF);
+        normal.setStroke(dp(c, 1), 0x3DFFFFFF);
+
         StateListDrawable s = new StateListDrawable();
-        s.addState(new int[] {android.R.attr.state_focused}, rounded(c, 0xFF354A44, FOCUS_BORDER, 16, 2));
-        s.addState(new int[] {android.R.attr.state_pressed}, rounded(c, 0xFF354A44, FOCUS_BORDER, 16, 2));
-        s.addState(new int[] {}, rounded(c, 0xFF2C2C30, 0xFF48484D, 16, 1));
+        s.addState(new int[] {android.R.attr.state_focused}, helpFocusOval(c));
+        s.addState(new int[] {android.R.attr.state_pressed}, helpFocusOval(c));
+        s.addState(new int[] {}, normal);
         return s;
     }
 
@@ -125,26 +270,110 @@ final class GlassUi {
         }
     }
 
-    /** Vector squircle official brand logos for SubOverlay, platforms, and AI engines. */
+    static final int DARK_BADGE_BG = 0xFF111116;
+    static final int DARK_BADGE_BORDER = 0x21FFFFFF; // #FFFFFF 13%
+    static final float BADGE_CORNER_RATIO = 0.24f;
+    private static final int BADGE_CACHE_MAX_ENTRIES = 64;
+
+    static final class BadgeSpec {
+        final int resId;
+        final String resName;
+        final int bgColor;
+        final float scale;
+        final boolean darkBorder;
+
+        BadgeSpec(int resId, String resName, int bgColor, float scale, boolean darkBorder) {
+            this.resId = resId;
+            this.resName = resName;
+            this.bgColor = bgColor;
+            this.scale = scale;
+            this.darkBorder = darkBorder;
+        }
+    }
+
+    static final java.util.Map<String, BadgeSpec> BADGE_SPECS = buildBadgeSpecs();
+
+    private static java.util.Map<String, BadgeSpec> buildBadgeSpecs() {
+        java.util.LinkedHashMap<String, BadgeSpec> m = new java.util.LinkedHashMap<>();
+        // AI API providers (20)
+        addBadgeSpec(m, "cerebras", R.drawable.badge_cerebras, "badge_cerebras", DARK_BADGE_BG, 0.72f);
+        addBadgeSpec(m, "openai", R.drawable.badge_openai, "badge_openai", DARK_BADGE_BG, 0.66f);
+        addBadgeSpec(m, "claude", R.drawable.badge_claude, "badge_claude", DARK_BADGE_BG, 0.66f);
+        addBadgeSpec(m, "cohere", R.drawable.badge_cohere, "badge_cohere", DARK_BADGE_BG, 0.66f);
+        addBadgeSpec(m, "deepl", R.drawable.badge_deepl, "badge_deepl", 0xFF0F2B46, 0.74f);
+        addBadgeSpec(m, "deepseek", R.drawable.badge_deepseek, "badge_deepseek", DARK_BADGE_BG, 0.72f);
+        addBadgeSpec(m, "doubao", R.drawable.badge_doubao, "badge_doubao", DARK_BADGE_BG, 0.68f);
+        addBadgeSpec(m, "gemini", R.drawable.badge_gemini, "badge_gemini", DARK_BADGE_BG, 0.72f);
+        addBadgeSpec(m, "grok", R.drawable.badge_grok, "badge_grok", DARK_BADGE_BG, 0.66f);
+        addBadgeSpec(m, "groq", R.drawable.badge_groq, "badge_groq", 0xFFF55036, 0.62f);
+        addBadgeSpec(m, "kimi", R.drawable.badge_kimi, "badge_kimi", DARK_BADGE_BG, 0.62f);
+        addBadgeSpec(m, "minimax", R.drawable.badge_minimax, "badge_minimax", DARK_BADGE_BG, 0.68f);
+        addBadgeSpec(m, "mistral", R.drawable.badge_mistral, "badge_mistral", DARK_BADGE_BG, 0.64f);
+        addBadgeSpec(m, "nvidia", R.drawable.badge_nvidia, "badge_nvidia", DARK_BADGE_BG, 0.72f);
+        addBadgeSpec(m, "custom", R.drawable.badge_ollama, "badge_ollama", DARK_BADGE_BG, 0.68f);
+        addBadgeSpec(m, "openrouter", R.drawable.badge_openrouter, "badge_openrouter", DARK_BADGE_BG, 0.70f);
+        addBadgeSpec(m, "perplexity", R.drawable.badge_perplexity, "badge_perplexity", DARK_BADGE_BG, 0.66f);
+        addBadgeSpec(m, "qwen", R.drawable.badge_qwen, "badge_qwen", DARK_BADGE_BG, 0.68f);
+        addBadgeSpec(m, "siliconflow", R.drawable.badge_siliconflow, "badge_siliconflow", DARK_BADGE_BG, 0.70f);
+        addBadgeSpec(m, "zhipu", R.drawable.badge_zhipu, "badge_zhipu", DARK_BADGE_BG, 0.72f);
+        // Playback platforms (6)
+        addBadgeSpec(m, "emby", R.drawable.badge_emby, "badge_emby", DARK_BADGE_BG, 0.72f);
+        addBadgeSpec(m, "jellyfin", R.drawable.badge_jellyfin, "badge_jellyfin", DARK_BADGE_BG, 0.70f);
+        addBadgeSpec(m, "kodi", R.drawable.badge_kodi, "badge_kodi", DARK_BADGE_BG, 0.70f);
+        addBadgeSpec(m, "plex", R.drawable.badge_plex, "badge_plex", 0xFF282A2D, 1.00f);
+        addBadgeSpec(m, "stremio", R.drawable.badge_stremio, "badge_stremio", DARK_BADGE_BG, 0.72f);
+        m.put("silo", new BadgeSpec(R.drawable.badge_silo, "badge_silo", Color.TRANSPARENT, 1.00f, false));
+        return java.util.Collections.unmodifiableMap(m);
+    }
+
+    private static void addBadgeSpec(java.util.Map<String, BadgeSpec> m, String kind,
+                                     int resId, String resName, int bgColor, float scale) {
+        m.put(kind, new BadgeSpec(resId, resName, bgColor, scale, bgColor == DARK_BADGE_BG));
+    }
+
+    private static final java.util.LinkedHashMap<String, android.graphics.Bitmap> BADGE_BITMAP_CACHE =
+            new java.util.LinkedHashMap<String, android.graphics.Bitmap>(BADGE_CACHE_MAX_ENTRIES, 0.75f, true) {
+                @Override protected boolean removeEldestEntry(
+                        java.util.Map.Entry<String, android.graphics.Bitmap> eldest) {
+                    return size() > BADGE_CACHE_MAX_ENTRIES;
+                }
+            };
+
+    private static android.graphics.Bitmap getCachedBadgeBitmap(String key) {
+        synchronized (BADGE_BITMAP_CACHE) {
+            android.graphics.Bitmap bmp = BADGE_BITMAP_CACHE.get(key);
+            return (bmp != null && !bmp.isRecycled()) ? bmp : null;
+        }
+    }
+
+    private static void putCachedBadgeBitmap(String key, android.graphics.Bitmap bmp) {
+        synchronized (BADGE_BITMAP_CACHE) {
+            BADGE_BITMAP_CACHE.put(key, bmp);
+        }
+    }
+
+    /** Official brand badges rendered from vector/webp drawables with shared pixel-exact Bitmap cache. */
     static final class BadgeDrawable extends Drawable {
+        private final Context appContext;
         private final String kind;
         private final int color;
         private final String letter;
+        private final java.util.Locale textLocale;
         private final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint fg = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint extra = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint bmpPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        private android.graphics.Bitmap cache;
-        private int cacheW, cacheH;
 
         BadgeDrawable(String kind, int color, String letter) {
-            this(kind, color, letter, null);
+            this(null, kind, color, letter, null);
         }
 
-        BadgeDrawable(String kind, int color, String letter, java.util.Locale textLocale) {
+        BadgeDrawable(Context context, String kind, int color, String letter, java.util.Locale textLocale) {
+            this.appContext = context != null ? context.getApplicationContext() : null;
             this.kind = kind;
             this.color = color;
-            this.letter = letter;
+            this.letter = letter != null ? letter : "";
+            this.textLocale = textLocale;
             bg.setColor(color);
             fg.setColor(Color.WHITE);
             fg.setTextAlign(Paint.Align.CENTER);
@@ -156,18 +385,32 @@ final class GlassUi {
             Rect b = getBounds();
             int bw = b.width(), bh = b.height();
             if (bw <= 0 || bh <= 0) return;
-            if (cache == null || cacheW != bw || cacheH != bh) {
-                cache = android.graphics.Bitmap.createBitmap(bw, bh, android.graphics.Bitmap.Config.ARGB_8888);
-                cacheW = bw;
-                cacheH = bh;
-                drawVector(new Canvas(cache), new Rect(0, 0, bw, bh));
+            String cacheKey = buildCacheKey(bw, bh);
+            android.graphics.Bitmap bmp = getCachedBadgeBitmap(cacheKey);
+            if (bmp == null) {
+                bmp = android.graphics.Bitmap.createBitmap(bw, bh, android.graphics.Bitmap.Config.ARGB_8888);
+                drawBadge(new Canvas(bmp), new Rect(0, 0, bw, bh));
+                putCachedBadgeBitmap(cacheKey, bmp);
             }
-            canvas.drawBitmap(cache, b.left, b.top, bmpPaint);
+            canvas.drawBitmap(bmp, b.left, b.top, bmpPaint);
         }
 
-        private void drawVector(Canvas canvas, Rect b) {
+        private String buildCacheKey(int bw, int bh) {
+            BadgeSpec spec = kind != null ? BADGE_SPECS.get(kind) : null;
+            if (spec != null && appContext != null) {
+                return kind + "@" + bw + "x" + bh;
+            }
+            if ("other".equals(kind)) {
+                return "other@" + bw + "x" + bh;
+            }
+            return (kind != null ? kind : "") + "#" + Integer.toHexString(color)
+                    + ":" + letter + ":" + (textLocale != null ? textLocale.toLanguageTag() : "")
+                    + "@" + bw + "x" + bh;
+        }
+
+        private void drawBadge(Canvas canvas, Rect b) {
             float l = b.left, t = b.top, w = b.width(), h = b.height();
-            float radius = w * 0.24f;
+            float radius = w * BADGE_CORNER_RATIO;
             float cx = b.centerX(), cy = b.centerY();
             RectF box = new RectF(b);
 
@@ -176,495 +419,55 @@ final class GlassUi {
             fg.setStyle(Paint.Style.FILL);
             fg.setColor(Color.WHITE);
 
-            if ("gemini".equals(kind)) {
-                // Official Gemini 4-point sparkle with Google blue -> purple -> pink gradient on dark glass
-                bg.setColor(0xFF131722);
-                canvas.drawRoundRect(box, radius, radius, bg);
-                extra.setStyle(Paint.Style.STROKE);
-                extra.setStrokeWidth(Math.max(1f, w * 0.03f));
-                extra.setColor(0xFF2D364D);
-                canvas.drawRoundRect(box, radius, radius, extra);
-                fg.setShader(new LinearGradient(l + w * 0.15f, t + h * 0.15f, l + w * 0.85f, t + h * 0.85f,
-                        new int[] {0xFF4285F4, 0xFF9B72CB, 0xFFD96570}, null, Shader.TileMode.CLAMP));
-                Path p = new Path();
-                float r = w * 0.34f, ir = w * 0.07f;
-                p.moveTo(cx, cy - r);
-                p.quadTo(cx + ir, cy - ir, cx + r, cy);
-                p.quadTo(cx + ir, cy + ir, cx, cy + r);
-                p.quadTo(cx - ir, cy + ir, cx - r, cy);
-                p.quadTo(cx - ir, cy - ir, cx, cy - r);
-                p.close();
-                canvas.drawPath(p, fg);
-                return;
-            }
-
-            if ("grok".equals(kind)) {
-                // Official xAI Grok orbital ring + diagonal slash on black squircle
-                bg.setColor(0xFF0A0A0C);
-                canvas.drawRoundRect(box, radius, radius, bg);
-                extra.setStyle(Paint.Style.STROKE);
-                extra.setStrokeWidth(Math.max(1f, w * 0.03f));
-                extra.setColor(0xFF333338);
-                canvas.drawRoundRect(box, radius, radius, extra);
-
-                fg.setStyle(Paint.Style.STROKE);
-                fg.setStrokeWidth(w * 0.095f);
-                fg.setStrokeCap(Paint.Cap.ROUND);
-                RectF arc = new RectF(cx - w * 0.25f, cy - h * 0.25f, cx + w * 0.25f, cy + h * 0.25f);
-                canvas.drawArc(arc, -25f, 305f, false, fg);
-                // Diagonal orbital slash cutting through
-                canvas.drawLine(cx - w * 0.28f, cy + h * 0.28f, cx + w * 0.31f, cy - h * 0.31f, fg);
-                return;
-            }
-
-            if ("claude".equals(kind)) {
-                // Official Anthropic Claude terracotta squircle + 12-ray starburst
-                bg.setColor(0xFFD97757);
-                canvas.drawRoundRect(box, radius, radius, bg);
-                fg.setStyle(Paint.Style.STROKE);
-                fg.setStrokeCap(Paint.Cap.ROUND);
-                fg.setStrokeWidth(w * 0.075f);
-                for (int i = 0; i < 12; i++) {
-                    double angle = Math.toRadians(i * 30.0 - 12.0);
-                    float r1 = w * 0.07f;
-                    float r2 = (i % 2 == 0) ? w * 0.31f : w * 0.24f;
-                    canvas.drawLine(
-                            cx + (float) Math.cos(angle) * r1,
-                            cy + (float) Math.sin(angle) * r1,
-                            cx + (float) Math.cos(angle) * r2,
-                            cy + (float) Math.sin(angle) * r2,
-                            fg);
-                }
-                fg.setStyle(Paint.Style.FILL);
-                canvas.drawCircle(cx, cy, w * 0.085f, fg);
-                return;
-            }
-
-            if ("openai".equals(kind)) {
-                // Official OpenAI ChatGPT emerald squircle + 6-petal hexagonal blossom knot
-                bg.setColor(0xFF10A37F);
-                canvas.drawRoundRect(box, radius, radius, bg);
-                fg.setStyle(Paint.Style.STROKE);
-                fg.setStrokeWidth(w * 0.075f);
-                fg.setStrokeJoin(Paint.Join.ROUND);
-                float orbit = w * 0.145f;
-                float loopW = w * 0.17f;
-                float loopH = w * 0.115f;
-                for (int i = 0; i < 6; i++) {
-                    canvas.save();
-                    canvas.rotate(i * 60f, cx, cy);
-                    RectF petal = new RectF(cx - loopW * 0.55f, cy - orbit - loopH, cx + loopW * 1.15f, cy - orbit + loopH * 0.55f);
-                    canvas.drawRoundRect(petal, loopH * 0.85f, loopH * 0.85f, fg);
-                    canvas.restore();
-                }
-                return;
-            }
-
-            if ("doubao".equals(kind)) {
-                // Official Doubao blue-violet gradient squircle + stylized rounded mascot silhouette
-                bg.setShader(new LinearGradient(l, t, l + w, t + h,
-                        new int[] {0xFF4F8BFF, 0xFF6B5BFF}, null, Shader.TileMode.CLAMP));
-                canvas.drawRoundRect(box, radius, radius, bg);
-                // Rounded head silhouette
-                canvas.drawCircle(cx, cy + h * 0.03f, w * 0.27f, fg);
-                // Hair tuft on top
-                Path tuft = new Path();
-                tuft.moveTo(cx - w * 0.26f, cy - h * 0.04f);
-                tuft.quadTo(cx - w * 0.22f, cy - h * 0.34f, cx + w * 0.04f, cy - h * 0.31f);
-                tuft.quadTo(cx + w * 0.28f, cy - h * 0.28f, cx + w * 0.26f, cy - h * 0.02f);
-                tuft.close();
-                canvas.drawPath(tuft, fg);
-                // Face eyes & smile cut in brand blue
-                extra.setStyle(Paint.Style.FILL);
-                extra.setColor(0xFF4F7CFF);
-                canvas.drawCircle(cx - w * 0.095f, cy + h * 0.04f, w * 0.042f, extra);
-                canvas.drawCircle(cx + w * 0.095f, cy + h * 0.04f, w * 0.042f, extra);
-                extra.setStyle(Paint.Style.STROKE);
-                extra.setStrokeWidth(w * 0.042f);
-                extra.setStrokeCap(Paint.Cap.ROUND);
-                RectF smile = new RectF(cx - w * 0.09f, cy + h * 0.08f, cx + w * 0.09f, cy + h * 0.20f);
-                canvas.drawArc(smile, 20f, 140f, false, extra);
-                return;
-            }
-
-            if ("deepseek".equals(kind)) {
-                // Official DeepSeek royal blue squircle + whale mark
-                bg.setColor(0xFF4D6BFE);
-                canvas.drawRoundRect(box, radius, radius, bg);
-                Path whale = new Path();
-                // Rounded whale body facing left, tail curving up on right
-                whale.moveTo(cx - w * 0.27f, cy + h * 0.06f);
-                whale.cubicTo(cx - w * 0.30f, cy - h * 0.20f, cx - w * 0.02f, cy - h * 0.26f, cx + w * 0.12f, cy - h * 0.06f);
-                whale.quadTo(cx + w * 0.20f, cy - h * 0.02f, cx + w * 0.27f, cy - h * 0.20f);
-                whale.quadTo(cx + w * 0.33f, cy - h * 0.06f, cx + w * 0.24f, cy + h * 0.06f);
-                whale.cubicTo(cx + w * 0.18f, cy + h * 0.24f, cx - w * 0.22f, cy + h * 0.26f, cx - w * 0.27f, cy + h * 0.06f);
-                whale.close();
-                canvas.drawPath(whale, fg);
-                // Eye dot
-                extra.setStyle(Paint.Style.FILL);
-                extra.setColor(0xFF4D6BFE);
-                canvas.drawCircle(cx - w * 0.13f, cy - h * 0.02f, w * 0.042f, extra);
-                return;
-            }
-
-            if ("cohere".equals(kind)) {
-                // Official Cohere deep forest squircle + signature organic pebble cluster
-                bg.setColor(0xFF39594D);
-                canvas.drawRoundRect(box, radius, radius, bg);
-                extra.setStyle(Paint.Style.FILL);
-                // Top-left coral capsule
-                extra.setColor(0xFFFF7759);
-                RectF p1 = new RectF(cx - w * 0.28f, cy - h * 0.23f, cx + w * 0.14f, cy + h * 0.02f);
-                canvas.drawRoundRect(p1, h * 0.125f, h * 0.125f, extra);
-                // Bottom-left mint pill
-                extra.setColor(0xFF8EE2B8);
-                RectF p2 = new RectF(cx - w * 0.24f, cy + h * 0.06f, cx + w * 0.02f, cy + h * 0.26f);
-                canvas.drawRoundRect(p2, h * 0.10f, h * 0.10f, extra);
-                // Right orchid dot
-                extra.setColor(0xFFD18EE2);
-                canvas.drawCircle(cx + w * 0.19f, cy + h * 0.11f, w * 0.115f, extra);
-                return;
-            }
-
-            if ("groq".equals(kind)) {
-                // Official Groq vermilion orange squircle + geometric white 'g' loop mark
-                bg.setColor(0xFFF55036);
-                canvas.drawRoundRect(box, radius, radius, bg);
-                fg.setStyle(Paint.Style.STROKE);
-                fg.setStrokeWidth(w * 0.105f);
-                fg.setStrokeCap(Paint.Cap.ROUND);
-                // Upper circle of 'g'
-                float gr = w * 0.175f;
-                canvas.drawCircle(cx, cy - h * 0.06f, gr, fg);
-                // Right stem curving into bottom tail
-                Path tail = new Path();
-                tail.moveTo(cx + gr, cy - h * 0.06f);
-                tail.lineTo(cx + gr, cy + h * 0.14f);
-                tail.quadTo(cx + gr, cy + h * 0.30f, cx - w * 0.04f, cy + h * 0.28f);
-                canvas.drawPath(tail, fg);
-                return;
-            }
-
-            if ("kimi".equals(kind)) {
-                // Official Moonshot Kimi black squircle + crisp geometric white K + blue dot
-                bg.setColor(0xFF0E0E14);
-                canvas.drawRoundRect(box, radius, radius, bg);
-                extra.setStyle(Paint.Style.STROKE);
-                extra.setStrokeWidth(Math.max(1f, w * 0.03f));
-                extra.setColor(0xFF2D2D3A);
-                canvas.drawRoundRect(box, radius, radius, extra);
-
-                fg.setStyle(Paint.Style.STROKE);
-                fg.setStrokeWidth(w * 0.11f);
-                fg.setStrokeCap(Paint.Cap.ROUND);
-                fg.setStrokeJoin(Paint.Join.ROUND);
-                // Vertical stem
-                canvas.drawLine(cx - w * 0.19f, cy - h * 0.24f, cx - w * 0.19f, cy + h * 0.24f, fg);
-                // Upper & lower chevron arms
-                Path arms = new Path();
-                arms.moveTo(cx + w * 0.18f, cy - h * 0.24f);
-                arms.lineTo(cx - w * 0.12f, cy);
-                arms.lineTo(cx + w * 0.19f, cy + h * 0.24f);
-                canvas.drawPath(arms, fg);
-                // Signature Kimi blue accent dot
-                extra.setStyle(Paint.Style.FILL);
-                extra.setColor(0xFF3B82F6);
-                canvas.drawCircle(cx + w * 0.26f, cy - h * 0.24f, w * 0.065f, extra);
-                return;
-            }
-
-            if ("minimax".equals(kind)) {
-                // MiniMax vibrant rose-magenta squircle + crisp geometric white sound-wave M bars
-                bg.setColor(0xFFE91E63);
-                canvas.drawRoundRect(box, radius, radius, bg);
-                extra.setStyle(Paint.Style.FILL);
-                extra.setColor(0xFFFFFFFF);
-                float barW = w * 0.085f;
-                float barR = barW * 0.5f;
-                float[] offsets = {-0.26f, -0.13f, 0f, 0.13f, 0.26f};
-                float[] heights = {0.30f, 0.46f, 0.34f, 0.46f, 0.30f};
-                for (int i = 0; i < offsets.length; i++) {
-                    float bx = cx + w * offsets[i] - barW * 0.5f;
-                    float bh = h * heights[i];
-                    float by = cy - bh * 0.5f;
-                    canvas.drawRoundRect(new RectF(bx, by, bx + barW, by + bh), barR, barR, extra);
-                }
-                return;
-            }
-
-            if ("mistral".equals(kind)) {
-                // Official Mistral 5-row pixelated orange-gold gradient M on dark charcoal squircle
-                bg.setColor(0xFF18181B);
-                canvas.drawRoundRect(box, radius, radius, bg);
-                extra.setStyle(Paint.Style.FILL);
-                int[] rowColors = {0xFFFFD800, 0xFFFFAF00, 0xFFFF8205, 0xFFFA500F, 0xFFE10500};
-                int[][] grid = {
-                        {1, 0, 0, 0, 1},
-                        {1, 1, 0, 1, 1},
-                        {1, 1, 1, 1, 1},
-                        {1, 0, 1, 0, 1},
-                        {1, 0, 0, 0, 1}
-                };
-                float cell = w * 0.115f;
-                float startX = cx - cell * 2.5f;
-                float startY = cy - cell * 2.5f;
-                for (int r = 0; r < 5; r++) {
-                    extra.setColor(rowColors[r]);
-                    for (int c = 0; c < 5; c++) {
-                        if (grid[r][c] == 1) {
-                            canvas.drawRect(
-                                    startX + c * cell,
-                                    startY + r * cell,
-                                    startX + (c + 1) * cell + 0.5f,
-                                    startY + (r + 1) * cell + 0.5f,
-                                    extra);
-                        }
+            BadgeSpec spec = kind != null ? BADGE_SPECS.get(kind) : null;
+            if (spec != null && appContext != null) {
+                Drawable raw = appContext.getDrawable(spec.resId);
+                if (raw != null) {
+                    Drawable logo = raw.mutate();
+                    logo.setFilterBitmap(true);
+                    Path clip = new Path();
+                    clip.addRoundRect(box, radius, radius, Path.Direction.CW);
+                    int saveCount = canvas.save();
+                    canvas.clipPath(clip);
+                    if (spec.bgColor != Color.TRANSPARENT) {
+                        bg.setColor(spec.bgColor);
+                        canvas.drawRoundRect(box, radius, radius, bg);
                     }
-                }
-                return;
-            }
-
-            if ("openrouter".equals(kind)) {
-                // Official OpenRouter dark navy squircle + white branching dual-arrow mark
-                bg.setColor(0xFF11131C);
-                canvas.drawRoundRect(box, radius, radius, bg);
-                extra.setStyle(Paint.Style.STROKE);
-                extra.setStrokeWidth(Math.max(1f, w * 0.03f));
-                extra.setColor(0xFF333952);
-                canvas.drawRoundRect(box, radius, radius, extra);
-
-                fg.setStyle(Paint.Style.STROKE);
-                fg.setStrokeWidth(w * 0.082f);
-                fg.setStrokeCap(Paint.Cap.ROUND);
-                fg.setStrokeJoin(Paint.Join.ROUND);
-                // Upper branch
-                Path up = new Path();
-                up.moveTo(cx - w * 0.27f, cy);
-                up.cubicTo(cx - w * 0.06f, cy, cx - w * 0.04f, cy - h * 0.20f, cx + w * 0.24f, cy - h * 0.20f);
-                canvas.drawPath(up, fg);
-                // Lower branch
-                Path dn = new Path();
-                dn.moveTo(cx - w * 0.27f, cy);
-                dn.cubicTo(cx - w * 0.06f, cy, cx - w * 0.04f, cy + h * 0.20f, cx + w * 0.24f, cy + h * 0.20f);
-                canvas.drawPath(dn, fg);
-                // Arrowheads
-                Path ah1 = new Path();
-                ah1.moveTo(cx + w * 0.14f, cy - h * 0.30f);
-                ah1.lineTo(cx + w * 0.25f, cy - h * 0.20f);
-                ah1.lineTo(cx + w * 0.14f, cy - h * 0.10f);
-                canvas.drawPath(ah1, fg);
-                Path ah2 = new Path();
-                ah2.moveTo(cx + w * 0.14f, cy + h * 0.10f);
-                ah2.lineTo(cx + w * 0.25f, cy + h * 0.20f);
-                ah2.lineTo(cx + w * 0.14f, cy + h * 0.30f);
-                canvas.drawPath(ah2, fg);
-                return;
-            }
-
-            if ("perplexity".equals(kind)) {
-                // Official Perplexity teal squircle + white geometric prism / asterisk-book emblem
-                bg.setColor(0xFF20808D);
-                canvas.drawRoundRect(box, radius, radius, bg);
-                fg.setStyle(Paint.Style.STROKE);
-                fg.setStrokeWidth(w * 0.068f);
-                fg.setStrokeCap(Paint.Cap.ROUND);
-                fg.setStrokeJoin(Paint.Join.ROUND);
-                // Vertical axis
-                canvas.drawLine(cx, cy - h * 0.30f, cx, cy + h * 0.30f, fg);
-                // Outer box
-                RectF frame = new RectF(cx - w * 0.26f, cy - h * 0.14f, cx + w * 0.26f, cy + h * 0.14f);
-                canvas.drawRect(frame, fg);
-                // Upper & lower V-diagonals
-                Path vTop = new Path();
-                vTop.moveTo(cx - w * 0.21f, cy - h * 0.26f);
-                vTop.lineTo(cx, cy - h * 0.02f);
-                vTop.lineTo(cx + w * 0.21f, cy - h * 0.26f);
-                canvas.drawPath(vTop, fg);
-                Path vBot = new Path();
-                vBot.moveTo(cx - w * 0.21f, cy + h * 0.26f);
-                vBot.lineTo(cx, cy + h * 0.02f);
-                vBot.lineTo(cx + w * 0.21f, cy + h * 0.26f);
-                canvas.drawPath(vBot, fg);
-                return;
-            }
-
-            if ("qwen".equals(kind)) {
-                // Official Alibaba Qwen violet-indigo squircle + 6-point interlocking star/knot
-                bg.setShader(new LinearGradient(l, t, l + w, t + h,
-                        new int[] {0xFF615CED, 0xFF7C5CFC}, null, Shader.TileMode.CLAMP));
-                canvas.drawRoundRect(box, radius, radius, bg);
-                fg.setStyle(Paint.Style.STROKE);
-                fg.setStrokeWidth(w * 0.072f);
-                fg.setStrokeJoin(Paint.Join.ROUND);
-                float rOuter = w * 0.30f;
-                for (int rot = 0; rot < 2; rot++) {
-                    Path tri = new Path();
-                    for (int k = 0; k < 3; k++) {
-                        double ang = Math.toRadians(k * 120.0 + rot * 60.0 - 90.0);
-                        float px = cx + (float) Math.cos(ang) * rOuter;
-                        float py = cy + (float) Math.sin(ang) * rOuter;
-                        if (k == 0) tri.moveTo(px, py);
-                        else tri.lineTo(px, py);
+                    int iw = logo.getIntrinsicWidth();
+                    int ih = logo.getIntrinsicHeight();
+                    if (iw <= 0 || ih <= 0) {
+                        iw = 1;
+                        ih = 1;
                     }
-                    tri.close();
-                    canvas.drawPath(tri, fg);
+                    float maxSide = Math.min(w, h) * spec.scale;
+                    float dw, dh;
+                    if (iw >= ih) {
+                        dw = maxSide;
+                        dh = maxSide * ((float) ih / (float) iw);
+                    } else {
+                        dh = maxSide;
+                        dw = maxSide * ((float) iw / (float) ih);
+                    }
+                    int left = Math.round(cx - dw * 0.5f);
+                    int top = Math.round(cy - dh * 0.5f);
+                    int right = Math.round(cx + dw * 0.5f);
+                    int bottom = Math.round(cy + dh * 0.5f);
+                    logo.setBounds(left, top, right, bottom);
+                    logo.draw(canvas);
+                    canvas.restoreToCount(saveCount);
+                    if (spec.darkBorder) {
+                        float strokeW = Math.max(1f, w * 0.025f);
+                        float inset = strokeW * 0.5f;
+                        RectF borderBox = new RectF(l + inset, t + inset, l + w - inset, t + h - inset);
+                        float borderRadius = Math.max(0f, radius - inset);
+                        extra.setStyle(Paint.Style.STROKE);
+                        extra.setShader(null);
+                        extra.setColor(DARK_BADGE_BORDER);
+                        extra.setStrokeWidth(strokeW);
+                        canvas.drawRoundRect(borderBox, borderRadius, borderRadius, extra);
+                    }
+                    return;
                 }
-                fg.setStyle(Paint.Style.FILL);
-                canvas.drawCircle(cx, cy, w * 0.07f, fg);
-                return;
-            }
-
-            if ("zhipu".equals(kind)) {
-                // Official Zhipu GLM / Z.AI royal blue squircle + geometric stylized Z mark
-                bg.setShader(new LinearGradient(l, t, l + w, t + h,
-                        new int[] {0xFF3855FF, 0xFF1F3AE0}, null, Shader.TileMode.CLAMP));
-                canvas.drawRoundRect(box, radius, radius, bg);
-                fg.setStyle(Paint.Style.STROKE);
-                fg.setStrokeWidth(w * 0.11f);
-                fg.setStrokeCap(Paint.Cap.ROUND);
-                fg.setStrokeJoin(Paint.Join.ROUND);
-                Path z = new Path();
-                z.moveTo(cx - w * 0.22f, cy - h * 0.22f);
-                z.lineTo(cx + w * 0.22f, cy - h * 0.22f);
-                z.lineTo(cx - w * 0.22f, cy + h * 0.22f);
-                z.lineTo(cx + w * 0.22f, cy + h * 0.22f);
-                canvas.drawPath(z, fg);
-                return;
-            }
-
-            if ("emby".equals(kind)) {
-                // Official Emby dark squircle + green rotated diamond + white play triangle
-                bg.setColor(0xFF141E14);
-                canvas.drawRoundRect(box, radius, radius, bg);
-                Path diamond = new Path();
-                float r = w * 0.37f;
-                diamond.moveTo(cx, cy - r);
-                diamond.lineTo(cx + r, cy);
-                diamond.lineTo(cx, cy + r);
-                diamond.lineTo(cx - r, cy);
-                diamond.close();
-                extra.setStyle(Paint.Style.FILL);
-                extra.setColor(0xFF52B54B);
-                canvas.drawPath(diamond, extra);
-                Path play = new Path();
-                play.moveTo(cx - w * 0.11f, cy - h * 0.16f);
-                play.lineTo(cx + w * 0.18f, cy);
-                play.lineTo(cx - w * 0.11f, cy + h * 0.16f);
-                play.close();
-                canvas.drawPath(play, fg);
-                return;
-            }
-
-            if ("plex".equals(kind)) {
-                // Official Plex charcoal squircle + golden amber '>' chevron
-                bg.setColor(0xFF282A2D);
-                canvas.drawRoundRect(box, radius, radius, bg);
-                extra.setStyle(Paint.Style.FILL);
-                extra.setColor(0xFFE5A00D);
-                Path p = new Path();
-                p.moveTo(cx - w * 0.17f, cy - h * 0.27f);
-                p.lineTo(cx + w * 0.03f, cy - h * 0.27f);
-                p.lineTo(cx + w * 0.24f, cy);
-                p.lineTo(cx + w * 0.03f, cy + h * 0.27f);
-                p.lineTo(cx - w * 0.17f, cy + h * 0.27f);
-                p.lineTo(cx + w * 0.04f, cy);
-                p.close();
-                canvas.drawPath(p, extra);
-                return;
-            }
-
-            if ("kodi".equals(kind)) {
-                // Official Kodi dark squircle + 4-piece blue diamond with signature cross-cuts
-                bg.setColor(0xFF10202C);
-                canvas.drawRoundRect(box, radius, radius, bg);
-                canvas.save();
-                canvas.rotate(45f, cx, cy);
-                float s = w * 0.25f;
-                extra.setStyle(Paint.Style.FILL);
-                extra.setColor(0xFF17B2E7);
-                canvas.drawRoundRect(new RectF(cx - s, cy - s, cx + s, cy + s), w * 0.06f, w * 0.06f, extra);
-                // Signature dark cross-cut channels forming the 4 Kodi tiles
-                extra.setColor(0xFF10202C);
-                float gap = w * 0.045f;
-                canvas.drawRect(cx - s - 2, cy - gap, cx + s + 2, cy + gap, extra);
-                canvas.drawRect(cx - gap, cy - s - 2, cx + gap, cy + s + 2, extra);
-                canvas.restore();
-                // White play accent inside left tile
-                Path kp = new Path();
-                kp.moveTo(cx - w * 0.06f, cy - h * 0.11f);
-                kp.lineTo(cx + w * 0.10f, cy);
-                kp.lineTo(cx - w * 0.06f, cy + h * 0.11f);
-                kp.close();
-                canvas.drawPath(kp, fg);
-                return;
-            }
-
-            if ("stremio".equals(kind)) {
-                // Official Stremio deep violet gradient + rotated translucent square + crisp white play arrow
-                bg.setShader(new LinearGradient(l, t, l + w, t + h,
-                        new int[] {0xFF7B5BF5, 0xFF4F2CA8}, null, Shader.TileMode.CLAMP));
-                canvas.drawRoundRect(box, radius, radius, bg);
-                canvas.save();
-                canvas.rotate(45f, cx, cy);
-                extra.setStyle(Paint.Style.FILL);
-                extra.setColor(0x40FFFFFF);
-                float s = w * 0.24f;
-                canvas.drawRoundRect(new RectF(cx - s, cy - s, cx + s, cy + s), w * 0.05f, w * 0.05f, extra);
-                canvas.restore();
-                Path play = new Path();
-                play.moveTo(cx - w * 0.11f, cy - h * 0.18f);
-                play.lineTo(cx + w * 0.20f, cy);
-                play.lineTo(cx - w * 0.11f, cy + h * 0.18f);
-                play.close();
-                canvas.drawPath(play, fg);
-                return;
-            }
-
-            if ("jellyfin".equals(kind)) {
-                // Official Jellyfin purple-to-cyan gradient + rounded A-frame waterdrop + inner drop
-                bg.setShader(new LinearGradient(l, t, l + w, t + h,
-                        new int[] {0xFFAA5CC3, 0xFF00A4DC}, null, Shader.TileMode.CLAMP));
-                canvas.drawRoundRect(box, radius, radius, bg);
-                // Outer rounded triangular drop
-                Path outer = new Path();
-                outer.moveTo(cx, cy - h * 0.30f);
-                outer.cubicTo(cx + w * 0.12f, cy - h * 0.18f, cx + w * 0.32f, cy + h * 0.14f, cx + w * 0.26f, cy + h * 0.23f);
-                outer.quadTo(cx, cy + h * 0.30f, cx - w * 0.26f, cy + h * 0.23f);
-                outer.cubicTo(cx - w * 0.32f, cy + h * 0.14f, cx - w * 0.12f, cy - h * 0.18f, cx, cy - h * 0.30f);
-                outer.close();
-                canvas.drawPath(outer, fg);
-                // Inner cutout in gradient color
-                extra.setStyle(Paint.Style.FILL);
-                extra.setShader(new LinearGradient(l, t, l + w, t + h,
-                        new int[] {0xFFAA5CC3, 0xFF00A4DC}, null, Shader.TileMode.CLAMP));
-                Path inner = new Path();
-                inner.moveTo(cx, cy - h * 0.13f);
-                inner.lineTo(cx + w * 0.14f, cy + h * 0.14f);
-                inner.lineTo(cx - w * 0.14f, cy + h * 0.14f);
-                inner.close();
-                canvas.drawPath(inner, extra);
-                // Tiny white inner core drop
-                Path core = new Path();
-                core.moveTo(cx, cy - h * 0.02f);
-                core.lineTo(cx + w * 0.06f, cy + h * 0.10f);
-                core.lineTo(cx - w * 0.06f, cy + h * 0.10f);
-                core.close();
-                canvas.drawPath(core, fg);
-                return;
-            }
-
-            if ("silo".equals(kind)) {
-                // Original geometric Silo badge: ocean-to-indigo gradient + clean stacked rounded bars
-                bg.setShader(new LinearGradient(l, t, l + w, t + h,
-                        new int[] {0xFF3B82F6, 0xFF1D4ED8}, null, Shader.TileMode.CLAMP));
-                canvas.drawRoundRect(box, radius, radius, bg);
-                float barW = w * 0.44f;
-                float barH = h * 0.11f;
-                float barR = barH * 0.5f;
-                canvas.drawRoundRect(new RectF(cx - barW / 2f, cy - h * 0.24f, cx + barW / 2f, cy - h * 0.24f + barH), barR, barR, fg);
-                canvas.drawRoundRect(new RectF(cx - barW * 0.36f, cy - barH / 2f, cx + barW * 0.36f, cy + barH / 2f), barR, barR, fg);
-                canvas.drawRoundRect(new RectF(cx - barW / 2f, cy + h * 0.24f - barH, cx + barW / 2f, cy + h * 0.24f), barR, barR, fg);
-                return;
             }
 
             if ("other".equals(kind)) {
@@ -686,7 +489,8 @@ final class GlassUi {
                 return;
             }
 
-            // Default crisp monogram badge (CC, etc.)
+            // Monogram fallback only when no drawable resource exists
+            bg.setColor(color);
             canvas.drawRoundRect(box, radius, radius, bg);
             fg.setTextSize(letter.length() > 1 ? h * 0.42f : h * 0.50f);
             Paint.FontMetrics fm = fg.getFontMetrics();
@@ -696,6 +500,50 @@ final class GlassUi {
         @Override public void setAlpha(int alpha) { bmpPaint.setAlpha(alpha); }
         @Override public void setColorFilter(ColorFilter cf) { bmpPaint.setColorFilter(cf); }
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
+    /** Crisp custom-drawn accordion chevron (⌄ collapsed / ⌃ expanded), ~12dp wide, 2dp stroke, MUTED color. */
+    static final class ChevronView extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
+        private final float chevW;
+        private final float chevH;
+        private boolean expanded;
+
+        ChevronView(Context c) {
+            super(c);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setColor(MUTED);
+            paint.setStrokeWidth(dp(c, 2));
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            chevW = dp(c, 12);
+            chevH = dp(c, 6);
+        }
+
+        void setExpanded(boolean expanded) {
+            if (this.expanded == expanded) return;
+            this.expanded = expanded;
+            invalidate();
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            float cx = getWidth() / 2f;
+            float cy = getHeight() / 2f;
+            float hw = chevW / 2f;
+            float hh = chevH / 2f;
+            path.reset();
+            if (expanded) {
+                path.moveTo(cx - hw, cy + hh);
+                path.lineTo(cx, cy - hh);
+                path.lineTo(cx + hw, cy + hh);
+            } else {
+                path.moveTo(cx - hw, cy - hh);
+                path.lineTo(cx, cy + hh);
+                path.lineTo(cx + hw, cy - hh);
+            }
+            canvas.drawPath(path, paint);
+        }
     }
 
     /** True on narrow portrait phone screens (< 600dp) where 2-column or long rows need stacking. */
@@ -875,7 +723,7 @@ final class GlassUi {
             TextView right = new TextView(c);
             right.setText(value + "  ›");
             right.setTextSize(15);
-            right.setTextColor(MUTED);
+            applySecondaryText(right);
             row.addView(right, new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         }
@@ -906,7 +754,7 @@ final class GlassUi {
         if (child instanceof TextView) {
             TextView tv = (TextView) child;
             tv.setText(value == null || value.isEmpty() ? "" : "◀   " + value + "   ▶");
-            tv.setTextColor(0xFFD5E8E0);
+            applySecondaryText(tv);
             row.requestLayout();
         }
     }
@@ -986,14 +834,23 @@ final class GlassUi {
             TextView tv = (TextView) child;
             if (value == null || value.isEmpty()) {
                 tv.setText("");
-                tv.setTextColor(MUTED);
+                applySecondaryText(tv);
             } else if (showChevron) {
-                android.text.SpannableString ss = new android.text.SpannableString(value + "  ›");
-                ss.setSpan(new android.text.style.ForegroundColorSpan(valueColor),
-                        0, value.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                tv.setTextColor(MUTED);
-                tv.setText(ss);
+                if (valueColor == MUTED) {
+                    applySecondaryText(tv);
+                    tv.setText(value + "  ›");
+                } else {
+                    android.text.SpannableString ss = new android.text.SpannableString(value + "  ›");
+                    ss.setSpan(new android.text.style.ForegroundColorSpan(valueColor),
+                            0, value.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    applySecondaryText(tv);
+                    tv.setText(ss);
+                }
+            } else if (valueColor == MUTED) {
+                applySecondaryText(tv);
+                tv.setText(value);
             } else {
+                tv.setDuplicateParentStateEnabled(false);
                 tv.setText(value);
                 tv.setTextColor(valueColor);
             }
@@ -1285,7 +1142,7 @@ final class GlassUi {
 
     static View badgeView(Context c, String kind, int color, String letter, int sizeDp) {
         View v = new View(c);
-        v.setBackground(new BadgeDrawable(kind, color, letter, Lang.uiLocale(c)));
+        v.setBackground(new BadgeDrawable(c, kind, color, letter, Lang.uiLocale(c)));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(c, sizeDp), dp(c, sizeDp));
         v.setLayoutParams(lp);
         return v;

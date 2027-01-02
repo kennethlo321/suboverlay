@@ -466,6 +466,7 @@ class Translator extends Thread {
     private boolean dirty;
     private long lastDeliveredVersion;
     private volatile String lastSaveErrorType;
+    private volatile String audioLang = "";
 
     Translator(File file, String key, String model, String to, String show, List<Srt.Cue> cues, Host host) {
         this(file, "gemini", key, model, "", to, show, cues, host);
@@ -483,6 +484,43 @@ class Translator extends Thread {
         this.cues = cues;
         this.host = host;
         this.targets.add(new ProviderTarget(this.providerId, this.key, this.model, this.endpoint));
+    }
+
+    private boolean audioLangConfident = true;
+
+    void setAudioLanguage(String lang) {
+        setAudioLanguage(lang, true);
+    }
+
+    void setAudioLanguage(String lang, boolean confident) {
+        this.audioLang = lang == null ? "" : lang.trim();
+        this.audioLangConfident = confident;
+    }
+
+    void setAudioLanguage(AiClient.AudioLangInference inf) {
+        if (inf == null) {
+            setAudioLanguage("", false);
+        } else {
+            setAudioLanguage(inf.language, inf.confident);
+        }
+    }
+
+    AiClient.RestoreMode restoreMode() {
+        return AiClient.resolveRestoreMode(audioLang, audioLangConfident, to);
+    }
+
+    boolean isRestoreOriginalMode() {
+        return restoreMode() != AiClient.RestoreMode.NONE;
+    }
+
+    static boolean isCacheCompatible(JSONObject o, AiClient.RestoreMode currentMode) {
+        if (currentMode == null || currentMode == AiClient.RestoreMode.NONE) return true;
+        String cachedMode = o.optString("restoreMode", "");
+        if (cachedMode.isEmpty() && o.optBoolean("restore", false)) {
+            cachedMode = "confirmed";
+        }
+        if (currentMode == AiClient.RestoreMode.CONFIRMED) return "confirmed".equals(cachedMode);
+        return "conditional".equals(cachedMode);
     }
 
     void setTimeSource(TimeSource ts) {
@@ -2175,7 +2213,7 @@ class Translator extends Thread {
         String pid = t != null ? t.providerId : providerId;
         String pkey = t != null ? t.key : key;
         String pep = t != null ? t.endpoint : endpoint;
-        return AiClient.translate(pid, pkey, use, pep, to, show, before, from, lines, after, timeoutMs);
+        return AiClient.translate(pid, pkey, use, pep, to, show, before, from, lines, after, timeoutMs, audioLang, audioLangConfident);
     }
 
     /** Timeout-aware hook so tests can inspect per-batch readTimeoutMs while legacy tests still override 5-arg request(). */
@@ -2222,17 +2260,25 @@ class Translator extends Thread {
         File half = new File(file.getPath() + ".new");
         File parent = file.getParentFile();
         if (parent != null) parent.mkdirs();
-        Files.write(half.toPath(), new JSONObject().put("count", cues.size()).put("lines", lines).toString().getBytes(StandardCharsets.UTF_8));
+        JSONObject root = new JSONObject().put("count", cues.size()).put("lines", lines);
+        AiClient.RestoreMode rm = restoreMode();
+        if (rm == AiClient.RestoreMode.CONFIRMED) {
+            root.put("restore", true).put("restoreMode", "confirmed");
+        } else if (rm == AiClient.RestoreMode.CONDITIONAL) {
+            root.put("restore", true).put("restoreMode", "conditional");
+        }
+        Files.write(half.toPath(), root.toString().getBytes(StandardCharsets.UTF_8));
         Files.move(half.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
     }
 
     private void keep(Map<Integer, String> got) {
         if (got == null || got.isEmpty()) return;
+        Map<Integer, String> cleaned = cleanBatch(got);
         synchronized (stateLock) {
-            for (Map.Entry<Integer, String> e : got.entrySet()) {
+            for (Map.Entry<Integer, String> e : cleaned.entrySet()) {
                 int idx = e.getKey();
                 if (!chinese.containsKey(idx)) {
-                    chinese.put(idx, clean(e.getValue()));
+                    chinese.put(idx, e.getValue());
                     stateVersion++;
                     dirty = true;
                 }
@@ -2266,13 +2312,14 @@ class Translator extends Thread {
     /** Receives late translations from an ended Translator on the same cache file without overwriting newer lines. */
     private void receiveLateTranslations(Map<Integer, String> incoming, int sourceCueCount) {
         if (stop || incoming == null || incoming.isEmpty() || sourceCueCount != cues.size()) return;
+        Map<Integer, String> cleaned = cleanBatch(incoming);
         boolean added = false;
         synchronized (stateLock) {
-            for (Map.Entry<Integer, String> e : incoming.entrySet()) {
+            for (Map.Entry<Integer, String> e : cleaned.entrySet()) {
                 int idx = e.getKey();
                 if (idx < 0 || idx >= cues.size()) continue;
                 if (!chinese.containsKey(idx)) {
-                    chinese.put(idx, clean(e.getValue()));
+                    chinese.put(idx, e.getValue());
                     stateVersion++;
                     dirty = true;
                     added = true;
@@ -2299,6 +2346,7 @@ class Translator extends Thread {
         try {
             JSONObject o = new JSONObject(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
             if (o.getInt("count") != cues.size()) return disk;
+            if (!isCacheCompatible(o, restoreMode())) return disk;
             JSONObject lines = o.getJSONObject("lines");
             for (Iterator<String> k = lines.keys(); k.hasNext(); ) {
                 String i = k.next();
@@ -2391,7 +2439,10 @@ class Translator extends Thread {
         }
     }
 
-    private String clean(String s) { return ("zh".equals(to) || "zh-TW".equals(to)) ? Traditional.of(s) : s; }
+    private Map<Integer, String> cleanBatch(Map<Integer, String> batch) {
+        if (batch == null || batch.isEmpty()) return java.util.Collections.emptyMap();
+        return ("zh".equals(to) || "zh-TW".equals(to)) ? Traditional.cleanBatch(batch) : batch;
+    }
 
     private void load() {
         if (!file.exists()) return;
@@ -2399,14 +2450,20 @@ class Translator extends Thread {
             try {
                 JSONObject o = new JSONObject(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
                 if (o.getInt("count") != cues.size()) return;               // another version of the subtitle
+                if (!isCacheCompatible(o, restoreMode())) return;           // re-translate old cache when restore mode differs
                 JSONObject lines = o.getJSONObject("lines");
+                Map<Integer, String> raw = new HashMap<>();
+                for (Iterator<String> k = lines.keys(); k.hasNext(); ) {
+                    String i = k.next();
+                    raw.put(Integer.parseInt(i), lines.getString(i));
+                }
+                Map<Integer, String> cleaned = cleanBatch(raw);
                 synchronized (stateLock) {
                     boolean added = false;
-                    for (Iterator<String> k = lines.keys(); k.hasNext(); ) {
-                        String i = k.next();
-                        int idx = Integer.parseInt(i);
+                    for (Map.Entry<Integer, String> e : cleaned.entrySet()) {
+                        int idx = e.getKey();
                         if (!chinese.containsKey(idx)) added = true;
-                        chinese.put(idx, clean(lines.getString(i)));
+                        chinese.put(idx, e.getValue());
                         done.set(idx);
                     }
                     if (added) {

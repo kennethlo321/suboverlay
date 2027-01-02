@@ -15,7 +15,7 @@ https://github.com/user-attachments/assets/038359ec-b3d2-46fd-8ff0-39cdf5e86f01
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · **Türkçe** · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`954 KB` · `Android 9+ (TV / Google TV / Telefon / Tablet)` · `Fire OS 7+` · `Root Gerekmez` · `PC Gerekmez` · `46 Altyazı Dili`
+`947 KB` · `Android 9+ (TV / Google TV / Telefon / Tablet)` · `Fire OS 7+` · `Root Gerekmez` · `PC Gerekmez` · `46 Altyazı Dili`
 
 </div>
 
@@ -39,7 +39,7 @@ Varsayılan **Otomatik** modda SubOverlay altyazıları şu sırayla arar:
 **Android TV, Fire TV, Android telefon ve tabletlerde** oynatıcının canlı oynatma saatini takip eder:
 
 - **6 resmi sunucu platformu:** Emby, Jellyfin, Kodi, Plex, Silo, Stremio.
-- **19 üçüncü taraf istemci:** Streamyfin, Plezy, Findroid, Wholphin, Fladder, Moonfin, DUNE, Litefin, AFinity, Navigator, OpalPlayer, VoidTV, JellyCine, Swiftly, Jellybeam, JellyPlay, Zerk-Play, Serenity, Maven's Kodi.
+- **19 üçüncü taraf istemci:** Streamyfin, Plezy, Findroid, Wholphin, Fladder, Moonfin, DUNE, Litefin, AFinity, Navigator, OpalPlayer, VoidTV, JellyCine, Swiftly, Jellybeam, JellyPlay, Zerk-Play, Serenity, Maven's Kodi. Uygulamanız listede yok mu? Platforma giriş yapın ve **Diğer uygulamalar** bölümünden ekleyin.
 - **16 diğer oynatıcı (oturum açmadan) + özel seçici:** Nuvio, Next Player, VLC, mpv, Just Player, mpvKt, Kazumi, AnymeX, Dartotsu, mpvEx, mpvRx, REX-Player, Shiru, Only Player, LocalViewer, mpvium — ayrıca cihazdaki herhangi bir oynatıcı için **+ Yüklü başka uygulama seç**.
 - 46 dilde **ana ve ikincil altyazı**, birlikte veya ayrı (üst ve alt), **6 ekran yüksekliği**, **%50 ile %200 arası boyut**, **12 renk** ve anlık **zamanlama ayarı**.
 - **Kendi dosyalarınızdaki altyazılar:** **MKV, WebM, MP4, M4V, MOV** dosyalarının içindeki metin altyazılarını ve videonun yanındaki **SRT, ASS, SSA, VTT** dosyalarını cihazdan veya USB sürücüden okur. Oturum gerektirmeyen oynatıcılarla çalışır ve varsayılan olarak kapalıdır: **Platformlar › Diğer Oynatıcılar** bölümünden açın ve dosya erişimine izin verin.
@@ -89,7 +89,7 @@ Yapay zeka yanıt vermezse SubOverlay, ayarladığınız başka bir yapay zekaya
 - **Şifreli yerel depolama:** tüm API anahtarları ve sunucu belirteçleri **AndroidKeyStore AES-256-GCM** ile cihazda şifrelenir ve hiçbir üçüncü tarafa gönderilmez.
 - **Çevrimiçi arama veri bildirimi:** çevrimiçi altyazı aranırken video adı (veya IMDb ID) yukarıdaki altyazı sitelerine gönderilir; **Diğer Oynatıcılar (Oturumsuz)** modu başlığı önce **Cinemeta**'ya (Stremio film/dizi veritabanı) gönderir ve yalnızca eşleşme bulunursa altyazı sitelerinde arama yapar. **Wikidata**, başlığı doğrulamak için IMDb ID'yi alabilir; hâlâ tanınamayan bir başlık da ayarladığınız yapay zekâ motoruna gönderilebilir. **Hesaplarınız, parolalarınız ve API KEY'leriniz bu sitelere asla gönderilmez.**
 - **Yalnızca yerel ağ QR sayfaları:** telefon sayfası yalnızca ev ağınızda rastgele tek kullanımlık bir adreste çalışır ve hemen kapanır.
-- **Ultra hafif (954 KB) ve sıfır harici kütüphane:** saf Java APK (954 KB), **Android 9+ (Android TV / Google TV / Telefon / Tablet)** ve **Fire OS 7+** desteği, açık kaynaklı, reklamsız, izleyicisiz.
+- **Ultra hafif (947 KB) ve sıfır harici kütüphane:** saf Java APK (947 KB), **Android 9+ (Android TV / Google TV / Telefon / Tablet)** ve **Fire OS 7+** desteği, açık kaynaklı, reklamsız, izleyicisiz.
 
 ### 🌏 20 Uygulama Dili, 46 Altyazı Dili
 
@@ -211,6 +211,7 @@ SubOverlay ücretsiz, açık kaynaklı, reklamsız ve izleyicisizdir. Film gecel
 ## Teşekkür ve lisanslar
 
 - **[Stickman](https://github.com/MohamedNofal/stickman)** — [MohamedNofal](https://github.com/MohamedNofal), MIT ([lisans](../../app/src/main/java/com/suboverlay/adb/LICENSE-stickman.txt)): bilgisayarsız izin kurulumunu sağlayan cihaz içi ADB istemcisi, kullanıcı alanı TCP yığını ve loopback VPN tekniği.
+- **Logolar**: [LobeHub Icons](https://github.com/lobehub/lobe-icons) ([MIT](../licenses/lobe-icons-MIT.txt)), [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons) ([Apache-2.0](../licenses/dashboard-icons-Apache-2.0.txt)), [Silo](https://siloserver.org).
 
 <div align="center">
 <br>

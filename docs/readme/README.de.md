@@ -15,7 +15,7 @@ Kostenlos, Open Source, werbefrei, ohne PC einrichtbar.
 
 [English](../../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [Bahasa Indonesia](README.id.md) · [Čeština](README.cs.md) · **Deutsch** · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt-BR.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [हिन्दी](README.hi.md) · [ไทย](README.th.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-`954 KB` · `Android 9+ (TV / Google TV / Smartphone / Tablet)` · `Fire OS 7+` · `Kein Root` · `Kein PC nötig` · `46 Untertitelsprachen`
+`947 KB` · `Android 9+ (TV / Google TV / Smartphone / Tablet)` · `Fire OS 7+` · `Kein Root` · `Kein PC nötig` · `46 Untertitelsprachen`
 
 </div>
 
@@ -39,7 +39,7 @@ Im Standardmodus **Automatisch** sucht SubOverlay Untertitel in dieser Reihenfol
 Folgt der Live-Wiedergabezeit deines Players auf **Android TV, Fire TV, Android-Smartphones und Tablets**:
 
 - **6 offizielle Server-Plattformen:** Emby, Jellyfin, Kodi, Plex, Silo, Stremio.
-- **19 Drittanbieter-Clients:** Streamyfin, Plezy, Findroid, Wholphin, Fladder, Moonfin, DUNE, Litefin, AFinity, Navigator, OpalPlayer, VoidTV, JellyCine, Swiftly, Jellybeam, JellyPlay, Zerk-Play, Serenity, Maven's Kodi.
+- **19 Drittanbieter-Clients:** Streamyfin, Plezy, Findroid, Wholphin, Fladder, Moonfin, DUNE, Litefin, AFinity, Navigator, OpalPlayer, VoidTV, JellyCine, Swiftly, Jellybeam, JellyPlay, Zerk-Play, Serenity, Maven's Kodi. Deine App ist nicht dabei? Melde dich bei der Plattform an und füge sie unter **Andere Apps** hinzu.
 - **16 weitere Player (ohne Anmeldung) + freie App-Auswahl:** Nuvio, Next Player, VLC, mpv, Just Player, mpvKt, Kazumi, AnymeX, Dartotsu, mpvEx, mpvRx, REX-Player, Shiru, Only Player, LocalViewer, mpvium — plus **+ Andere installierte App wählen** für beliebige Player auf dem Gerät.
 - **Haupt- & Zweituntertitel** in 46 Sprachen, gemeinsam oder getrennt (oben & unten), mit **6 Höhenstufen**, **Größen von 50 % bis 200 %**, **12 Farben** und sofortiger **Timing-Anpassung**.
 - **Untertitel aus eigenen Dateien:** liest Textuntertitel in **MKV, WebM, MP4, M4V, MOV**-Dateien sowie **SRT, ASS, SSA, VTT**-Dateien neben dem Video, auf dem Gerät oder einem USB-Laufwerk. Funktioniert mit den Playern ohne Anmeldung und ist standardmäßig aus: unter **Plattformen › Andere Player** einschalten und den Dateizugriff erlauben.
@@ -89,7 +89,7 @@ Antwortet deine KI nicht mehr, kann SubOverlay zu einer anderen von dir eingeric
 - **Verschlüsselte lokale Speicherung:** Alle KI-API-Schlüssel und Server-Tokens werden lokal per **AndroidKeyStore AES-256-GCM** verschlüsselt und niemals an Drittserver gesendet.
 - **Datenübertragung bei der Online-Suche:** Bei der Suche nach Online-Untertiteln wird der Videotitel (oder die IMDb-ID) an die oben genannten Untertitel-Websites gesendet; der Modus **Andere Player (ohne Anmeldung)** sendet den Titel zuvor an **Cinemeta** (Film-/Seriendatenbank von Stremio) und sucht nur bei einem Treffer weiter. **Wikidata** erhält gegebenenfalls die IMDb-ID zur Titelprüfung, und ein weiterhin nicht erkannter Titel kann an die von dir eingerichtete KI-Engine gesendet werden. **Konten, Passwörter und API KEYs werden niemals an diese Websites gesendet.**
 - **Lokale QR-Seiten:** Die Smartphone-Hilfsseite läuft nur im Heim-LAN unter einer zufälligen Einmal-URL und schließt sich sofort nach Verwendung.
-- **Ultraleicht (954 KB) & ohne Drittanbieter-Bibliotheken:** Reines Java-APK (954 KB), unterstützt **Android 9+ (Android TV / Google TV / Smartphone / Tablet)** & **Fire OS 7+**, Open Source, keine Werbung, keine Tracker.
+- **Ultraleicht (947 KB) & ohne Drittanbieter-Bibliotheken:** Reines Java-APK (947 KB), unterstützt **Android 9+ (Android TV / Google TV / Smartphone / Tablet)** & **Fire OS 7+**, Open Source, keine Werbung, keine Tracker.
 
 ### 🌏 20 App-Sprachen, 46 Untertitelsprachen
 
@@ -211,6 +211,7 @@ SubOverlay ist kostenlos, Open Source, werbe- und trackingfrei. Wenn es deine Fi
 ## Danksagung & Lizenzen
 
 - **[Stickman](https://github.com/MohamedNofal/stickman)** von [MohamedNofal](https://github.com/MohamedNofal), MIT ([Lizenz](../../app/src/main/java/com/suboverlay/adb/LICENSE-stickman.txt)): lokaler ADB-Client, Userspace-TCP-Stack und Loopback-VPN-Technik für die PC-freie Einrichtung.
+- **Logos**: [LobeHub Icons](https://github.com/lobehub/lobe-icons) ([MIT](../licenses/lobe-icons-MIT.txt)), [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons) ([Apache-2.0](../licenses/dashboard-icons-Apache-2.0.txt)), [Silo](https://siloserver.org).
 
 <div align="center">
 <br>

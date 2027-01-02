@@ -76,13 +76,62 @@ public class TvWarningLayoutTest {
         for (int i = 0; i < nodes.getLength(); i++) {
             Element el = (Element) nodes.item(i);
             String name = el.getAttribute("name");
-            String text = el.getTextContent()
-                    .replace("\\n", "\n")
-                    .replace("\\'", "'")
-                    .replace("\\\"", "\"");
-            map.put(name, text);
+            map.put(name, unescapeAndroidString(el.getTextContent()));
         }
+        String dirName = xmlFile.getParentFile().getName();
+        String lang = "values".equals(dirName) ? "en"
+                : "values-in".equals(dirName) ? "id"
+                : "values-pt-rBR".equals(dirName) ? "pt-BR"
+                : "values-zh-rCN".equals(dirName) ? "zh-CN"
+                : "values-zh-rTW".equals(dirName) ? "zh-TW"
+                : dirName.substring("values-".length());
+        File jsonFile = new File(new File(xmlFile.getParentFile().getParentFile().getParentFile(), "assets/text"), lang + ".json");
+        assertTrue("Missing assets/text JSON: " + jsonFile.getPath(), jsonFile.isFile());
+        Map<String, String> longMap = LongText.parseJson(new String(
+                java.nio.file.Files.readAllBytes(jsonFile.toPath()), java.nio.charset.StandardCharsets.UTF_8));
+        assertNotNull("Invalid JSON: " + jsonFile.getPath(), longMap);
+        map.putAll(longMap);
         return map;
+    }
+
+    private static String unescapeAndroidString(String raw) {
+        if (raw == null || raw.indexOf('\\') < 0) return raw;
+        StringBuilder sb = new StringBuilder(raw.length());
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (c == '\\' && i + 1 < raw.length()) {
+                char next = raw.charAt(i + 1);
+                if (next == 'n') { sb.append('\n'); i++; }
+                else if (next == 't') { sb.append('\t'); i++; }
+                else if (next == 'r') { sb.append('\r'); i++; }
+                else if (next == '\'') { sb.append('\''); i++; }
+                else if (next == '"') { sb.append('"'); i++; }
+                else if (next == '\\') { sb.append('\\'); i++; }
+                else if (next == '@') { sb.append('@'); i++; }
+                else if (next == '?') { sb.append('?'); i++; }
+                else if (next == 'u' && i + 5 < raw.length()) {
+                    String hex = raw.substring(i + 2, i + 6);
+                    boolean validHex = true;
+                    for (int h = 0; h < 4; h++) {
+                        if (Character.digit(hex.charAt(h), 16) < 0) {
+                            validHex = false;
+                            break;
+                        }
+                    }
+                    if (validHex) {
+                        sb.append((char) Integer.parseInt(hex, 16));
+                        i += 5;
+                    } else {
+                        sb.append(c);
+                    }
+                } else {
+                    sb.append(c);
+                }
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
     }
 
     private static float glyphWidthFactor(char ch) {

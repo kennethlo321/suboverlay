@@ -1,0 +1,109 @@
+{
+    "platforms":  {
+                      "title":  "Jak používat platformy",
+                      "items":  [
+                                    {
+                                        "q":  "Proč se přihlašovat k platformě?",
+                                        "a":  "Titulky videa jsou uložené na platformě. Po přihlášení SubOverlay pozná, co právě přehráváte, stáhne titulky a udrží je v synchronizaci. Přihlásit se musíte i zde, i když je přehrávač přihlášený — aplikace účty nesdílejí."
+                                    },
+                                    {
+                                        "q":  "Co jsou „{plat_supported_apps}“?",
+                                        "a":  "Tyto aplikace SubOverlay podporuje přímo. Po přihlášení k platformě v nich stačí pustit video a titulky se zobrazí bez dalšího nastavení."
+                                    },
+                                    {
+                                        "q":  "Proč přidávat vlastní aplikaci?",
+                                        "a":  "Aplikací třetích stran pro tyto platformy je mnoho a výchozí seznam neobsahuje všechny. Pokud ta vaše chybí, nejprve se přihlaste k platformě a poté ji zapněte v „{plat_server_apps_title}“. Jinak pro ni SubOverlay titulky nezobrazí."
+                                    },
+                                    {
+                                        "q":  "Aplikace je přidaná, ale titulky stále chybí?",
+                                        "a":  "Aplikace musí serveru hlásit přehrávání nebo uvést přesný název (u seriálů i sérii a díl). Sdílený účet Plex a jiný účet Stremio také párují podle názvu. Pokud se zobrazí „{notice_no_server_playback}“ nebo se video nenajde, přidejte aplikaci do „{plat_other_title}“."
+                                    },
+                                    {
+                                        "q":  "Kdy použít „{plat_other_title}“?",
+                                        "a":  "Hodí se pro přehrávače jako VLC, mpv nebo Next Player u místních, USB nebo síťových videí. Přihlášení není potřeba — jen zapněte svůj přehrávač. Pokud v seznamu není, přidejte ho přes „{plat_other_choose}“."
+                                    },
+                                    {
+                                        "q":  "Jak načíst titulky ze souboru videa?",
+                                        "a":  "V „{plat_other_title}“ zapněte „{local_sub_embedded_title}“ pro textové stopy uvnitř videa, nebo „{local_sub_sidecar_title}“ pro soubory SRT a ASS vedle videa či na USB. Obě vyžadují přístup k souborům. Vše probíhá v zařízení; video se nikam neposílá."
+                                    },
+                                    {
+                                        "q":  "Co když soubor videa nemá titulky?",
+                                        "a":  "SubOverlay použije název z přehrávače, určí film nebo seriál a prohledá titulkové weby. Pokud je název příliš krátký nebo nepřesný, vyhledejte titulky ručně v „{menu_source}“."
+                                    }
+                                ]
+                  },
+    "source":  {
+                   "title":  "Jak vybrat zdroj titulků",
+                   "items":  [
+                                 {
+                                     "q":  "{src_auto}",
+                                     "a":  "Postupuje v tomto pořadí: nejdřív titulky ve videu, když chybí váš jazyk, hledá online, a teprve potom překládá přes AI. Má-li video už váš jazyk, nehledá na webu ani nepoužívá AI. Ideální pro většinu případů."
+                                 },
+                                 {
+                                     "q":  "{src_online_first}",
+                                     "a":  "Hledá nejdřív online, i když video už titulky má. Hodí se při překlepech, slabém překladu nebo špatném časování. Když nenajde vhodné online titulky, použije ty z videa."
+                                 },
+                                 {
+                                     "q":  "{src_ai_first}",
+                                     "a":  "Když má video jen jiný jazyk, přeloží ho rovnou přes AI bez hledání online. Vhodné pro méně známé filmy nebo špatné online titulky. Vyžaduje AI API a čerpá kvótu AI. Bez jakýchkoli titulků stále hledá online."
+                                 },
+                                 {
+                                     "q":  "{src_autosync}",
+                                     "a":  "Online titulky mohou být pro jinou verzi a předbíhat se nebo zpožďovat. Po zapnutí je SubOverlay porovná s titulky videa a srovná čas. Pokud video nemá titulky k porovnání, upravte čas ručně v „{menu_main_sub}“."
+                                 },
+                                 {
+                                     "q":  "{src_current_video}",
+                                     "a":  "Použijte, když automaticky zvolené titulky nesedí. Pusťte video a pak otevřete tuto položku — můžete vybrat jinou stopu nebo hledat znovu."
+                                 },
+                                 {
+                                     "q":  "{src_online_keys}",
+                                     "a":  "I bez klíče prohledává několik titulkových webů. Zadáním bezplatných API KEY přidáte také SubDL a SubSource, což zvýší šanci na nalezení titulků."
+                                 },
+                                 {
+                                     "q":  "{src_cache_limit}",
+                                     "a":  "Stažené a AI přeložené titulky se ukládají do zařízení, takže při dalším zhlédnutí se nemusí znovu stahovat ani překládat. Po překročení limitu nebo delší době se automaticky vymažou."
+                                 },
+                                 {
+                                     "q":  "Proč nejdou použít titulky z videa?",
+                                     "a":  "Některá videa mají obrázkové titulky, například PGS. Neobsahují text, takže nejdou zvětšit ani přeložit. SubOverlay v takovém případě vyhledá textové titulky online."
+                                 }
+                             ]
+               },
+    "ai":  {
+               "title":  "Jak funguje AI překlad",
+               "items":  [
+                             {
+                                 "q":  "Kdy se používá AI?",
+                                 "a":  "Když ani video, ani internet nemá váš jazyk, AI přeloží jinou dostupnou stopu — například z angličtiny do češtiny. Má-li video už váš jazyk, AI se nepoužívá."
+                             },
+                             {
+                                 "q":  "Proč potřebuji API KEY?",
+                                 "a":  "SubOverlay nemá vlastní servery; překlad zajišťuje vámi vybraný poskytovatel AI. API KEY funguje jako klíč, kterým se SubOverlay připojí k vašemu účtu."
+                             },
+                             {
+                                 "q":  "Jak získat a zadat API KEY?",
+                                 "a":  "Zaregistrujte se na webu poskytovatele, vytvořte API KEY a zkopírujte ho. Na TV zvolte „{ai_input_qr}“ a vložte ho z telefonu místo psaní ovladačem."
+                             },
+                             {
+                                 "q":  "Stojí to peníze?",
+                                 "a":  "SubOverlay je zcela zdarma. Někteří poskytovatelé nabízejí bezplatný limit a po jeho vyčerpání službu pozastaví nebo začnou účtovat. U placených služeb si na webu poskytovatele nastavte finanční strop."
+                             },
+                             {
+                                 "q":  "Která AI se použije, když jich nastavím víc?",
+                                 "a":  "Ta označená jako „{ai_active_badge}“. Chcete-li přepnout, vyberte jinou AI a stiskněte „{ai_use_provider}“. Model můžete nechat na „{ai_model_auto}“."
+                             },
+                             {
+                                 "q":  "Spotřebuje opakované zhlédnutí další kvótu?",
+                                 "a":  "Přeložené titulky zůstávají uložené v zařízení a při dalším přehrání se rovnou použijí. Znovu se překládají až po vymazání mezipaměti titulků."
+                             },
+                             {
+                                 "q":  "Co dělat, když AI přestane fungovat?",
+                                 "a":  "Mohla dojít kvóta nebo je služba přetížená. Nastavte dvě či více AI a zapněte „{ai_auto_fallback_title}“ — SubOverlay přepne automaticky. Záložní poskytovatel může být placený."
+                             },
+                             {
+                                 "q":  "Jde to i bez API KEY?",
+                                 "a":  "Ano. Spusťte na svém počítači Ollama, vyberte „Ollama / Custom“ a zadejte adresu počítače. Překlad poběží lokálně na vašem počítači."
+                             }
+                         ]
+           }
+}

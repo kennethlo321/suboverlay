@@ -1,0 +1,109 @@
+{
+    "platforms":  {
+                      "title":  "Como usar as plataformas",
+                      "items":  [
+                                    {
+                                        "q":  "Por que fazer login na plataforma?",
+                                        "a":  "As legendas do vídeo ficam na plataforma. Ao fazer login, o SubOverlay identifica o que você está assistindo, busca as legendas e sincroniza a reprodução. Mesmo já logado no player, é preciso entrar aqui também, pois apps não compartilham contas."
+                                    },
+                                    {
+                                        "q":  "O que são \"{plat_supported_apps}\"?",
+                                        "a":  "São apps já suportados nativamente pelo SubOverlay. Após entrar na plataforma, basta reproduzir o vídeo em qualquer um deles para as legendas aparecerem."
+                                    },
+                                    {
+                                        "q":  "Por que adicionar outro app?",
+                                        "a":  "Existem muitos apps de terceiros para essas plataformas e a lista interna não cobre todos. Se o seu não estiver lá, faça login na plataforma primeiro e ative-o em \"{plat_server_apps_title}\". Sem ativar, o SubOverlay não exibirá legendas para ele."
+                                    },
+                                    {
+                                        "q":  "Adicionei o app, mas ainda sem legendas?",
+                                        "a":  "O app precisa informar a reprodução ao servidor ou enviar um título correspondente (com temporada e episódio em séries). Contas compartilhadas do Plex e outra conta do Stremio também usam o título. Se aparecer \"{notice_no_server_playback}\" ou não encontrar, adicione-o em \"{plat_other_title}\"."
+                                    },
+                                    {
+                                        "q":  "Quando usar \"{plat_other_title}\"?",
+                                        "a":  "Ideal para VLC, mpv ou Next Player ao assistir vídeos locais, USB ou na rede. Não precisa de login: basta ativar seu player. Se não estiver na lista, adicione em \"{plat_other_choose}\"."
+                                    },
+                                    {
+                                        "q":  "Como ler legendas dos arquivos de vídeo?",
+                                        "a":  "Em \"{plat_other_title}\", ative \"{local_sub_embedded_title}\" para legendas em texto dentro do vídeo, ou \"{local_sub_sidecar_title}\" para arquivos SRT e ASS ao lado do vídeo ou no USB. Ambos pedem acesso a arquivos. Tudo fica no dispositivo; o vídeo não é enviado."
+                                    },
+                                    {
+                                        "q":  "E se o arquivo de vídeo não tiver legenda?",
+                                        "a":  "O SubOverlay usa o título enviado pelo player para identificar o filme ou série e buscar em sites de legendas. Se o título for curto ou impreciso, vá em \"{menu_source}\" para buscar manualmente."
+                                    }
+                                ]
+                  },
+    "source":  {
+                   "title":  "Como escolher a fonte de legendas",
+                   "items":  [
+                                 {
+                                     "q":  "{src_auto}",
+                                     "a":  "Busca em ordem: primeiro usa a legenda do vídeo; se faltar seu idioma, busca online; por último, traduz com IA. Se o vídeo já tiver seu idioma, não busca online nem usa IA. Melhor opção para a maioria."
+                                 },
+                                 {
+                                     "q":  "{src_online_first}",
+                                     "a":  "Busca online primeiro mesmo que o vídeo já tenha legendas. Útil quando a legenda do vídeo tem erros, tradução ruim ou atraso. Se não achar uma boa opção online, usa a do vídeo."
+                                 },
+                                 {
+                                     "q":  "{src_ai_first}",
+                                     "a":  "Quando o vídeo só tem outro idioma, traduz direto com IA sem buscar online. Bom para títulos raros ou legendas online ruins. Requer API de IA e consome cota. Se o vídeo não tiver nenhuma legenda, busca online."
+                                 },
+                                 {
+                                     "q":  "{src_autosync}",
+                                     "a":  "Legendas online podem ser de outra versão e ficar adiantadas ou atrasadas. Ativado, o SubOverlay compara com a legenda do vídeo e ajusta o tempo. Se o vídeo não tiver legenda para comparar, ajuste o tempo em \"{menu_main_sub}\"."
+                                 },
+                                 {
+                                     "q":  "{src_current_video}",
+                                     "a":  "Use quando a legenda escolhida automaticamente não ficar boa. Comece a reproduzir o vídeo e abra esta opção para escolher outra legenda ou buscar novamente."
+                                 },
+                                 {
+                                     "q":  "{src_online_keys}",
+                                     "a":  "Sem chave, o app já busca em vários sites. Inserindo API KEY gratuitas, inclui também SubDL e SubSource, aumentando a chance de encontrar legendas."
+                                 },
+                                 {
+                                     "q":  "{src_cache_limit}",
+                                     "a":  "Legendas baixadas e traduzidas por IA ficam salvas no aparelho para não baixar nem traduzir de novo ao rever o vídeo. Ao passar do limite ou ficar muito tempo sem uso, são limpas automaticamente."
+                                 },
+                                 {
+                                     "q":  "Por que a legenda do vídeo não pode ser usada?",
+                                     "a":  "Alguns vídeos usam legendas em imagem, como PGS. Sem texto, não dá para redimensionar nem traduzir. Nesses casos, o SubOverlay busca legendas em texto online."
+                                 }
+                             ]
+               },
+    "ai":  {
+               "title":  "Como funciona a tradução por IA",
+               "items":  [
+                             {
+                                 "q":  "Quando a IA é usada?",
+                                 "a":  "Quando nem o vídeo nem a internet têm seu idioma, a IA traduz outra legenda disponível — por exemplo, do inglês para o português. Se o vídeo já tem seu idioma, a IA não é usada."
+                             },
+                             {
+                                 "q":  "Por que preciso de uma API KEY?",
+                                 "a":  "O SubOverlay não tem servidor próprio; a tradução é feita pelo provedor de IA que você escolher. A API KEY é o passe que conecta o SubOverlay à sua conta nesse provedor."
+                             },
+                             {
+                                 "q":  "Como obter e inserir uma API KEY?",
+                                 "a":  "Crie uma conta no site do provedor, gere uma API KEY e copie. Na TV, escolha \"{ai_input_qr}\" para colar pelo celular sem digitar com o controle remoto."
+                             },
+                             {
+                                 "q":  "Precisa pagar?",
+                                 "a":  "O SubOverlay é totalmente grátis. Alguns provedores oferecem cota gratuita e podem pausar ou cobrar após o limite. Em serviços pagos, defina um limite de gastos no site do provedor."
+                             },
+                             {
+                                 "q":  "Se eu configurar várias IAs, qual será usada?",
+                                 "a":  "A que estiver marcada como \"{ai_active_badge}\". Para trocar, escolha outra IA e toque em \"{ai_use_provider}\". O modelo pode ficar em \"{ai_model_auto}\"."
+                             },
+                             {
+                                 "q":  "Rever o vídeo gasta cota novamente?",
+                                 "a":  "As legendas traduzidas ficam salvas no aparelho e são reaproveitadas ao rever o vídeo. Só é preciso traduzir novamente se você limpar o cache de legendas."
+                             },
+                             {
+                                 "q":  "O que fazer se a IA parar de funcionar?",
+                                 "a":  "A cota pode ter acabado ou o serviço estar congestionado. Configure duas ou mais IAs e ative \"{ai_auto_fallback_title}\" para trocar automaticamente. O provedor reserva pode cobrar."
+                             },
+                             {
+                                 "q":  "Posso usar sem API KEY?",
+                                 "a":  "Sim. Rode o Ollama no seu computador, escolha \"Ollama / Custom\" e informe o endereço do computador. A tradução será feita localmente no seu PC."
+                             }
+                         ]
+           }
+}

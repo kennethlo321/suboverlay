@@ -3,6 +3,7 @@ package com.suboverlay;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
@@ -14,6 +15,7 @@ import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.PowerManager;
@@ -24,6 +26,8 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
@@ -97,6 +101,8 @@ public class MainActivity extends Activity {
     Emby emby;
     LinearLayout page;
     PageScrollView scroll;
+    android.view.ViewTreeObserver.OnGlobalFocusChangeListener twoPaneFocusListener;
+    View.OnAttachStateChangeListener twoPaneAttachListener;
     String currentPageKey;
     TextView status;
     boolean busy;
@@ -241,6 +247,290 @@ public class MainActivity extends Activity {
                 warnMinPx(sd), warnMaxPx(sd), 1, android.util.TypedValue.COMPLEX_UNIT_PX);
     }
 
+    /**
+     * Creates a TV warning TextView that ALWAYS measures to WRAP_CONTENT height (never a fixed
+     * remaining-screen box), shrinking font size smoothly from WARN_DEFAULT_SP down to WARN_MIN_SP
+     * only when long languages would exceed maxFitHeightDp — and never truncating text.
+     */
+    TextView createTvWarnTextView(final float maxFitHeightDp) {
+        final int lineExtraPx = dp(2);
+        final int maxFitPx = Math.max(0, dp(Math.round(maxFitHeightDp)));
+        TextView tv = new TextView(this) {
+            @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                int availW = MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() - getPaddingRight();
+                CharSequence cs = getText();
+                if (availW > 0 && cs != null && cs.length() > 0) {
+                    float chosen = WARN_DEFAULT_SP;
+                    if (maxFitPx > 0) {
+                        android.text.TextPaint tp = new android.text.TextPaint(getPaint());
+                        for (float sp = WARN_DEFAULT_SP; sp >= WARN_MIN_SP - 0.01f; sp -= 0.5f) {
+                            float trySp = Math.max(WARN_MIN_SP, sp);
+                            tp.setTextSize(android.util.TypedValue.applyDimension(
+                                    android.util.TypedValue.COMPLEX_UNIT_SP, trySp, getResources().getDisplayMetrics()));
+                            android.text.StaticLayout sl = android.text.StaticLayout.Builder
+                                    .obtain(cs, 0, cs.length(), tp, availW)
+                                    .setLineSpacing(lineExtraPx, 1f)
+                                    .setIncludePad(true)
+                                    .build();
+                            chosen = trySp;
+                            if (sl.getHeight() <= maxFitPx) break;
+                        }
+                    }
+                    float targetPx = android.util.TypedValue.applyDimension(
+                            android.util.TypedValue.COMPLEX_UNIT_SP, chosen, getResources().getDisplayMetrics());
+                    if (Math.abs(getTextSize() - targetPx) > 0.5f) {
+                        setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, chosen);
+                    }
+                }
+                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            }
+        };
+        tv.setGravity(Gravity.TOP);
+        tv.setMaxLines(Integer.MAX_VALUE);
+        tv.setTextSize(WARN_DEFAULT_SP);
+        return tv;
+    }
+
+    /** Collects visible, focusable descendant views inside a container in visual tree order. */
+    static List<View> collectFocusableViews(ViewGroup root) {
+        List<View> out = new ArrayList<>();
+        collectFocusableInto(root, out);
+        return out;
+    }
+
+    private static void collectFocusableInto(ViewGroup vg, List<View> out) {
+        if (vg == null || vg.getVisibility() != View.VISIBLE) return;
+        for (int i = 0; i < vg.getChildCount(); i++) {
+            View child = vg.getChildAt(i);
+            if (child.getVisibility() != View.VISIBLE) continue;
+            if (child.isFocusable() && child.isEnabled()) {
+                out.add(child);
+            } else if (child instanceof ViewGroup) {
+                collectFocusableInto((ViewGroup) child, out);
+            }
+        }
+    }
+
+    static boolean isDescendantOf(View view, View ancestor) {
+        if (view == null || ancestor == null) return false;
+        View cur = view;
+        while (cur != null) {
+            if (cur == ancestor) return true;
+            android.view.ViewParent p = cur.getParent();
+            cur = p instanceof View ? (View) p : null;
+        }
+        return false;
+    }
+
+    /**
+     * Wires deterministic D-pad ACTION_DOWN (including repeat) navigation and the right-pane-only
+     * 3dp left active indicator bar for any two-pane page (Platforms, AI API, Online Subtitle Keys).
+     */
+    void clearTwoPaneFocusListener() {
+        if (page != null) {
+            if (twoPaneFocusListener != null) {
+                android.view.ViewTreeObserver vto = page.getViewTreeObserver();
+                if (vto != null && vto.isAlive()) {
+                    vto.removeOnGlobalFocusChangeListener(twoPaneFocusListener);
+                }
+            }
+            if (twoPaneAttachListener != null) {
+                page.removeOnAttachStateChangeListener(twoPaneAttachListener);
+            }
+        }
+        twoPaneFocusListener = null;
+        twoPaneAttachListener = null;
+    }
+
+    void bindTwoPaneDpadNavigation(
+            final View helpBtn,
+            final List<View> leftCards,
+            final Map<Integer, View> signOutByRow,
+            final ViewGroup rightContainer,
+            final View backBtn,
+            final ScrollView leftScroll,
+            final java.util.function.IntSupplier getSelectedLeft,
+            final java.util.function.IntConsumer selectLeftDebounced,
+            final Runnable flushRightNow,
+            final java.util.function.BooleanSupplier isRightRebuilding,
+            final java.util.function.Consumer<Boolean> updateLeftBarVisuals) {
+        clearTwoPaneFocusListener();
+        final Runnable syncBar = () -> {
+            View focused = getCurrentFocus();
+            boolean inRight = isDescendantOf(focused, rightContainer);
+            updateLeftBarVisuals.accept(inRight);
+        };
+        final android.view.ViewTreeObserver.OnGlobalFocusChangeListener gfListener = (oldFocus, newFocus) -> {
+            if (backBtn != null && !backBtn.isAttachedToWindow()) return;
+            boolean inRight = isDescendantOf(newFocus, rightContainer);
+            updateLeftBarVisuals.accept(inRight);
+            if (newFocus != null && (newFocus == helpBtn || leftCards.contains(newFocus)
+                    || (signOutByRow != null && signOutByRow.containsValue(newFocus)))) {
+                if (scroll != null && scroll.getScrollY() != 0) scroll.scrollTo(0, 0);
+            }
+        };
+        if (page != null) {
+            final View.OnAttachStateChangeListener attachListener = new View.OnAttachStateChangeListener() {
+                @Override public void onViewAttachedToWindow(View v) {}
+                @Override public void onViewDetachedFromWindow(View v) {
+                    android.view.ViewTreeObserver vto = v.getViewTreeObserver();
+                    if (vto != null && vto.isAlive()) {
+                        vto.removeOnGlobalFocusChangeListener(gfListener);
+                    }
+                    v.removeOnAttachStateChangeListener(this);
+                    if (twoPaneFocusListener == gfListener) twoPaneFocusListener = null;
+                    if (twoPaneAttachListener == this) twoPaneAttachListener = null;
+                }
+            };
+            twoPaneFocusListener = gfListener;
+            twoPaneAttachListener = attachListener;
+            page.getViewTreeObserver().addOnGlobalFocusChangeListener(gfListener);
+            page.addOnAttachStateChangeListener(attachListener);
+        }
+
+        pageKeyHandler = ev -> {
+            int code = ev.getKeyCode();
+            TwoPaneFocusNav.Key navKey = null;
+            if (code == KeyEvent.KEYCODE_DPAD_UP) navKey = TwoPaneFocusNav.Key.UP;
+            else if (code == KeyEvent.KEYCODE_DPAD_DOWN) navKey = TwoPaneFocusNav.Key.DOWN;
+            else if (code == KeyEvent.KEYCODE_DPAD_LEFT) navKey = TwoPaneFocusNav.Key.LEFT;
+            else if (code == KeyEvent.KEYCODE_DPAD_RIGHT) navKey = TwoPaneFocusNav.Key.RIGHT;
+            else if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) {
+                navKey = TwoPaneFocusNav.Key.CONFIRM;
+            }
+            if (navKey == null) return false;
+            if (ev.getAction() != KeyEvent.ACTION_DOWN) return false;
+
+            View cur = getCurrentFocus();
+            if (cur instanceof EditText) {
+                if (navKey == TwoPaneFocusNav.Key.LEFT || navKey == TwoPaneFocusNav.Key.RIGHT
+                        || navKey == TwoPaneFocusNav.Key.CONFIRM) {
+                    return false;
+                }
+            }
+
+            TwoPaneFocusNav.Zone curZone;
+            int curIdx = 0;
+            int leftCount = leftCards.size();
+            int selectedLeft = TwoPaneFocusNav.clampIndex(getSelectedLeft.getAsInt(), leftCount);
+            List<View> rightItems = collectFocusableViews(rightContainer);
+
+            if (helpBtn != null && cur == helpBtn) {
+                curZone = TwoPaneFocusNav.Zone.HELP;
+            } else if (cur == backBtn) {
+                curZone = TwoPaneFocusNav.Zone.BACK;
+            } else if (leftCards.indexOf(cur) >= 0) {
+                curZone = TwoPaneFocusNav.Zone.LEFT_CARD;
+                curIdx = leftCards.indexOf(cur);
+            } else {
+                int signOutRow = -1;
+                if (signOutByRow != null) {
+                    for (Map.Entry<Integer, View> e : signOutByRow.entrySet()) {
+                        if (e.getValue() == cur) { signOutRow = e.getKey(); break; }
+                    }
+                }
+                if (signOutRow >= 0) {
+                    curZone = TwoPaneFocusNav.Zone.SIGN_OUT;
+                    curIdx = signOutRow;
+                } else if (isDescendantOf(cur, rightContainer)) {
+                    if ((navKey == TwoPaneFocusNav.Key.LEFT || navKey == TwoPaneFocusNav.Key.RIGHT)
+                            && cur != null && cur.getParent() instanceof LinearLayout) {
+                        LinearLayout parentRow = (LinearLayout) cur.getParent();
+                        if (parentRow.getOrientation() == LinearLayout.HORIZONTAL && parentRow != rightContainer) {
+                            List<View> siblings = collectFocusableViews(parentRow);
+                            int si = siblings.indexOf(cur);
+                            if (navKey == TwoPaneFocusNav.Key.RIGHT && si >= 0 && si + 1 < siblings.size()) {
+                                siblings.get(si + 1).requestFocus();
+                                return true;
+                            }
+                            if (navKey == TwoPaneFocusNav.Key.LEFT && si > 0) {
+                                siblings.get(si - 1).requestFocus();
+                                return true;
+                            }
+                        }
+                    }
+                    curZone = TwoPaneFocusNav.Zone.RIGHT_ITEM;
+                    curIdx = Math.max(0, rightItems.indexOf(cur));
+                } else {
+                    if (leftCount > 0 && leftCards.get(selectedLeft).isAttachedToWindow()) {
+                        if (scroll != null) scroll.scrollTo(0, 0);
+                        leftCards.get(selectedLeft).requestFocus();
+                    }
+                    return true;
+                }
+            }
+
+            boolean rowHasSignOut = (curZone == TwoPaneFocusNav.Zone.LEFT_CARD || curZone == TwoPaneFocusNav.Zone.SIGN_OUT)
+                    && signOutByRow != null && signOutByRow.containsKey(curIdx);
+            TwoPaneFocusNav.State st = new TwoPaneFocusNav.State(
+                    curZone, curIdx, leftCount, selectedLeft, rightItems.size(),
+                    helpBtn != null, rowHasSignOut, isRightRebuilding.getAsBoolean());
+            TwoPaneFocusNav.Decision d = TwoPaneFocusNav.decide(st, navKey);
+            if (!d.consume) return false;
+
+            switch (d.targetZone) {
+                case HELP:
+                    if (helpBtn != null && helpBtn.isAttachedToWindow()) {
+                        if (scroll != null) scroll.scrollTo(0, 0);
+                        helpBtn.requestFocus();
+                    }
+                    break;
+                case LEFT_CARD:
+                    if (d.targetIndex >= 0 && d.targetIndex < leftCount) {
+                        View target = leftCards.get(d.targetIndex);
+                        if (target.isAttachedToWindow()) {
+                            selectLeftDebounced.accept(d.targetIndex);
+                            if (leftScroll != null && leftScroll.getHeight() > 0 && leftScroll.getChildCount() > 0) {
+                                int vh = leftScroll.getHeight() - leftScroll.getPaddingTop() - leftScroll.getPaddingBottom();
+                                int ch = leftScroll.getChildAt(0).getHeight();
+                                int ty = AiApiPage.computeTvLeftScrollY(leftScroll.getScrollY(), vh, ch, target.getTop(), target.getBottom());
+                                if (ty != leftScroll.getScrollY()) leftScroll.scrollTo(0, ty);
+                            }
+                            if (scroll != null) scroll.scrollTo(0, 0);
+                            target.requestFocus();
+                        }
+                    }
+                    break;
+                case SIGN_OUT:
+                    if (signOutByRow != null) {
+                        View so = signOutByRow.get(d.targetIndex);
+                        if (so != null && so.isAttachedToWindow()) {
+                            if (scroll != null) scroll.scrollTo(0, 0);
+                            so.requestFocus();
+                        }
+                    }
+                    break;
+                case RIGHT_ITEM:
+                    if (d.flushRightBeforeFocus) {
+                        flushRightNow.run();
+                        rightItems = collectFocusableViews(rightContainer);
+                    }
+                    if (!rightItems.isEmpty()) {
+                        int ti = TwoPaneFocusNav.clampIndex(d.targetIndex, rightItems.size());
+                        View rt = rightItems.get(ti);
+                        if (rt != null && rt.isAttachedToWindow()) rt.requestFocus();
+                    }
+                    break;
+                case BACK:
+                    if (backBtn != null && backBtn.isAttachedToWindow()) {
+                        backBtn.requestFocus();
+                        if (scroll != null) {
+                            scroll.post(() -> {
+                                if (scroll != null && scroll.getChildCount() > 0 && backBtn.isFocused()) {
+                                    int vh = scroll.getHeight() - scroll.getPaddingTop() - scroll.getPaddingBottom();
+                                    int maxScroll = Math.max(0, scroll.getChildAt(0).getHeight() - vh);
+                                    scroll.smoothScrollTo(0, maxScroll);
+                                }
+                            });
+                        }
+                    }
+                    break;
+            }
+            syncBar.run();
+            return true;
+        };
+    }
+
     void compactTvSettingRow(LinearLayout row) {
         if (row == null) return;
         row.setPadding(dp(16), dp(TV_AI_ROW_PAD_V_DP), dp(16), dp(TV_AI_ROW_PAD_V_DP));
@@ -274,6 +564,7 @@ public class MainActivity extends Activity {
     private FrameLayout root;
     private FrameLayout onboardingOverlay;
     private KeyTrap onboardingKeyTrap;
+    KeyTrap pageKeyHandler;
     private CaptionView preview;
     private CaptionView subPreview;
     private LinearLayout previewDock;
@@ -435,6 +726,12 @@ public class MainActivity extends Activity {
         }
     }
 
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        // Re-entering from launcher/home/adb keeps the current page and any unsaved user input intact.
+    }
+
     @Override protected void onResume() {
         super.onResume();
         activeInstance = new java.lang.ref.WeakReference<>(this);
@@ -591,6 +888,7 @@ public class MainActivity extends Activity {
             return super.dispatchKeyEvent(event);
         }
         if (onboardingKeyTrap != null && onboardingKeyTrap.handle(event)) return true;
+        if (pageKeyHandler != null && pageKeyHandler.handle(event)) return true;
         return super.dispatchKeyEvent(event);
     }
 
@@ -979,11 +1277,11 @@ public class MainActivity extends Activity {
         bodyScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
 
         final TextView body = new TextView(this);
-        int stepsRes = CaptionService.isTelevision(this) ? R.string.welcome_body : R.string.welcome_body_mobile;
+        String stepsKey = CaptionService.isTelevision(this) ? "welcome_body" : "welcome_body_mobile";
         String welcomeText = buildWelcomeText(
-                getString(R.string.welcome_intro),
-                getString(stepsRes),
-                getString(R.string.welcome_last_step),
+                LongText.get(this, "welcome_intro"),
+                LongText.get(this, stepsKey),
+                LongText.get(this, "welcome_last_step"),
                 getString(R.string.welcome_footer));
         body.setText(ReleaseNotes.render(this, welcomeText));
         body.setTextColor(GlassUi.WELCOME_BODY_TEXT);
@@ -1028,10 +1326,10 @@ public class MainActivity extends Activity {
         dlp.bottomMargin = dp(16);
         card.addView(div, dlp);
 
-        final android.graphics.drawable.GradientDrawable btnIdle =
+        final android.graphics.drawable.Drawable btnIdle =
                 GlassUi.rounded(this, 0xFF24262B, GlassUi.CARD_BORDER, 22, 1);
-        final android.graphics.drawable.GradientDrawable btnFocus =
-                GlassUi.rounded(this, GlassUi.CARD_FOCUS, GlassUi.FOCUS_BORDER, 22, 2);
+        final android.graphics.drawable.Drawable btnFocus =
+                GlassUi.whiteGlassFocus(this, 22);
 
         final TextView startBtn = new TextView(this);
         startBtn.setText(getString(replayFromAbout ? R.string.adb_help_close : R.string.welcome_start));
@@ -1204,8 +1502,8 @@ public class MainActivity extends Activity {
         dlp.bottomMargin = dp(16);
         card.addView(div, dlp);
 
-        android.graphics.drawable.GradientDrawable btnFocus =
-                GlassUi.rounded(this, GlassUi.CARD_FOCUS, GlassUi.FOCUS_BORDER, 22, 2);
+        android.graphics.drawable.Drawable btnFocus =
+                GlassUi.whiteGlassFocus(this, 22);
 
         TextView okBtn = new TextView(this);
         okBtn.setText(getString(R.string.whats_new_ok));
@@ -1259,9 +1557,9 @@ public class MainActivity extends Activity {
         overlay.animate().alpha(1f).setDuration(240).start();
     }
 
-    private android.graphics.drawable.GradientDrawable pillBg(boolean onboarding, boolean focused) {
+    private android.graphics.drawable.Drawable pillBg(boolean onboarding, boolean focused) {
         return focused
-                ? GlassUi.rounded(this, GlassUi.CARD_FOCUS, GlassUi.FOCUS_BORDER, 22, 2)
+                ? GlassUi.whiteGlassFocus(this, 22)
                 : GlassUi.rounded(this, 0xFF24262B, GlassUi.CARD_BORDER, 22, 1);
     }
 
@@ -2216,7 +2514,9 @@ public class MainActivity extends Activity {
     // =========================================================================
 
     void showSourceSettings() {
-        start(getString(R.string.menu_source), this::showMain);
+        boolean isTv = CaptionService.isTelevision(this);
+        start(getString(R.string.menu_source), null, this::showMain);
+        TextView helpBtn = addTitleWithHelp(getString(R.string.menu_source), HelpContent.PAGE_SOURCE, isTv);
 
         LinearLayout modeRow = GlassUi.cycleRow(this, getString(R.string.src_mode),
                 srcModeName(prefs.getString("src_mode", "auto")), null);
@@ -2225,6 +2525,9 @@ public class MainActivity extends Activity {
                 next -> prefs.edit().putString("src_mode", next).putBoolean("online", true).apply(),
                 this::srcModeName);
         page.addView(modeRow, row(8));
+        if (isTv) {
+            wireTvHelpFocus(helpBtn, modeRow, null);
+        }
 
         LinearLayout syncRow = GlassUi.cycleRow(this, getString(R.string.src_autosync),
                 getString(prefs.getBoolean("autosync", true) ? R.string.state_on : R.string.state_off), null);
@@ -2362,8 +2665,61 @@ public class MainActivity extends Activity {
         right.setPadding(dp(20), dp(18), dp(20), dp(18));
 
         final String[] currentId = { initId };
+        final String[] renderedRightId = { initId };
+        final boolean[] rightRebuilding = { false };
+        final boolean[] rightBarShown = { false };
+        final Runnable[] pendingRebuild = new Runnable[1];
         final Map<String, LinearLayout> leftCards = new HashMap<>();
+        final Map<String, TextView> leftTitles = new HashMap<>();
         final Map<String, TextView> leftSubs = new HashMap<>();
+        final List<String> leftOrder = new ArrayList<>();
+        final List<View> leftCardList = new ArrayList<>();
+
+        final Runnable rebuildRightNow = () -> {
+            if (pendingRebuild[0] != null) {
+                right.removeCallbacks(pendingRebuild[0]);
+                pendingRebuild[0] = null;
+            }
+            String targetId = currentId[0];
+            if (targetId == null || targetId.equals(renderedRightId[0])) return;
+            rightRebuilding[0] = true;
+            try {
+                renderedRightId[0] = targetId;
+                closeKeyPage();
+                back = this::showSourceSettings;
+                populateSubtitleKeyRightPane(right, targetId, isTv, false, leftSubs, leftCards, null);
+            } finally {
+                rightRebuilding[0] = false;
+            }
+        };
+
+        final java.util.function.Consumer<Boolean> updateLeftBarVisuals = inRight -> {
+            rightBarShown[0] = inRight;
+            for (Map.Entry<String, LinearLayout> e : leftCards.entrySet()) {
+                boolean activeRow = e.getKey().equals(currentId[0]);
+                e.getValue().setBackground(activeRow && inRight
+                        ? GlassUi.activeIndicatorCard(this)
+                        : GlassUi.defaultCard(this));
+            }
+        };
+
+        final java.util.function.BiConsumer<String, Boolean> selectProvider = (id, immediate) -> {
+            if (!id.equals(currentId[0])) {
+                TextView prevTitle = leftTitles.get(currentId[0]);
+                if (prevTitle != null) prevTitle.setTypeface(Typeface.DEFAULT);
+                currentId[0] = id;
+                TextView curTitle = leftTitles.get(id);
+                if (curTitle != null) curTitle.setTypeface(Typeface.DEFAULT_BOLD);
+                updateLeftBarVisuals.accept(rightBarShown[0]);
+            }
+            if (immediate) {
+                rebuildRightNow.run();
+            } else if (!id.equals(renderedRightId[0])) {
+                if (pendingRebuild[0] != null) right.removeCallbacks(pendingRebuild[0]);
+                pendingRebuild[0] = rebuildRightNow;
+                right.postDelayed(pendingRebuild[0], TwoPaneFocusNav.RIGHT_PANE_DEBOUNCE_MS);
+            }
+        };
 
         LinearLayout left = new LinearLayout(this);
         left.setOrientation(LinearLayout.VERTICAL);
@@ -2388,56 +2744,49 @@ public class MainActivity extends Activity {
             card.setGravity(Gravity.CENTER_VERTICAL);
             card.setFocusable(true);
             card.setClickable(true);
-            card.setBackground(isSel ? GlassUi.greenCard(this) : GlassUi.defaultCard(this));
+            card.setBackground(GlassUi.defaultCard(this));
             card.setPadding(dp(14), dp(11), dp(14), dp(11));
             card.setTag("subprov_" + id);
             leftCards.put(id, card);
+            leftOrder.add(id);
+            leftCardList.add(card);
 
             card.addView(GlassUi.badgeView(this, id, accent, badge, 32));
 
             LinearLayout txt = new LinearLayout(this);
             txt.setOrientation(LinearLayout.VERTICAL);
+            txt.setDuplicateParentStateEnabled(true);
             LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             tlp.leftMargin = dp(12);
 
             TextView titleTv = new TextView(this);
             titleTv.setText(nameStr);
             titleTv.setTextSize(16);
+            titleTv.setTypeface(isSel ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
             titleTv.setTextColor(Color.WHITE);
             titleTv.setSingleLine(true);
             txt.addView(titleTv);
+            leftTitles.put(id, titleTv);
 
             TextView subTv = new TextView(this);
             subTv.setText(hasKey ? getString(R.string.ai_configured) : getString(R.string.ai_not_set));
             subTv.setTextSize(12);
-            subTv.setTextColor(hasKey ? GlassUi.GREEN : GlassUi.MUTED);
+            if (hasKey) subTv.setTextColor(GlassUi.GREEN);
+            else GlassUi.applySecondaryText(subTv);
             txt.addView(subTv);
             leftSubs.put(id, subTv);
 
             card.addView(txt, tlp);
 
-            Runnable selectProvider = () -> {
-                if (id.equals(currentId[0])) return;
-                LinearLayout prev = leftCards.get(currentId[0]);
-                if (prev != null) prev.setBackground(GlassUi.defaultCard(this));
-                currentId[0] = id;
-                card.setBackground(GlassUi.greenCard(this));
-                closeKeyPage();
-                back = this::showSourceSettings;
-                populateSubtitleKeyRightPane(right, id, isTv, false, leftSubs, leftCards, null);
-            };
             card.setOnFocusChangeListener((v, hasFocus) -> {
-                if (hasFocus) selectProvider.run();
+                if (hasFocus) selectProvider.accept(id, false);
             });
             card.setOnClickListener(v -> {
-                if (!id.equals(currentId[0])) {
-                    selectProvider.run();
-                } else {
-                    focusFirstChild(right);
-                }
+                selectProvider.accept(id, true);
+                focusFirstChild(right);
             });
 
-            left.addView(card, row(6));
+            left.addView(card, row(leftOrder.size() == 1 ? 0 : 6));
             if (isSel) defaultFocus = card;
         }
 
@@ -2455,7 +2804,17 @@ public class MainActivity extends Activity {
             split.addView(right, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.62f));
         }
         page.addView(split, row(8));
-        page.addView(GlassUi.settingRow(this, getString(R.string.btn_back), null, v -> showSourceSettings()), row(12));
+        LinearLayout backBtn = GlassUi.settingRow(this, getString(R.string.btn_back), null, v -> showSourceSettings());
+        page.addView(backBtn, row(12));
+        if (!narrow) {
+            bindTwoPaneDpadNavigation(
+                    null, leftCardList, null, right, backBtn, null,
+                    () -> Math.max(0, leftOrder.indexOf(currentId[0])),
+                    idx -> selectProvider.accept(leftOrder.get(idx), false),
+                    rebuildRightNow,
+                    () -> rightRebuilding[0],
+                    updateLeftBarVisuals);
+        }
         if (defaultFocus != null) defaultFocus.requestFocus();
     }
 
@@ -3192,10 +3551,10 @@ public class MainActivity extends Activity {
         mslp.bottomMargin = dp(12);
         card.addView(modalStatus, mslp);
 
-        final android.graphics.drawable.GradientDrawable btnIdle =
+        final android.graphics.drawable.Drawable btnIdle =
                 GlassUi.rounded(this, 0xFF24262B, GlassUi.CARD_BORDER, 22, 1);
-        final android.graphics.drawable.GradientDrawable btnFocus =
-                GlassUi.rounded(this, GlassUi.CARD_FOCUS, GlassUi.FOCUS_BORDER, 22, 2);
+        final android.graphics.drawable.Drawable btnFocus =
+                GlassUi.whiteGlassFocus(this, 22);
 
         final TextView installBtn = new TextView(this);
         installBtn.setText(getString(R.string.update_install, rel.version));
@@ -4049,6 +4408,8 @@ public class MainActivity extends Activity {
         currentPageKey = nextPageKey;
         lastSingleColPhone = useSingleColumnPhone();
         pageRebuilder = null;
+        pageKeyHandler = null;
+        clearTwoPaneFocusListener();
         busy = false;
         pinPolling = false;
         pinPollGen++;
@@ -4070,6 +4431,7 @@ public class MainActivity extends Activity {
         clearPreview();
         back = goBack;
         page.removeAllViews();
+        page.setTouchDelegate(null);
         if (scroll != null) {
             scroll.scrollTo(0, targetScrollY);
             final int restoreY = targetScrollY;
@@ -4143,6 +4505,675 @@ public class MainActivity extends Activity {
         b.setPadding(dp(22), dp(12), dp(22), dp(12));
         b.setOnClickListener(click);
         return b;
+    }
+
+    static final int HELP_BUTTON_SIZE_DP = 28;
+    static final int HELP_BUTTON_GAP_DP = 10;
+    static final int HELP_BUTTON_MIN_TOUCH_DP = 44;
+
+
+    /** Pure TV D-pad focus wiring between a page header "?" help button and the first content row. */
+    static final class TvHelpFocusWiring {
+        final int firstCardUpId;
+        final int firstSignOutUpId;
+        final int helpDownId;
+        final int helpLeftId;
+        final int helpRightId;
+        final int helpUpId;
+
+        TvHelpFocusWiring(int firstCardUpId, int firstSignOutUpId,
+                int helpDownId, int helpLeftId, int helpRightId, int helpUpId) {
+            this.firstCardUpId = firstCardUpId;
+            this.firstSignOutUpId = firstSignOutUpId;
+            this.helpDownId = helpDownId;
+            this.helpLeftId = helpLeftId;
+            this.helpRightId = helpRightId;
+            this.helpUpId = helpUpId;
+        }
+    }
+
+    static TvHelpFocusWiring computeTvHelpFocusWiring(int helpBtnId, int firstItemId) {
+        return new TvHelpFocusWiring(
+                helpBtnId,
+                helpBtnId,
+                firstItemId,
+                helpBtnId,
+                helpBtnId,
+                helpBtnId);
+    }
+
+    /** Wires TV D-pad UP from the first row to the header "?" button and DOWN/trapped L/R/U on "?". */
+    void wireTvHelpFocus(TextView helpBtn, View firstItem, View firstRowSecondary) {
+        if (helpBtn == null || firstItem == null) return;
+        if (helpBtn.getId() == View.NO_ID) helpBtn.setId(View.generateViewId());
+        if (firstItem.getId() == View.NO_ID) firstItem.setId(View.generateViewId());
+        TvHelpFocusWiring wiring = computeTvHelpFocusWiring(helpBtn.getId(), firstItem.getId());
+        firstItem.setNextFocusUpId(wiring.firstCardUpId);
+        if (firstRowSecondary != null) {
+            if (firstRowSecondary.getId() == View.NO_ID) firstRowSecondary.setId(View.generateViewId());
+            firstRowSecondary.setNextFocusUpId(wiring.firstSignOutUpId);
+        }
+        helpBtn.setNextFocusDownId(wiring.helpDownId);
+        helpBtn.setNextFocusLeftId(wiring.helpLeftId);
+        helpBtn.setNextFocusRightId(wiring.helpRightId);
+        helpBtn.setNextFocusUpId(wiring.helpUpId);
+    }
+
+    /** Available vertical space in px after subtracting status bar and navigation bar. */
+    int modalUsableHeightPx(View anchor, int fallbackHeightPx) {
+        int usableH = fallbackHeightPx;
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.view.WindowMetrics wm = getWindowManager().getCurrentWindowMetrics();
+            android.graphics.Insets bars = wm.getWindowInsets()
+                    .getInsets(android.view.WindowInsets.Type.systemBars());
+            int h = wm.getBounds().height() - bars.top - bars.bottom;
+            if (h > 0) usableH = h;
+        } else {
+            View decor = getWindow() != null ? getWindow().getDecorView() : null;
+            if (decor != null) {
+                android.graphics.Rect vis = new android.graphics.Rect();
+                decor.getWindowVisibleDisplayFrame(vis);
+                if (vis.height() > 0) usableH = vis.height();
+            }
+            android.view.WindowInsets wi = anchor.getRootWindowInsets();
+            if (wi == null && decor != null) wi = decor.getRootWindowInsets();
+            if (wi != null) {
+                int insetH = fallbackHeightPx
+                        - wi.getSystemWindowInsetTop() - wi.getSystemWindowInsetBottom();
+                if (insetH > 0) usableH = Math.min(usableH, insetH);
+            }
+        }
+        return usableH;
+    }
+
+    /** Shared GlassUi modal wrapper enforcing status/nav-bar-aware max height and centered panel width. */
+    FrameLayout createGlassModalWrapper() {
+        return createGlassModalWrapper(540);
+    }
+
+    /** Shared GlassUi modal wrapper with configurable max panel width in dp. */
+    FrameLayout createGlassModalWrapper(final int maxWidthDp) {
+        FrameLayout wrapper = new FrameLayout(this) {
+            @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                int sw = getResources().getDisplayMetrics().widthPixels;
+                int wMode = MeasureSpec.getMode(widthMeasureSpec);
+                int specW = MeasureSpec.getSize(widthMeasureSpec);
+                if ((wMode == MeasureSpec.AT_MOST || wMode == MeasureSpec.EXACTLY) && specW > 0) {
+                    sw = Math.min(sw, specW);
+                }
+                int sh = getResources().getDisplayMetrics().heightPixels;
+                int usableH = modalUsableHeightPx(this, sh);
+                int hMode = MeasureSpec.getMode(heightMeasureSpec);
+                int specH = MeasureSpec.getSize(heightMeasureSpec);
+                if ((hMode == MeasureSpec.AT_MOST || hMode == MeasureSpec.EXACTLY) && specH > 0) {
+                    usableH = Math.min(usableH, specH);
+                }
+                int padH = dp(16);
+                int cardW = centerPanelWidth(sw, dp(maxWidthDp), dp(260), padH * 2);
+                if (getChildCount() > 0) {
+                    View child = getChildAt(0);
+                    FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) child.getLayoutParams();
+                    if (lp.width != cardW) {
+                        lp.width = cardW;
+                        child.setLayoutParams(lp);
+                    }
+                }
+                int maxH = Math.max(dp(180), usableH);
+                super.onMeasure(
+                        MeasureSpec.makeMeasureSpec(sw, MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(maxH, MeasureSpec.AT_MOST));
+            }
+        };
+        wrapper.setPadding(dp(16), dp(16), dp(16), dp(16));
+        return wrapper;
+    }
+
+    /** Shared scrollable modal body: caps at remaining height on landscape phone and auto-shrinks when short. */
+    ScrollView createGlassModalScroll() {
+        ScrollView listScroll = new ScrollView(this) {
+            @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                int sh = getResources().getDisplayMetrics().heightPixels;
+                int preferredMaxH = Math.min(dp(440), (int) (sh * 0.56f));
+                int mode = MeasureSpec.getMode(heightMeasureSpec);
+                int availH = (mode == MeasureSpec.EXACTLY || mode == MeasureSpec.AT_MOST)
+                        ? MeasureSpec.getSize(heightMeasureSpec)
+                        : preferredMaxH;
+                int maxListH = Math.max(0, Math.min(availH, preferredMaxH));
+                super.onMeasure(widthMeasureSpec,
+                        MeasureSpec.makeMeasureSpec(maxListH, MeasureSpec.AT_MOST));
+            }
+        };
+        listScroll.setVerticalScrollBarEnabled(true);
+        listScroll.setSmoothScrollingEnabled(true);
+        listScroll.setFocusable(false);
+        return listScroll;
+    }
+
+    /**
+     * Shared page title row with an inline circular "?" help button immediately to its right.
+     * On touch devices, expands the hit area to at least 44dp via TouchDelegate without increasing
+     * the header row height or changing the gap to the cards below.
+     */
+    TextView addTitleWithHelp(String titleText, String helpPageId, boolean isTv) {
+        LinearLayout titleRow = new LinearLayout(this);
+        titleRow.setOrientation(LinearLayout.HORIZONTAL);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView titleTv = new TextView(this);
+        titleTv.setText(titleText);
+        titleTv.setTextSize(28);
+        titleTv.setTypeface(Typeface.DEFAULT_BOLD);
+        titleTv.setTextColor(Color.WHITE);
+        titleRow.addView(titleTv, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        final TextView helpBtn = new TextView(this);
+        helpBtn.setId(View.generateViewId());
+        helpBtn.setText("?");
+        helpBtn.setTextSize(15f);
+        helpBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        helpBtn.setTextColor(GlassUi.helpButtonTextColors());
+        helpBtn.setGravity(Gravity.CENTER);
+        helpBtn.setIncludeFontPadding(false);
+        helpBtn.setFocusable(true);
+        helpBtn.setClickable(true);
+        helpBtn.setContentDescription(HelpContent.loadTitle(this, helpPageId));
+        helpBtn.setTag("page_help");
+        helpBtn.setBackground(GlassUi.helpCircleButton(this));
+
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
+                dp(HELP_BUTTON_SIZE_DP), dp(HELP_BUTTON_SIZE_DP));
+        hlp.leftMargin = dp(HELP_BUTTON_GAP_DP);
+        titleRow.addView(helpBtn, hlp);
+
+        page.addView(titleRow, row(6));
+
+        if (!isTv) {
+            final int minTouchPx = dp(HELP_BUTTON_MIN_TOUCH_DP);
+            titleRow.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+                if (helpBtn.getWidth() <= 0 || helpBtn.getHeight() <= 0) return;
+                android.graphics.Rect rect = new android.graphics.Rect();
+                helpBtn.getDrawingRect(rect);
+                try {
+                    page.offsetDescendantRectToMyCoords(helpBtn, rect);
+                } catch (IllegalArgumentException ignored) {
+                    return;
+                }
+                int extraW = Math.max(0, minTouchPx - rect.width());
+                int extraH = Math.max(0, minTouchPx - rect.height());
+                rect.inset(-(extraW + 1) / 2, -(extraH + 1) / 2);
+                page.setTouchDelegate(new android.view.TouchDelegate(rect, helpBtn));
+            });
+        } else {
+            helpBtn.setOnFocusChangeListener((v, hasFocus) -> {
+                if (hasFocus && scroll != null) scroll.scrollTo(0, 0);
+            });
+        }
+
+        helpBtn.setOnClickListener(v -> showHelpDialog(helpPageId, helpBtn));
+        return helpBtn;
+    }
+
+    /**
+     * Equal-height two-column container for the wide (>=720dp) help modal.
+     * Follows EqualHeightSplitLayout's measurement rules and locks pane height to the larger of
+     * the full question list and the tallest answer across all items so switching questions never
+     * causes the dialog height to jump, while capping at available height on landscape phones.
+     */
+    private final class HelpSplitLayout extends ViewGroup {
+        private final int gapPx;
+        private final List<HelpContent.Item> items;
+        private final LinearLayout leftList;
+        private final LinearLayout measureBox;
+        private final TextView measureQ;
+        private final TextView measureA;
+        private final TextView rightBodyTv;
+        private final int[] selectedIdx;
+        private final float[] itemAnswerSp;
+        private int cachedRightW = -1;
+        private int cachedAvailH = -1;
+        private int cachedMaxRightH = 0;
+
+        HelpSplitLayout(int gapPx, List<HelpContent.Item> items, LinearLayout leftList,
+                java.util.Locale uiLoc, TextView rightBodyTv, int[] selectedIdx) {
+            super(MainActivity.this);
+            this.gapPx = gapPx;
+            this.items = items;
+            this.leftList = leftList;
+            this.rightBodyTv = rightBodyTv;
+            this.selectedIdx = selectedIdx;
+            this.itemAnswerSp = new float[items.size()];
+            java.util.Arrays.fill(this.itemAnswerSp, HelpContent.WIDE_ANSWER_SP);
+
+            this.measureBox = new LinearLayout(MainActivity.this);
+            this.measureBox.setOrientation(LinearLayout.VERTICAL);
+            this.measureBox.setPadding(dp(16), dp(14), dp(16), dp(14));
+
+            this.measureQ = new TextView(MainActivity.this);
+            this.measureQ.setTextSize(HelpContent.WIDE_TITLE_SP);
+            this.measureQ.setTypeface(Typeface.DEFAULT_BOLD);
+            Lang.applyTextLocale(this.measureQ, uiLoc);
+            this.measureBox.addView(this.measureQ);
+
+            this.measureA = new TextView(MainActivity.this);
+            this.measureA.setTextSize(HelpContent.WIDE_ANSWER_SP);
+            this.measureA.setLineSpacing(dp(3), 1.08f);
+            Lang.applyTextLocale(this.measureA, uiLoc);
+            this.measureBox.addView(this.measureA, row(8));
+        }
+
+        float getAnswerSp(int idx) {
+            return (idx >= 0 && idx < itemAnswerSp.length) ? itemAnswerSp[idx] : HelpContent.WIDE_ANSWER_SP;
+        }
+
+        private int computeMaxRightHeight(int rightWidthPx, int innerAvailH) {
+            if (rightWidthPx == cachedRightW && innerAvailH == cachedAvailH) return cachedMaxRightH;
+            int maxH = 0;
+            int wSpec = MeasureSpec.makeMeasureSpec(Math.max(0, rightWidthPx), MeasureSpec.EXACTLY);
+            int hSpec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+            float[] candidates = HelpContent.WIDE_ANSWER_CANDIDATE_SP;
+            int[] heights = new int[candidates.length];
+            for (int i = 0; i < items.size(); i++) {
+                HelpContent.Item item = items.get(i);
+                measureQ.setText(item.question);
+                measureA.setText(item.answer);
+                for (int c = 0; c < candidates.length; c++) {
+                    measureA.setTextSize(candidates[c]);
+                    measureBox.measure(wSpec, hSpec);
+                    heights[c] = measureBox.getMeasuredHeight();
+                }
+                float chosenSp = HelpContent.selectAnswerTextSizeSp(heights, innerAvailH);
+                itemAnswerSp[i] = chosenSp;
+                int chosenH = heights[heights.length - 1];
+                for (int c = 0; c < candidates.length; c++) {
+                    if (candidates[c] == chosenSp) {
+                        chosenH = heights[c];
+                        break;
+                    }
+                }
+                if (chosenH > maxH) maxH = chosenH;
+            }
+            cachedRightW = rightWidthPx;
+            cachedAvailH = innerAvailH;
+            cachedMaxRightH = maxH;
+            if (rightBodyTv != null && selectedIdx != null && selectedIdx[0] >= 0 && selectedIdx[0] < itemAnswerSp.length) {
+                final float targetSp = itemAnswerSp[selectedIdx[0]];
+                rightBodyTv.post(() -> rightBodyTv.setTextSize(targetSp));
+            }
+            return maxH;
+        }
+
+        @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            int totalW = MeasureSpec.getSize(widthMeasureSpec);
+            int padH = getPaddingLeft() + getPaddingRight();
+            int padV = getPaddingTop() + getPaddingBottom();
+            int innerW = Math.max(0, totalW - padH);
+            if (getChildCount() < 2) {
+                setMeasuredDimension(totalW, padV);
+                return;
+            }
+            View leftPane = getChildAt(0);
+            View rightPane = getChildAt(1);
+            int[] cols = HelpContent.computeHelpSplitColumns(innerW, gapPx);
+            int leftW = cols[0];
+            int rightW = cols[1];
+
+            int leftPadH = leftPane.getPaddingLeft() + leftPane.getPaddingRight();
+            int leftPadV = leftPane.getPaddingTop() + leftPane.getPaddingBottom();
+            if (leftPane instanceof ViewGroup && ((ViewGroup) leftPane).getChildCount() > 0) {
+                View inner = ((ViewGroup) leftPane).getChildAt(0);
+                leftPadH += inner.getPaddingLeft() + inner.getPaddingRight();
+                leftPadV += inner.getPaddingTop() + inner.getPaddingBottom();
+            }
+            leftList.measure(
+                    MeasureSpec.makeMeasureSpec(Math.max(0, leftW - leftPadH), MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            int leftNaturalH = leftList.getMeasuredHeight() + leftPadV;
+
+            int hMode = MeasureSpec.getMode(heightMeasureSpec);
+            int availH = (hMode == MeasureSpec.EXACTLY || hMode == MeasureSpec.AT_MOST)
+                    ? Math.max(0, MeasureSpec.getSize(heightMeasureSpec) - padV)
+                    : 0;
+
+            int rightPadH = rightPane.getPaddingLeft() + rightPane.getPaddingRight();
+            int rightPadV = rightPane.getPaddingTop() + rightPane.getPaddingBottom();
+            int innerAvailH = availH > 0 ? Math.max(0, availH - rightPadV) : 0;
+            int maxRightH = computeMaxRightHeight(Math.max(0, rightW - rightPadH), innerAvailH) + rightPadV;
+            int finalH = HelpContent.computeHelpSplitHeight(leftNaturalH, maxRightH, availH);
+
+            leftPane.measure(
+                    MeasureSpec.makeMeasureSpec(leftW, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(finalH, MeasureSpec.EXACTLY));
+            rightPane.measure(
+                    MeasureSpec.makeMeasureSpec(rightW, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(finalH, MeasureSpec.EXACTLY));
+            setMeasuredDimension(totalW, finalH + padV);
+        }
+
+        @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            if (getChildCount() < 2) return;
+            View leftPane = getChildAt(0);
+            View rightPane = getChildAt(1);
+            int pl = getPaddingLeft();
+            int pt = getPaddingTop();
+            int lw = leftPane.getMeasuredWidth();
+            leftPane.layout(pl, pt, pl + lw, pt + leftPane.getMeasuredHeight());
+            int rx = pl + lw + gapPx;
+            rightPane.layout(rx, pt, rx + rightPane.getMeasuredWidth(), pt + rightPane.getMeasuredHeight());
+        }
+    }
+
+    /**
+     * Shared GlassUi help modal reading localized Q&A JSON on demand.
+     * Uses a locked equal-height two-column split when available width >= 720dp (TV, phone landscape,
+     * tablet) and a single-column accordion on portrait phones. Restores focus to anchorBtn on dismiss.
+     */
+    void showHelpDialog(String helpPageId, View anchorBtn) {
+        final HelpContent.Page helpPage = HelpContent.load(this, helpPageId);
+        final List<HelpContent.Item> items = helpPage.items;
+        final java.util.Locale uiLoc = Lang.uiLocale(this);
+        final android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        final int availWidthDp = Math.round(dm.widthPixels / Math.max(0.5f, dm.density));
+        final boolean twoCol = HelpContent.useTwoColumnHelp(availWidthDp);
+        final int modalMaxWidthDp = twoCol ? HelpContent.TWO_COLUMN_MAX_MODAL_WIDTH_DP : 540;
+
+        final Dialog dlg = new Dialog(this);
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dlg.setCancelable(true);
+        dlg.setCanceledOnTouchOutside(true);
+
+        FrameLayout wrapper = createGlassModalWrapper(modalMaxWidthDp);
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(GlassUi.rounded(this, GlassUi.CARD, GlassUi.CARD_BORDER, 20, 1));
+        card.setPadding(dp(twoCol ? 18 : 16), dp(twoCol ? 14 : 16), dp(twoCol ? 18 : 4), dp(14));
+
+        TextView titleTv = new TextView(this);
+        titleTv.setText(helpPage.title);
+        titleTv.setTextSize(twoCol ? 18f : 19f);
+        titleTv.setTypeface(Typeface.DEFAULT_BOLD);
+        titleTv.setTextColor(Color.WHITE);
+        Lang.applyTextLocale(titleTv, uiLoc);
+        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        if (!twoCol) titleLp.rightMargin = dp(12);
+        card.addView(titleTv, titleLp);
+
+        final TextView closeBtn = new TextView(this);
+        closeBtn.setId(View.generateViewId());
+        closeBtn.setText(getString(R.string.adb_help_close));
+        closeBtn.setTextSize(14);
+        closeBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        closeBtn.setTextColor(Color.WHITE);
+        closeBtn.setGravity(Gravity.CENTER);
+        closeBtn.setFocusable(true);
+        closeBtn.setClickable(true);
+        closeBtn.setBackground(GlassUi.glassPillButton(this));
+        closeBtn.setPadding(dp(16), dp(9), dp(16), dp(9));
+        closeBtn.setOnClickListener(v -> dlg.dismiss());
+        closeBtn.setNextFocusDownId(closeBtn.getId());
+        closeBtn.setNextFocusLeftId(closeBtn.getId());
+        closeBtn.setNextFocusRightId(closeBtn.getId());
+
+        final View[] initialFocusRef = new View[] { closeBtn };
+
+        if (twoCol) {
+            final FrameLayout leftFrame = new FrameLayout(this);
+            leftFrame.setBackground(GlassUi.rounded(this, 0xFF242426, GlassUi.CARD_BORDER, 14, 1));
+            leftFrame.setPadding(dp(6), dp(6), dp(2), dp(6));
+
+            final ScrollView leftScroll = new ScrollView(this);
+            leftScroll.setVerticalScrollBarEnabled(true);
+            leftScroll.setScrollBarStyle(View.SCROLLBARS_OUTSIDE_OVERLAY);
+            leftScroll.setSmoothScrollingEnabled(true);
+            leftScroll.setFocusable(false);
+            leftScroll.setPadding(0, 0, dp(6), 0);
+            leftScroll.setClipToPadding(false);
+            leftFrame.addView(leftScroll, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+            final LinearLayout leftList = new LinearLayout(this);
+            leftList.setOrientation(LinearLayout.VERTICAL);
+            leftScroll.addView(leftList, new ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            final ScrollView rightScroll = new ScrollView(this);
+            rightScroll.setVerticalScrollBarEnabled(true);
+            rightScroll.setSmoothScrollingEnabled(true);
+            rightScroll.setFocusable(false);
+            rightScroll.setBackground(GlassUi.rounded(this, 0xFF242426, GlassUi.CARD_BORDER, 14, 1));
+
+            final LinearLayout rightBox = new LinearLayout(this);
+            rightBox.setOrientation(LinearLayout.VERTICAL);
+            rightBox.setPadding(dp(16), dp(14), dp(16), dp(14));
+
+            final TextView rightTitleTv = new TextView(this);
+            rightTitleTv.setTextSize(HelpContent.WIDE_TITLE_SP);
+            rightTitleTv.setTypeface(Typeface.DEFAULT_BOLD);
+            rightTitleTv.setTextColor(Color.WHITE);
+            Lang.applyTextLocale(rightTitleTv, uiLoc);
+            rightBox.addView(rightTitleTv);
+
+            final TextView rightBodyTv = new TextView(this);
+            rightBodyTv.setTextSize(HelpContent.WIDE_ANSWER_SP);
+            rightBodyTv.setTextColor(0xFFE5E7EB);
+            rightBodyTv.setLineSpacing(dp(3), 1.08f);
+            Lang.applyTextLocale(rightBodyTv, uiLoc);
+            rightBox.addView(rightBodyTv, row(8));
+
+            rightScroll.addView(rightBox, new ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            final int count = items.size();
+            final TextView[] qRows = new TextView[count];
+            final int[] selectedIdx = new int[] { -1 };
+            final boolean[] closeFocused = new boolean[] { false };
+            final HelpSplitLayout[] splitRef = new HelpSplitLayout[1];
+
+            final Runnable syncQuestionVisuals = () -> {
+                boolean showBar = TwoPaneFocusNav.shouldShowHelpQuestionBar(closeFocused[0]);
+                for (int i = 0; i < count; i++) {
+                    boolean isSel = (i == selectedIdx[0]);
+                    qRows[i].setBackground(isSel && showBar
+                            ? GlassUi.activeIndicatorCard(this, 0x00000000, 0x00000000, 12)
+                            : GlassUi.whiteGlassCard(this, 0x00000000, 0x00000000, 12));
+                    qRows[i].setTextColor(isSel ? Color.WHITE : GlassUi.MUTED);
+                    qRows[i].setTypeface(isSel ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+                }
+            };
+
+            final java.util.function.IntConsumer selectQuestion = idx -> {
+                if (idx < 0 || idx >= count) return;
+                if (selectedIdx[0] == idx) return;
+                selectedIdx[0] = idx;
+                syncQuestionVisuals.run();
+
+                HelpContent.Item it = items.get(idx);
+                rightTitleTv.setText(it.question);
+                rightBodyTv.setTextSize(splitRef[0] != null ? splitRef[0].getAnswerSp(idx) : HelpContent.WIDE_ANSWER_SP);
+                rightBodyTv.setText(it.answer);
+                rightScroll.scrollTo(0, 0);
+            };
+
+            for (int i = 0; i < count; i++) {
+                final int idx = i;
+                TextView qRow = new TextView(this);
+                qRow.setId(View.generateViewId());
+                qRow.setText(items.get(i).question);
+                qRow.setTextSize(HelpContent.WIDE_QUESTION_SP);
+                qRow.setTextColor(GlassUi.secondaryTextColors());
+                qRow.setSingleLine(true);
+                qRow.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                qRow.setIncludeFontPadding(false);
+                qRow.setFocusable(true);
+                qRow.setClickable(true);
+                qRow.setPadding(dp(10), dp(8), dp(10), dp(8));
+                qRow.setBackground(GlassUi.whiteGlassCard(this, 0x00000000, 0x00000000, 12));
+                Lang.applyTextLocale(qRow, uiLoc);
+                qRow.setOnFocusChangeListener((v, hasFocus) -> {
+                    if (hasFocus) {
+                        closeFocused[0] = false;
+                        selectQuestion.accept(idx);
+                        syncQuestionVisuals.run();
+                    }
+                });
+                qRow.setOnClickListener(v -> {
+                    closeFocused[0] = false;
+                    selectQuestion.accept(idx);
+                    v.requestFocus();
+                });
+                qRows[i] = qRow;
+                leftList.addView(qRow, row(i == 0 ? 0 : 4));
+            }
+            closeBtn.setOnFocusChangeListener((v, hasFocus) -> {
+                closeFocused[0] = hasFocus;
+                syncQuestionVisuals.run();
+            });
+
+            HelpSplitLayout split = new HelpSplitLayout(dp(12), items, leftList, uiLoc, rightBodyTv, selectedIdx);
+            splitRef[0] = split;
+            split.addView(leftFrame);
+            split.addView(rightScroll);
+
+            if (count > 0) {
+                for (int i = 0; i < count; i++) {
+                    qRows[i].setNextFocusLeftId(qRows[i].getId());
+                    qRows[i].setNextFocusRightId(qRows[i].getId());
+                    qRows[i].setNextFocusUpId(i == 0 ? qRows[0].getId() : qRows[i - 1].getId());
+                    qRows[i].setNextFocusDownId(i == count - 1 ? closeBtn.getId() : qRows[i + 1].getId());
+                }
+                closeBtn.setNextFocusUpId(qRows[count - 1].getId());
+                selectQuestion.accept(0);
+                initialFocusRef[0] = qRows[0];
+            } else {
+                closeBtn.setNextFocusUpId(closeBtn.getId());
+            }
+            LinearLayout.LayoutParams splitLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+            splitLp.topMargin = dp(10);
+            card.addView(split, splitLp);
+        } else {
+            final ScrollView contentScroll = createGlassModalScroll();
+            contentScroll.setScrollBarStyle(View.SCROLLBARS_OUTSIDE_OVERLAY);
+            contentScroll.setPadding(0, 0, dp(12), 0);
+            contentScroll.setClipToPadding(false);
+            final LinearLayout contentBox = new LinearLayout(this);
+            contentBox.setOrientation(LinearLayout.VERTICAL);
+            contentBox.setPadding(0, dp(2), 0, dp(2));
+
+            final int count = items.size();
+            final LinearLayout[] itemCards = new LinearLayout[count];
+            final GlassUi.ChevronView[] chevrons = new GlassUi.ChevronView[count];
+            final TextView[] answers = new TextView[count];
+            final int[] expandedIdx = new int[] { -1 };
+
+            final java.util.function.IntConsumer setExpanded = idx -> {
+                int prev = expandedIdx[0];
+                int next = (prev == idx) ? -1 : idx;
+                expandedIdx[0] = next;
+                if (prev >= 0 && prev < count) {
+                    answers[prev].setVisibility(View.GONE);
+                    chevrons[prev].setExpanded(false);
+                    itemCards[prev].setBackground(GlassUi.whiteGlassCard(this, 0xFF242426, GlassUi.CARD_BORDER, 14));
+                }
+                if (next >= 0 && next < count) {
+                    answers[next].setVisibility(View.VISIBLE);
+                    chevrons[next].setExpanded(true);
+                    itemCards[next].setBackground(GlassUi.whiteGlassCard(this, 0xFF242426, GlassUi.CARD_BORDER, 14));
+                }
+            };
+
+            for (int i = 0; i < count; i++) {
+                final int idx = i;
+                HelpContent.Item it = items.get(i);
+
+                LinearLayout itemCard = new LinearLayout(this);
+                itemCard.setOrientation(LinearLayout.VERTICAL);
+                itemCard.setBackground(GlassUi.whiteGlassCard(this, 0xFF242426, GlassUi.CARD_BORDER, 14));
+                itemCard.setPadding(dp(14), dp(12), dp(14), dp(12));
+                itemCard.setClickable(true);
+                itemCard.setFocusable(true);
+
+                LinearLayout headerRow = new LinearLayout(this);
+                headerRow.setOrientation(LinearLayout.HORIZONTAL);
+                headerRow.setGravity(Gravity.TOP);
+
+                TextView qTv = new TextView(this);
+                qTv.setText(it.question);
+                qTv.setTextSize(14.5f);
+                qTv.setTypeface(Typeface.DEFAULT_BOLD);
+                qTv.setTextColor(Color.WHITE);
+                Lang.applyTextLocale(qTv, uiLoc);
+                LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                qlp.rightMargin = dp(8);
+                headerRow.addView(qTv, qlp);
+
+                GlassUi.ChevronView chevron = new GlassUi.ChevronView(this);
+                int firstLineH = Math.max(dp(14), qTv.getLineHeight());
+                headerRow.addView(chevron, new LinearLayout.LayoutParams(dp(14), firstLineH));
+
+                itemCard.addView(headerRow);
+
+                TextView aTv = new TextView(this);
+                aTv.setText(it.answer);
+                aTv.setTextSize(13.5f);
+                aTv.setTextColor(0xFFE5E7EB);
+                aTv.setLineSpacing(dp(2), 1f);
+                aTv.setVisibility(View.GONE);
+                Lang.applyTextLocale(aTv, uiLoc);
+                itemCard.addView(aTv, row(8));
+
+                itemCard.setOnClickListener(v -> setExpanded.accept(idx));
+
+                itemCards[i] = itemCard;
+                chevrons[i] = chevron;
+                answers[i] = aTv;
+                contentBox.addView(itemCard, row(i == 0 ? 0 : 8));
+            }
+            if (count > 0) {
+                setExpanded.accept(0);
+            }
+
+            contentScroll.addView(contentBox, new ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            LinearLayout.LayoutParams scrollLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+            scrollLp.topMargin = dp(12);
+            card.addView(contentScroll, scrollLp);
+            closeBtn.setNextFocusUpId(closeBtn.getId());
+        }
+
+        LinearLayout.LayoutParams closeLp = row(10);
+        if (!twoCol) closeLp.rightMargin = dp(12);
+        card.addView(closeBtn, closeLp);
+
+        int initW = centerPanelWidth(
+                dm.widthPixels, dp(modalMaxWidthDp), dp(260), dp(32));
+        wrapper.addView(card, new FrameLayout.LayoutParams(initW, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        dlg.setContentView(wrapper);
+
+        Window w = dlg.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            WindowManager.LayoutParams wlp = w.getAttributes();
+            wlp.width = WindowManager.LayoutParams.MATCH_PARENT;
+            wlp.height = WindowManager.LayoutParams.WRAP_CONTENT;
+            wlp.dimAmount = 0.72f;
+            wlp.gravity = Gravity.CENTER;
+            w.setAttributes(wlp);
+        }
+
+        dlg.setOnDismissListener(d -> {
+            if (anchorBtn != null) {
+                anchorBtn.post(anchorBtn::requestFocus);
+            }
+        });
+
+        dlg.show();
+        initialFocusRef[0].post(initialFocusRef[0]::requestFocus);
     }
 
     LinearLayout.LayoutParams row(int topDp) {

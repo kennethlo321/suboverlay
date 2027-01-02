@@ -62,6 +62,7 @@ final class Emby extends Jellyfin {
             i.sourceId = (p.sourceId != null && !p.sourceId.isEmpty()) ? srcId : "";
             i.series = item.optString("SeriesId");
             i.picked = p.subtitle;
+            i.mediaSourceDuration = Math.max(0L, source.optLong("RunTimeTicks", 0L) / 10000L);
             boolean usable = false;
             JSONArray streams = source.optJSONArray("MediaStreams");
             for (int k = 0; streams != null && k < streams.length(); k++) {
